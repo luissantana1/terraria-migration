@@ -16258,7 +16258,8 @@ pub fn grab_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                 {
                     break 'c1;
                 }
-                let mut item_grab_range: i32 = player::get_item_grab_range_world_item(g, this, world_item.clone());
+                let mut item_grab_range: i32 =
+                    crate::mods::grab_range(g, this.clone(), world_item.clone(), player::get_item_grab_range_world_item(g, this, world_item.clone()));
                 let mut hitbox: Rectangle = world_item::entity_get_hitbox(g, &world_item);
                 if player::entity_get_hitbox(g, this).intersects_rectangle(hitbox) {
                     if ((i == g.main.my_player.get())
@@ -16296,6 +16297,9 @@ pub fn grab_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                     }
                     let mut flag2: bool = (((world_item::get_type(g, &world_item) == 184i32) || (world_item::get_type(g, &world_item) == 1735i32))
                         || (world_item::get_type(g, &world_item) == 1868i32));
+                    if crate::mods::grab_style(g, this.clone(), world_item.clone()) {
+                        break 'c1;
+                    }
                     if (this.mana_magnet.get() & flag2) {
                         player::pull_item_pickup(g, this, world_item.clone(), 12.0f32, 5i32);
                     } else if ((!flag2 || player::get_held_item(g, this).magic.get()) || (this.stat_mana.get() != this.stat_mana_max2.get())) {
@@ -39074,6 +39078,9 @@ pub fn pick_wall<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
 
 /// `Player.PickupItem` (Player.cs:35392).
 pub fn pickup_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_pick_up: Ref<world_item::Object>) {
+    if !crate::mods::pickup(g, this.clone(), item_to_pick_up.clone()) {
+        return;
+    }
     if g.item_id_sets.nebula_pickup.get().at((world_item::get_type(g, &item_to_pick_up)) as usize).get() {
         crate::effects::sound_of_near(g, 7i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
         let mut num: i32 = item_to_pick_up.inner.get().buff_type.get();

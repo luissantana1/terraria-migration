@@ -627,6 +627,8 @@ pub struct State {
     more: RefCell<Vec<Vec<(f32, i32)>>>,
     /// What code keeps with a character, by `mod:name`; it is written beside his file (`saves`).
     pub values: RefCell<Vec<(PathBuf, Player, BTreeMap<String, i32>)>>,
+    /// Texts the code keeps with him.
+    pub texts: RefCell<Vec<(PathBuf, Player, BTreeMap<String, String>)>>,
 }
 
 pub fn value(g: &Game, p: &Player, name: &str) -> i32 {
@@ -640,6 +642,19 @@ pub fn set_value(g: &Game, p: &Player, name: &str, v: i32) {
         all.len() - 1
     });
     if v == 0 { drop(all[at].2.remove(name)) } else { drop(all[at].2.insert(name.to_string(), v)) }
+}
+
+pub fn kept_text(g: &Game, p: &Player, name: &str) -> String {
+    g.mods.gear.texts.borrow().iter().find(|v| v.1.same(p)).and_then(|v| v.2.get(name).cloned()).unwrap_or_default()
+}
+/// An empty one takes it away.
+pub fn keep_text(g: &Game, p: &Player, name: &str, t: String) {
+    let mut all = g.mods.gear.texts.borrow_mut();
+    let at = all.iter().position(|v| v.1.same(p)).unwrap_or_else(|| {
+        all.push((PathBuf::new(), p.clone(), BTreeMap::new()));
+        all.len() - 1
+    });
+    if t.is_empty() { drop(all[at].2.remove(name)) } else { drop(all[at].2.insert(name.to_string(), t)) }
 }
 
 /// At the start of `Player.ResetEffects`.
@@ -755,6 +770,27 @@ pub fn item_tick(g: &Game, i: Ref<crate::state::world_item::Object>) {
     if g.mods.hooks.get().is_some() {
         g.mods.who(Of::Item, i.inner.get().type_.get()).iter().for_each(|m| m.item_tick(g, i.who_am_i.get()));
     }
+}
+type WorldItem = Ref<crate::state::world_item::Object>;
+fn about<'a>(g: &'a Game, i: &WorldItem) -> &'a [Rc<dyn super::hooks::Hooks>] {
+    g.mods.who(Of::Item, i.inner.get().type_.get())
+}
+pub fn grab_range(g: &Game, p: Player, i: WorldItem, range: i32) -> i32 {
+    about(g, &i).iter().fold(range, |r, m| m.item_range(g, &p, i.who_am_i.get(), r))
+}
+/// True: it is pulled by the mod alone.
+pub fn grab_style(g: &Game, p: Player, i: WorldItem) -> bool {
+    !ask(about(g, &i), |m| m.item_pull(g, &p, i.who_am_i.get()))
+}
+pub fn pickup(g: &Game, p: Player, i: WorldItem) -> bool {
+    let stays = ask(about(g, &i), |m| m.item_pickup(g, &p, i.who_am_i.get()));
+    if !stays {
+        crate::state::world_item::turn_to_air(g, &i);
+        if g.main.net_mode.get() == 1 {
+            crate::state::net_message::send_data(g, 21, -1, -1, Default::default(), i.who_am_i.get(), 0.0, 0.0, 0.0, 0, 0, 0);
+        }
+    }
+    stays
 }
 /// Only the game of the one who is hurt asks; the others are told what came of it.
 pub fn player_hurt(g: &Game, p: Player, damage: i32, direction: i32, quiet: bool) -> i32 {

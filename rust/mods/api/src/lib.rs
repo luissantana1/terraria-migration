@@ -28,11 +28,15 @@
 //! tile_NAME_struck(x: i32, y: i32, how: i32) -> i32    before anything happens to it; how, and how it goes on: 1 it only cracks, 2 only dust and sound, 4 it leaves nothing
 //! tile_NAME_near(x: i32, y: i32, seen: i32)           each tick, of the one who plays here: it is around him (85 and 62 tiles far); seen: once more, on his screen
 //! item_NAME_tick(item: i32)                           each tick it lies in the world: `Item(item)`
+//! item_NAME_range(player: i32, item: i32, range: i32) -> i32       from how far it is drawn to him (the world's points)
+//! item_NAME_pull(player: i32, item: i32) -> i32        it flies to him; 0: vanilla does not pull it too
+//! item_NAME_pickup(player: i32, item: i32) -> i32      he has reached it; 0: it is gone and does not come into his bag
 //! item_NAME_equip(player: i32)                        each tick it is worn and works
 //! set_NAME_equip(player: i32)                         each tick all parts of the set are worn
 //! player_tick(player: i32)                            each tick, for each player, when what he wears has counted
 //! player_start(player: i32)                           the start of each tick, also of one who is dead
 //! player_enter(player: i32)                           the one who plays here has come into a world
+//! player_save(player: i32)                            his file is about to be written: `keep_text`
 //! player_hurt(player: i32, damage: i32, direction: i32) -> i32       the one who plays here is about to be hurt (before defense): the damage; 0: none
 //! player_struck(npc: i32, projectile: i32, player: i32, damage: i32, knock_back: f32, direction: i32, crit: i32) -> i32      a creature is about to be struck, by a projectile, by what is in a hand (projectile -1) or by nobody (player -1): the damage before defense
 //! player_hurts(player: i32, npc: i32, projectile: i32, damage: i32, direction: i32, cooldown: i32, dodgeable: i32) -> i32      the same for a player; the least number there is: he is not hurt
@@ -144,6 +148,21 @@ extern "C" {
     fn draw_box(place: i32, id: i32, x: f32, y: f32, width: f32, height: f32, color: i32);
     fn draw_picture(place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, name: *const u8, len: i32);
     fn hide_layer(name: *const u8, len: i32);
+    fn draw_shape(with: *const f32, color: i32, rim: i32);
+    fn draw_letters(with: *const f32, font: i32, color: i32, rim: i32, text: *const u8, len: i32);
+    fn draw_item(x: f32, y: f32, limit: f32, scale: f32, color: i32, kind: i32, stack: i32);
+    fn clip(x: f32, y: f32, width: f32, height: f32);
+    #[link_name = "hint"]
+    fn at_pointer(kind: i32, stack: i32, text: *const u8, len: i32);
+    fn letters_size(font: i32, text: *const u8, len: i32) -> i64;
+    fn picture_size(name: *const u8, len: i32) -> i64;
+    #[link_name = "typed"]
+    fn typed_into(to: *mut u8, most: i32) -> i32;
+    #[link_name = "kept_text"]
+    fn text_kept(player: i32, name: *const u8, len: i32, to: *mut u8, most: i32) -> i32;
+    #[link_name = "keep_text"]
+    fn text_keep(player: i32, name: *const u8, len: i32, from: *const u8, count: i32);
+    fn about_kind(how: i32, kind: i32) -> i32;
     fn draw_sprite(place: i32, name: *const u8, len: i32, with: *const f32, color: i32, flip: i32);
     #[link_name = "light_at"]
     fn light_there(x: i32, y: i32) -> i32;
@@ -561,6 +580,78 @@ pub fn picture(at: (i32, f32, f32), id: i32, scale: f32, color: u32, name: &str)
 pub fn sprite(at: (i32, f32, f32), name: &str, part: [f32; 4], color: [u8; 4], turn: f32, origin: (f32, f32), scale: (f32, f32), flip: i32) {
     let with = [at.1, at.2, part[0], part[1], part[2], part[3], turn, origin.0, origin.1, scale.0, scale.1];
     unsafe { draw_sprite(at.0, name.as_ptr(), name.len() as i32, with.as_ptr(), u32::from_be_bytes(color) as i32, flip) }
+}
+/// On the window: a box with round corners (upper left, upper right, lower right, lower left) and a border inside of it. Colors as they are, not multiplied
+/// with their alpha.
+pub fn shape(at: (f32, f32), size: (f32, f32), round: [f32; 4], color: [u8; 4], border: f32, rim: [u8; 4]) {
+    let with = [at.0, at.1, size.0, size.1, round[0], round[1], round[2], round[3], border];
+    unsafe { draw_shape(with.as_ptr(), u32::from_be_bytes(color) as i32, u32::from_be_bytes(rim) as i32) }
+}
+/// A text without marks in one of vanilla's fonts: 0 that of the stacks, 1 the usual one, 2 the large one.
+pub fn letters_in(font: i32, at: (f32, f32), scale: (f32, f32), text: &str, color: [u8; 4], border: f32, rim: [u8; 4]) {
+    let with = [at.0, at.1, scale.0, scale.1, border];
+    unsafe { draw_letters(with.as_ptr(), font, u32::from_be_bytes(color) as i32, u32::from_be_bytes(rim) as i32, text.as_ptr(), text.len() as i32) }
+}
+pub fn size_in_font(font: i32, text: &str) -> (f32, f32) {
+    let v = unsafe { letters_size(font, text.as_ptr(), text.len() as i32) } as u64;
+    (f32::from_bits((v >> 32) as u32), f32::from_bits(v as u32))
+}
+/// An item as in a slot around this middle, no larger than `limit`; its number shows from two on.
+pub fn item_icon(middle: (f32, f32), limit: f32, scale: f32, color: [u8; 4], kind: i32, stack: i32) {
+    unsafe { draw_item(middle.0, middle.1, limit, scale, u32::from_be_bytes(color) as i32, kind, stack) }
+}
+/// What is drawn after this shows only inside of it, until `clip_ends`.
+pub fn clip_to(at: (f32, f32), size: (f32, f32)) {
+    unsafe { clip(at.0, at.1, size.0.max(0.0), size.1.max(0.0)) }
+}
+pub fn clip_ends() {
+    unsafe { clip(0.0, 0.0, -1.0, 0.0) }
+}
+/// A text at the pointer, as vanilla has them.
+pub fn hint(text: &str) {
+    unsafe { at_pointer(0, 0, text.as_ptr(), text.len() as i32) }
+}
+/// What vanilla says about an item, at the pointer.
+pub fn hint_of_item(kind: i32, stack: i32) {
+    unsafe { at_pointer(kind, stack, "".as_ptr(), 0) }
+}
+/// How large a picture is, in its own points.
+pub fn size_of_picture(name: &str) -> (i32, i32) {
+    let v = unsafe { picture_size(name.as_ptr(), name.len() as i32) };
+    ((v >> 32) as i32, v as i32)
+}
+/// What was typed since this was asked last. As long as it is asked each tick in `player_draw`, the keys do nothing else. Keys that are no letters are control
+/// characters: 8 back, 127 delete, 13 enter, 27 escape, 17 to 20 left, right, up and down, 1 and 5 home and end.
+pub fn typed() -> String {
+    let mut b = vec![0u8; 4096];
+    let n = unsafe { typed_into(b.as_mut_ptr(), b.len() as i32) } as usize;
+    b.truncate(n);
+    String::from_utf8(b).unwrap_or_default()
+}
+/// A text the mod keeps with a character, also in his file (at most 60,000 letters); empty: there is none. It is best written in `player_save`.
+pub fn kept_text(player: Player, name: &str) -> String {
+    fn ask(p: Player, name: &str, b: &mut [u8]) -> usize {
+        unsafe { text_kept(p.0, name.as_ptr(), name.len() as i32, b.as_mut_ptr(), b.len() as i32) as usize }
+    }
+    let mut b = vec![0; ask(player, name, &mut [])];
+    ask(player, name, &mut b);
+    String::from_utf8(b).unwrap_or_default()
+}
+pub fn keep_text(player: Player, name: &str, text: &str) {
+    unsafe { text_keep(player.0, name.as_ptr(), name.len() as i32, text.as_ptr(), text.len() as i32) }
+}
+/// How many stars the bestiary gives an NPC.
+pub fn stars_of(npc: i32) -> Option<i32> {
+    Some(unsafe { about_kind(0, npc) }).filter(|v| *v != -1000)
+}
+pub fn rarity_of(item: i32) -> Option<i32> {
+    Some(unsafe { about_kind(1, item) }).filter(|v| *v != -1000)
+}
+pub fn value_of(item: i32) -> i32 {
+    unsafe { about_kind(2, item) }.max(0)
+}
+pub fn most_of(item: i32) -> i32 {
+    unsafe { about_kind(3, item) }.max(1)
 }
 /// The light at a tile on the window (red, green, blue, 255), for what is drawn in the world.
 pub fn light_at(x: i32, y: i32) -> [u8; 4] {

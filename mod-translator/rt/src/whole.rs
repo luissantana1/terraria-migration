@@ -1,0 +1,297 @@
+//! Runs a mod's program as a whole: what `src/Whole.cs` makes of its library and of our own `kit/`. For mods that keep functions, build windows out of
+//! objects that know each other, and the like, which plain Rust cannot say.
+//!
+//! Everything is counted in slots of 64 bits; a structure takes as many as it has parts. An object is said by a number with the highest bit set, which is also
+//! the place of its first variable; a place on the stack is a small number. Objects nobody knows any more go away between two calls from the game.
+
+use std::collections::HashMap;
+
+pub mod op {
+    macro_rules! ops { ($($n:ident)*) => { ops!(@ 0; $($n)*); }; (@ $v:expr; $n:ident $($r:ident)*) => { pub const $n: u8 = $v; ops!(@ $v + 1; $($r)*); }; (@ $v:expr;) => {}; }
+    // The same order as in `src/Whole.cs`.
+    ops! { NOP LD LDN ST STN LDA C32 C64 STR DUP POP BIN CMP NEG NOT CONV BR BRT BRF SWITCH CALL RET VCALL NATIVE NEWOBJ NEWVAL LDF STF ADDA PICK LDS STS LDSA INIT NEWARR LDLEN
+        LDELEM STELEM LDELEMA ISINST CAST BOX BOXN UNBOXN ZERO LDVF NEWDEL DELINV THROW RETHROW LEAVE ENDFIN MISS ARRDATA CATCH DEREF BOXAT }
+}
+const HIGH: u64 = 1 << 63;
+const STACK: usize = 1 << 18;
+pub mod flag { pub const VALUE: u32 = 1; pub const ARRAY: u32 = 2; pub const DELEGATE: u32 = 4; pub const WEAK: u32 = 8; }
+
+pub struct Type { pub name: String, pub size: usize, pub flags: u32, refs: Vec<u32>, init: u32, names: Vec<(i64, String)> }
+struct Catch { kind: u32, from: u32, to: u32, at: u32, set: u32 }
+pub struct Method { pub name: String, args: usize, locals: usize, back: usize, most: usize, alone: bool, code: Vec<u32>, eh: Vec<Catch> }
+pub enum Body { Slots(Box<[u64]>), Text(Vec<u16>), Gone }
+struct Obj { ty: u32, mark: bool, body: Body }
+pub type Native = fn(&mut Vm, usize) -> u64;
+/// A mod class the game makes one of: what it is, and how.
+pub struct Make { pub ty: u32, ctor: u32, pub kind: String }
+pub struct Setting { pub ty: u32, pub slot: usize, pub kind: u32, pub name: String }
+
+/// A type that is read from a file. `kind`: 0 a class, 1 a text, 2 a whole number, 3 and 4 one with parts, 5 yes or no, 6 a list, 7 a list by names, 8 an array, 9 a longer number.
+pub struct Shape { pub kind: i32, pub of: [i32; 2], pub ctor: u32, pub fields: Vec<(String, i32, usize)> }
+
+pub struct Vm {
+    pub shapes: HashMap<u32, Shape>,
+    pub types: Vec<Type>, pub methods: Vec<Method>, texts: Vec<u64>, natives: Vec<(String, Option<Native>)>, sends: Vec<HashMap<u32, u32>>, casts: Vec<Vec<u64>>, missing: Vec<String>,
+    pub makes: Vec<Make>, pub settings: Vec<Setting>, enters: HashMap<String, u32>, begun: Vec<bool>, stack: Vec<u64>, sp: usize, objs: Vec<Obj>, free: Vec<u32>, kept: Vec<u32>, fresh: usize, deep: usize,
+    /// The numbers of the types for texts and mistakes, which natives make.
+    text_type: u32, mistake: u32, static_refs: Vec<u32>, of_types: HashMap<u32, u64>, pub trace: String, waits: u64,
+}
+/// What was thrown.
+pub struct Thrown(pub u64);
+type Went<T> = Result<T, Thrown>;
+
+struct Read<'a>(&'a [u8]);
+impl Read<'_> {
+    fn n(&mut self) -> u32 { let (a, b) = self.0.split_at(4); self.0 = b; u32::from_le_bytes([a[0], a[1], a[2], a[3]]) }
+    fn text(&mut self) -> String { let n = self.n() as usize; let (a, b) = self.0.split_at(n); self.0 = b; String::from_utf8_lossy(a).into_owned() }
+    fn all<T>(&mut self, mut f: impl FnMut(&mut Self) -> T) -> Vec<T> { (0..self.n()).map(|_| f(self)).collect() }
+}
+fn f4(v: u64) -> f32 { f32::from_bits(v as u32) }
+fn f8(v: u64) -> f64 { f64::from_bits(v) }
+
+impl Vm {
+    pub fn read(all: &[u8], find: fn(&str) -> Option<Native>) -> Vm {
+        let mut r = Read(all); assert_eq!(r.n(), 0x57535254, "this is no program");
+        let natives = r.all(|r| { let n = r.text(); let f = find(&n); (n, f) }); let texts = r.all(|r| r.text());
+        let types = r.all(|r| Type { name: r.text(), size: r.n() as usize, flags: r.n(), init: r.n(), refs: r.all(|r| r.n()), names: r.all(|r| { let v = r.n() as i32 as i64; (v, r.text()) }) });
+        let statics = r.n() as usize; let static_refs = r.all(|r| r.n());
+        let methods = r.all(|r| Method { name: r.text(), args: r.n() as usize, locals: r.n() as usize, back: r.n() as usize, most: r.n() as usize, alone: r.n() != 0, code: r.all(|r| r.n()), eh: r.all(|r| Catch { kind: r.n(), from: r.n(), to: r.n(), at: r.n(), set: r.n() }) });
+        let sends = r.all(|r| r.all(|r| (r.n(), r.n())).into_iter().collect());
+        let casts = r.all(|r| { let mut b = vec![0u64; types.len() / 64 + 1]; for t in r.all(|r| r.n()) { b[t as usize / 64] |= 1 << (t % 64); } b });
+        let missing = r.all(|r| r.text()); let makes = r.all(|r| Make { ty: r.n(), ctor: r.n(), kind: r.text() }); let settings = r.all(|r| Setting { ty: r.n(), slot: r.n() as usize, kind: r.n(), name: r.text() });
+        let enters = r.all(|r| (r.text(), r.n())).into_iter().collect(); let (text_type, mistake) = (r.n(), r.n());
+        let shapes = r.all(|r| (r.n(), Shape { kind: r.n() as i32, of: [r.n() as i32, r.n() as i32], ctor: r.n(), fields: r.all(|r| (r.text(), r.n() as i32, r.n() as usize)) })).into_iter().collect();
+        let begun = vec![false; types.len()];
+        let mut v = Vm { shapes, types, methods, texts: vec![], natives, sends, casts, missing, makes, settings, enters, begun, stack: vec![0; STACK], sp: 1, objs: vec![], free: vec![], kept: vec![], fresh: 0, deep: 0, text_type, mistake, static_refs, of_types: HashMap::new(), trace: String::new(), waits: 0 };
+        // Number 0 is nothing; number 1 holds all static variables.
+        v.objs.push(Obj { ty: 0, mark: false, body: Body::Gone }); v.objs.push(Obj { ty: u32::MAX, mark: false, body: Body::Slots(vec![0; statics].into()) });
+        for t in texts { let o = v.text_of(&t); v.keep(o); v.texts.push(o); } v
+    }
+
+    // ---- Objects
+
+    fn put(&mut self, ty: u32, body: Body) -> u64 {
+        self.fresh += 1; let o = Obj { ty, mark: false, body };
+        let n = match self.free.pop() { Some(n) => { self.objs[n as usize] = o; n } None => { self.objs.push(o); self.objs.len() as u32 - 1 } }; HIGH | (n as u64) << 32
+    }
+    fn number(o: u64) -> usize { ((o >> 32) & 0x7fff_ffff) as usize }
+    /// It stays although nobody knows it.
+    pub fn keep(&mut self, o: u64) { self.kept.push(Self::number(o) as u32) }
+    pub fn text_of(&mut self, s: &str) -> u64 { self.units(s.encode_utf16().collect()) }
+    pub fn units(&mut self, s: Vec<u16>) -> u64 { let t = self.text_type; self.put(t, Body::Text(s)) }
+    pub fn new_of(&mut self, ty: u32) -> u64 { let n = self.types[ty as usize].size; self.put(ty, Body::Slots(vec![0; n].into())) }
+    pub fn array(&mut self, ty: u32, slots: Vec<u64>) -> u64 { self.put(ty, Body::Slots(slots.into())) }
+    pub fn type_of(&self, o: u64) -> u32 { self.objs[Self::number(o)].ty }
+    pub fn body(&self, o: u64) -> &Body { &self.objs[Self::number(o)].body }
+    pub fn letters(&self, o: u64) -> &[u16] { if o == 0 { return &[] } match self.body(o) { Body::Text(t) => t, _ => &[] } }
+    pub fn text(&self, o: u64) -> String { String::from_utf16_lossy(self.letters(o)) }
+    pub fn slots(&self, o: u64) -> &[u64] { match self.body(o) { Body::Slots(s) => s, _ => &[] } }
+    pub fn slots_mut(&mut self, o: u64) -> &mut [u64] { match &mut self.objs[Self::number(o)].body { Body::Slots(s) => s, _ => &mut [] } }
+    /// The one `System.Type` there is for a type.
+    pub fn kind_object(&mut self, class: u32, of: u32) -> u64 { if let Some(o) = self.of_types.get(&of) { return *o } let o = self.new_of(class); self.slots_mut(o)[0] = of as u64; self.keep(o); self.of_types.insert(of, o); o }
+    pub fn enum_name(&self, ty: u32, v: i64) -> Option<&str> { self.types[ty as usize].names.iter().find(|n| n.0 == v).map(|n| n.1.as_str()) }
+    pub fn count(&self) -> usize { self.objs.len() - self.free.len() }
+
+    fn throw(&mut self, why: &str) -> Thrown { let t = self.text_of(why); let m = self.mistake; let o = self.new_of(m); if let Some(s) = self.slots_mut(o).first_mut() { *s = t } Thrown(o) }
+    /// What a mistake says of itself.
+    pub fn said(&self, t: &Thrown) -> String { let o = t.0; if o == 0 { return "nothing was thrown".into() } let m = self.slots(o).first().map(|m| self.text(*m)).unwrap_or_default(); format!("{}: {m}", self.types[self.type_of(o) as usize].name) }
+
+    fn cells(&self, at: u64, off: usize, n: usize) -> Option<&[u64]> {
+        if at & HIGH != 0 { match &self.objs[Self::number(at)].body { Body::Slots(s) => s.get(at as u32 as usize + off..at as u32 as usize + off + n), _ => None } } else if at == 0 { None } else { self.stack.get(at as usize + off..at as usize + off + n) }
+    }
+    fn cells_mut(&mut self, at: u64, off: usize, n: usize) -> Option<&mut [u64]> {
+        if at & HIGH != 0 { match &mut self.objs[Self::number(at)].body { Body::Slots(s) => s.get_mut(at as u32 as usize + off..at as u32 as usize + off + n), _ => None } } else if at == 0 { None } else { self.stack.get_mut(at as usize + off..at as usize + off + n) }
+    }
+    pub fn load(&self, at: u64) -> u64 { self.cells(at, 0, 1).map_or(0, |c| c[0]) }
+    pub fn store(&mut self, at: u64, off: usize, v: u64) { if let Some(c) = self.cells_mut(at, off, 1) { c[0] = v } }
+
+    // ---- What a native is given, counted from its first slot
+
+    pub fn a(&self, n: usize) -> u64 { self.stack[n] }
+    pub fn i(&self, n: usize) -> i32 { self.stack[n] as i32 }
+    pub fn f(&self, n: usize) -> f32 { f4(self.stack[n]) }
+    pub fn d(&self, n: usize) -> f64 { f8(self.stack[n]) }
+    pub fn t(&self, n: usize) -> String { self.text(self.stack[n]) }
+
+    /// Throws away what nobody knows any more. Only between calls: nothing on the stack is looked at.
+    pub fn tidy(&mut self) {
+        if self.deep > 0 || self.fresh < 20_000 { return } self.fresh = 0;
+        let mut open: Vec<u32> = self.kept.clone(); let found = |v: u64, open: &mut Vec<u32>| if v & HIGH != 0 { open.push(((v >> 32) & 0x7fff_ffff) as u32) };
+        if let Body::Slots(s) = &self.objs[1].body { for r in &self.static_refs { found(s[*r as usize], &mut open); } }
+        while let Some(n) = open.pop() {
+            let o = &mut self.objs[n as usize]; if o.mark || n < 2 { continue } o.mark = true; let Body::Slots(s) = &o.body else { continue }; let t = &self.types[o.ty as usize];
+            if t.flags & flag::DELEGATE != 0 { for p in s.chunks(2) { found(p[0], &mut open); } }
+            else if t.flags & flag::ARRAY != 0 { if !t.refs.is_empty() { for e in s.chunks(t.size.max(1)) { for r in &t.refs { found(e[*r as usize], &mut open); } } } }
+            else { for r in &t.refs { found(s[*r as usize], &mut open); } }
+        }
+        for n in 2..self.objs.len() {
+            let o = &self.objs[n]; if matches!(o.body, Body::Gone) { continue }
+            if !o.mark { self.objs[n].body = Body::Gone; self.free.push(n as u32); continue }
+            if self.types.get(o.ty as usize).is_some_and(|t| t.flags & flag::WEAK != 0) { let to = self.slots(HIGH | (n as u64) << 32)[0]; if to & HIGH != 0 { let b = &self.objs[Self::number(to)]; if !b.mark && (Self::number(to) > n || matches!(b.body, Body::Gone)) { self.slots_mut(HIGH | (n as u64) << 32)[0] = 0; } } }
+        }
+        // Only now: a weak one looks at the marks of others.
+        for o in &mut self.objs { o.mark = false; }
+    }
+
+    // ---- Running
+
+    /// A method of the kit's `Host`, by its name; numbers as they are.
+    pub fn enter(&mut self, name: &str, args: &[u64]) -> Went<u64> { let Some(m) = self.enters.get(name).copied() else { return Ok(0) }; self.trace.clear(); let r = self.call(m, args); if self.deep == 0 { self.sp = 1; self.tidy(); } r }
+    pub fn call(&mut self, m: u32, args: &[u64]) -> Went<u64> {
+        let from = self.sp; for a in args { self.stack[self.sp] = *a; self.sp += 1; } let back = self.methods[m as usize].back;
+        let r = self.run(m as usize); let v = if back > 0 && r.is_ok() { self.stack[from] } else { 0 }; self.sp = from; r.map(|_| v)
+    }
+    /// One of the mod's classes, made with its constructor without arguments.
+    pub fn make(&mut self, n: usize) -> Went<u64> { let o = self.make_loose(n)?; self.keep(o); Ok(o) }
+    /// One more of it, which goes when nobody knows it any more.
+    pub fn make_loose(&mut self, n: usize) -> Went<u64> { let (t, c) = (self.makes[n].ty, self.makes[n].ctor); let o = self.new_of(t); self.call(c, &[o])?; Ok(o) }
+    fn begin(&mut self, t: usize) -> Went<()> { if self.begun[t] { return Ok(()) } self.begun[t] = true; let c = self.types[t].init; if c > 0 { self.call(c - 1, &[])?; } Ok(()) }
+
+    fn run(&mut self, m: usize) -> Went<()> {
+        if self.deep > 60 { return Err(self.throw("it calls itself without end")) }
+        self.deep += 1; let r = self.go(m); self.deep -= 1; r
+    }
+    /// The arguments are on the stack; what comes back takes their place.
+    fn go(&mut self, first: usize) -> Went<()> {
+        struct Frame { m: usize, pc: usize, base: usize, floor: usize, open: Vec<Open> }
+        /// What goes on after a `finally`: at a place, or what was thrown goes on.
+        enum Open { To(u32), Thrown(u64) }
+        let mut frames: Vec<Frame> = Vec::new(); let mut m = first; let mut pc = 0usize; let mut code: *const u32; let mut base; let mut floor; let mut open: Vec<Open> = Vec::new(); let mut caught = 0u64;
+        macro_rules! enter { ($m:expr) => {{ m = $m; let t = &self.methods[m]; code = t.code.as_ptr(); base = self.sp - t.args; floor = base + t.args + t.locals; let most = floor + t.most + 8; if most > STACK || frames.len() > 4000 { return Err(self.throw("it calls itself without end")) } self.stack[base + t.args..floor].fill(0); self.sp = floor; pc = 0; }}; }
+        enter!(m);
+        loop {
+            // One step; a mistake in it is looked for a `catch` below.
+            let went: Went<()> = 'step: {
+                macro_rules! fail { ($($t:tt)*) => {{ let w = format!($($t)*); break 'step Err(self.throw(&w)) }}; }
+                macro_rules! pop { () => {{ self.sp -= 1; self.stack[self.sp] }}; }
+                macro_rules! push { ($v:expr) => {{ let v_ = $v; self.stack[self.sp] = v_; self.sp += 1; }}; }
+                // Safe: jumps lead within the method, and each ends with a `RET`, a jump or a `THROW` (`Whole.cs`); the methods never change.
+                macro_rules! word { () => {{ let w = unsafe { *code.add(pc) }; pc += 1; w }}; }
+                macro_rules! call { ($n:expr) => {{ let n_ = $n; frames.push(Frame { m, pc, base, floor, open: std::mem::take(&mut open) }); enter!(n_); }}; }
+                let w = word!(); let a = (w >> 8) as usize;
+                match w as u8 {
+                    op::NOP => {}
+                    op::LD => push!(self.stack[base + a]),
+                    op::LDN => { let n = word!() as usize; self.stack.copy_within(base + a..base + a + n, self.sp); self.sp += n; }
+                    op::ST => { let v = pop!(); self.stack[base + a] = v; }
+                    op::STN => { let n = word!() as usize; self.sp -= n; self.stack.copy_within(self.sp..self.sp + n, base + a); }
+                    op::LDA => push!((base + a) as u64),
+                    op::C32 => push!(word!() as u64),
+                    op::C64 => { let l = word!() as u64; push!(l | (word!() as u64) << 32) }
+                    op::STR => push!(self.texts[a]),
+                    op::DUP => { self.stack.copy_within(self.sp - a..self.sp, self.sp); self.sp += a; }
+                    op::POP => self.sp -= a,
+                    op::BIN => {
+                        let (y, x) = (pop!(), pop!()); let (i, j) = (x as i32, y as i32); let (l, k) = (x as i64, y as i64); if (a / 4 == 3 || a / 4 == 4 || a / 4 == 10 || a / 4 == 11) && (a % 4 == 0 && j == 0 || a % 4 == 1 && k == 0) { fail!("divided by zero") }
+                        const T: usize = 4;
+                        push!(match a {
+                            0 => i.wrapping_add(j) as u32 as u64, 1 => l.wrapping_add(k) as u64, 2 => (f4(x) + f4(y)).to_bits() as u64, 3 => (f8(x) + f8(y)).to_bits(),
+                            4 => i.wrapping_sub(j) as u32 as u64, 5 => l.wrapping_sub(k) as u64, 6 => (f4(x) - f4(y)).to_bits() as u64, 7 => (f8(x) - f8(y)).to_bits(),
+                            8 => i.wrapping_mul(j) as u32 as u64, 9 => l.wrapping_mul(k) as u64, 10 => (f4(x) * f4(y)).to_bits() as u64, 11 => (f8(x) * f8(y)).to_bits(),
+                            12 => i.wrapping_div(j) as u32 as u64, 13 => l.wrapping_div(k) as u64, 14 => (f4(x) / f4(y)).to_bits() as u64, 15 => (f8(x) / f8(y)).to_bits(),
+                            16 => i.wrapping_rem(j) as u32 as u64, 17 => l.wrapping_rem(k) as u64, 18 => (f4(x) % f4(y)).to_bits() as u64, 19 => (f8(x) % f8(y)).to_bits(),
+                            _ => { let (long, i, j) = (a % T == 1, x as u32, y as u32); match a / T { 5 => x & y, 6 => x | y, 7 => x ^ y, 8 => if long { x.wrapping_shl(y as u32) } else { i.wrapping_shl(j) as u64 }, 9 => if long { (x as i64).wrapping_shr(y as u32) as u64 } else { (i as i32).wrapping_shr(j) as u32 as u64 }, 10 => if long { x / y } else { (i / j) as u64 }, 11 => if long { x % y } else { (i % j) as u64 }, _ => if long { x.wrapping_shr(y as u32) } else { i.wrapping_shr(j) as u64 } } }
+                        })
+                    }
+                    op::CMP => {
+                        let (y, x) = (pop!(), pop!()); let o = match a % 4 { 0 => Some((x as i32).cmp(&(y as i32))), 1 => Some((x as i64).cmp(&(y as i64))), 2 => f4(x).partial_cmp(&f4(y)), _ => f8(x).partial_cmp(&f8(y)) }; use std::cmp::Ordering::*;
+                        push!(match a / 4 { 0 => o == Some(Equal), 1 => o == Some(Greater), 2 => o == Some(Less), 3 => if a % 4 < 2 { if a % 4 == 0 { x as u32 > y as u32 } else { x > y } } else { o.is_none() || o == Some(Greater) }, _ => if a % 4 < 2 { if a % 4 == 0 { (x as u32) < y as u32 } else { x < y } } else { o.is_none() || o == Some(Less) } } as u64)
+                    }
+                    op::NEG => { let x = pop!(); push!(match a { 0 => (x as i32).wrapping_neg() as u32 as u64, 1 => (x as i64).wrapping_neg() as u64, 2 => (-f4(x)).to_bits() as u64, _ => (-f8(x)).to_bits() }) }
+                    op::NOT => { let x = pop!(); push!(if a == 0 { !(x as u32) as u64 } else { !x }) }
+                    op::CONV => {
+                        let x = pop!(); let to = a % 16;
+                        push!(if a / 16 < 2 {
+                            let v = if a / 16 == 0 { if matches!(to, 7 | 10) { x as u32 as i64 } else { x as i32 as i64 } } else { x as i64 };
+                            match to { 0 => v as i8 as i32 as u32 as u64, 1 => v as u8 as u64, 2 => v as i16 as i32 as u32 as u64, 3 => v as u16 as u64, 4 | 5 => v as u32 as u64, 6 | 7 => v as u64, 8 => (v as f32).to_bits() as u64, 9 => (v as f64).to_bits(), _ => (if a / 16 == 0 { v as f64 } else { v as u64 as f64 }).to_bits() }
+                        } else {
+                            let v = if a / 16 == 2 { f4(x) as f64 } else { f8(x) };
+                            match to { 0 => v as i64 as i8 as i32 as u32 as u64, 1 => v as i64 as u8 as u64, 2 => v as i64 as i16 as i32 as u32 as u64, 3 => v as i64 as u16 as u64, 4 => v as i32 as u32 as u64, 5 => v as u32 as u64, 6 => v as i64 as u64, 7 => v as u64, 8 => (if a / 16 == 2 { f4(x) } else { v as f32 }).to_bits() as u64, _ => v.to_bits() }
+                        })
+                    }
+                    op::BR => pc = a,
+                    op::BRT => if pop!() != 0 { pc = a },
+                    op::BRF => if pop!() == 0 { pc = a },
+                    op::SWITCH => { let v = pop!() as u32 as usize; pc = if v < a { self.methods[m].code[pc + v] as usize } else { pc + a } }
+                    op::CALL => call!(a),
+                    op::RET => {
+                        let n = self.methods[m].back; self.stack.copy_within(self.sp - n..self.sp, base); self.sp = base + n;
+                        let Some(f) = frames.pop() else { return Ok(()) }; m = f.m; code = self.methods[m].code.as_ptr(); pc = f.pc; base = f.base; floor = f.floor; open = f.open;
+                    }
+                    op::VCALL => {
+                        let n = word!() as usize; let on = self.stack[self.sp - n - 1]; if on & HIGH == 0 { fail!("something that is null is asked ({})", self.methods[m].name) }
+                        let t = self.type_of(on); let Some(to) = self.sends[a].get(&t) else { fail!("{} does not do what is asked of it in {}", self.types[t as usize].name, self.methods[m].name) }; call!(*to as usize)
+                    }
+                    op::NATIVE => {
+                        let n = word!() as usize; let back = n >> 16; let n = n & 0xffff; let Some(f) = self.natives[a].1 else { fail!("the port has no {}", self.natives[a].0) }; let at = self.sp - n;
+                        // Something in it may have been thrown by what it called.
+                        let v = f(self, at); self.sp = at; if back > 0 { push!(v) } if let Some(t) = self.pending() { break 'step Err(t) }
+                    }
+                    op::NEWOBJ => { let (c, n) = (word!() as usize, word!() as usize); let o = self.new_of(a as u32); self.stack.copy_within(self.sp - n..self.sp, self.sp - n + 2); self.stack[self.sp - n] = o; self.stack[self.sp - n + 1] = o; self.sp += 2; call!(c) }
+                    op::NEWVAL => { let (c, n) = (word!() as usize, word!() as usize); let at = self.sp - n; self.stack.copy_within(at..self.sp, at + a + 1); self.stack[at..at + a].fill(0); self.stack[at + a] = at as u64; self.sp += a + 1; call!(c) }
+                    op::LDF => {
+                        let n = word!() as usize; let at = pop!(); let sp = self.sp;
+                        if n == 1 { let Some(v) = self.cells(at, a, 1).map(|c| c[0]) else { fail!("something that is null is read ({})", self.methods[m].name) }; push!(v) }
+                        else if at & HIGH == 0 && at != 0 { self.stack.copy_within(at as usize + a..at as usize + a + n, sp); self.sp += n; }
+                        else { let (stack, objs) = (&mut self.stack, &self.objs); let from = at as u32 as usize + a; match objs.get(Self::number(at)).map(|o| &o.body) { Some(Body::Slots(s)) if s.len() >= from + n => stack[sp..sp + n].copy_from_slice(&s[from..from + n]), _ => fail!("something that is null is read ({})", self.methods[m].name) } self.sp += n; }
+                    }
+                    op::STF => {
+                        let n = word!() as usize; self.sp -= n + 1; let at = self.stack[self.sp]; let from = self.sp + 1;
+                        if at & HIGH == 0 && at != 0 { self.stack.copy_within(from..from + n, at as usize + a); }
+                        else { let (stack, objs) = (&self.stack, &mut self.objs); let to = at as u32 as usize + a; match objs.get_mut(Self::number(at)).map(|o| &mut o.body) { Some(Body::Slots(s)) if s.len() >= to + n => s[to..to + n].copy_from_slice(&stack[from..from + n]), _ => fail!("something that is null is changed ({})", self.methods[m].name) } }
+                    }
+                    op::ADDA => { let at = pop!(); if at == 0 { fail!("something that is null is read ({})", self.methods[m].name) } push!(at + a as u64) }
+                    op::PICK => { let (off, n) = (word!() as usize, word!() as usize); let at = self.sp - a; self.stack.copy_within(at + off..at + off + n, at); self.sp = at + n; }
+                    op::LDS => { let n = word!() as usize; let sp = self.sp; let (stack, objs) = (&mut self.stack, &self.objs); if let Body::Slots(s) = &objs[1].body { stack[sp..sp + n].copy_from_slice(&s[a..a + n]) } self.sp += n; }
+                    op::STS => { let n = word!() as usize; self.sp -= n; let sp = self.sp; let (stack, objs) = (&self.stack, &mut self.objs); if let Body::Slots(s) = &mut objs[1].body { s[a..a + n].copy_from_slice(&stack[sp..sp + n]) } }
+                    op::LDSA => push!(HIGH | 1 << 32 | a as u64),
+                    op::INIT => if !self.begun[a] { if let Err(t) = self.begin(a) { break 'step Err(t) } },
+                    op::NEWARR => { let n = pop!() as i32; if n < 0 { fail!("a list with fewer than no places") } let s = self.types[a].size * n as usize; let o = self.put(a as u32, Body::Slots(vec![0; s].into())); push!(o) }
+                    op::LDLEN => { let o = pop!(); if o == 0 { fail!("a list that is null is counted ({})", self.methods[m].name) } let n = self.slots(o).len() / a.max(1); push!(n as u64) }
+                    op::LDELEM => { let (i, o) = (pop!() as i32, pop!()); if o == 0 { fail!("a list that is null is read ({})", self.methods[m].name) } if i < 0 { fail!("place {i} of a list ({})", self.methods[m].name) } let sp = self.sp; let (stack, objs) = (&mut self.stack, &self.objs); match &objs[Self::number(o)].body { Body::Slots(s) if s.len() >= (i as usize + 1) * a => stack[sp..sp + a].copy_from_slice(&s[i as usize * a..(i as usize + 1) * a]), _ => fail!("place {i} of a list ({})", self.methods[m].name) } self.sp += a; }
+                    op::STELEM => { self.sp -= a + 2; let (o, i, from) = (self.stack[self.sp], self.stack[self.sp + 1] as i32, self.sp + 2); if o == 0 || i < 0 { fail!("place {i} of a list ({})", self.methods[m].name) } let (stack, objs) = (&self.stack, &mut self.objs); match &mut objs[Self::number(o)].body { Body::Slots(s) if s.len() >= (i as usize + 1) * a => s[i as usize * a..(i as usize + 1) * a].copy_from_slice(&stack[from..from + a]), _ => fail!("place {i} of a list ({})", self.methods[m].name) } }
+                    op::LDELEMA => { let (i, o) = (pop!() as i32, pop!()); if o == 0 || i < 0 || self.slots(o).len() < (i as usize + 1) * a { fail!("place {i} of a list ({})", self.methods[m].name) } push!(o + (i as usize * a) as u64) }
+                    op::ISINST | op::CAST => { let o = self.stack[self.sp - 1]; if o != 0 { let t = self.type_of(o) as usize; if self.casts[a][t / 64] >> (t % 64) & 1 == 0 { if w as u8 == op::CAST { fail!("{} is something else than {} takes it for", self.types[t].name, self.methods[m].name) } self.stack[self.sp - 1] = 0; } } }
+                    op::BOX => { let n = self.types[a].size; self.sp -= n; let s = self.stack[self.sp..self.sp + n].to_vec(); let o = self.put(a as u32, Body::Slots(s.into())); push!(o) }
+                    // `T?`: whether there is one stands in its first place.
+                    op::BOXN => { let n = self.types[a].size; self.sp -= n + 1; let o = if self.stack[self.sp] == 0 { 0 } else { let s = self.stack[self.sp + 1..self.sp + 1 + n].to_vec(); self.put(a as u32, Body::Slots(s.into())) }; push!(o) }
+                    op::UNBOXN => { let o = pop!(); let sp = self.sp; if o == 0 { self.stack[sp..sp + a + 1].fill(0) } else { let s = self.slots(o)[..a].to_vec(); self.stack[sp] = 1; self.stack[sp + 1..sp + 1 + a].copy_from_slice(&s) } self.sp += a + 1; }
+                    op::ZERO => { let at = pop!(); let Some(c) = self.cells_mut(at, 0, a) else { fail!("something that is null is emptied") }; c.fill(0) }
+                    op::LDVF => { let on = pop!(); if on == 0 { fail!("something that is null is asked") } let t = self.type_of(on); let Some(to) = self.sends[a].get(&t) else { fail!("{} does not do that", self.types[t as usize].name) }; push!(*to as u64) }
+                    op::NEWDEL => { let (f, on) = (pop!(), pop!()); let o = self.put(a as u32, Body::Slots(vec![on, f].into())); push!(o) }
+                    op::DELINV => {
+                        let at = self.sp - a - 1; let o = self.stack[at]; if o == 0 { fail!("a function that is null is called ({})", self.methods[m].name) } let all = self.slots(o); let last = all.len() - 2; let (on, f) = (all[last], all[last + 1] as usize);
+                        if last > 0 { let all = all[..last].to_vec(); let args = self.stack[at + 1..self.sp].to_vec(); for p in all.chunks(2) { let mut with = if self.methods[p[1] as usize].alone { vec![] } else { vec![p[0]] }; with.extend(&args); if let Err(t) = self.call(p[1] as u32, &with) { break 'step Err(t) } } }
+                        if self.methods[f].alone { self.stack.copy_within(at + 1..self.sp, at); self.sp -= 1; } else { self.stack[at] = on; } call!(f)
+                    }
+                    op::THROW => { let o = pop!(); break 'step Err(if o == 0 { self.throw("null is thrown") } else { Thrown(o) }) }
+                    op::RETHROW => break 'step Err(Thrown(caught)),
+                    op::LEAVE => { self.sp = floor; let at = pc as u32 - 1; open.push(Open::To(a as u32)); pc = Self::next_finally(&self.methods[m], at, a as u32).map_or_else(|| { open.pop(); a }, |f| f as usize); }
+                    op::ENDFIN => { let at = pc as u32 - 1; match open.pop() { Some(Open::To(to)) => match Self::next_finally(&self.methods[m], at, to) { Some(f) => { open.push(Open::To(to)); pc = f as usize } None => pc = to as usize }, Some(Open::Thrown(t)) => break 'step Err(Thrown(t)), None => fail!("an end without a beginning") } }
+                    op::CATCH => { caught = self.stack[self.sp - 1]; }
+                    op::MISS => fail!("{} is not known", self.missing[a]),
+                    op::ARRDATA => { let o = pop!(); let n = self.slots(o).len(); for i in 0..n { let mut v = self.methods[m].code[pc + i * a] as u64; if a == 2 { v |= (self.methods[m].code[pc + i * 2 + 1] as u64) << 32 } self.slots_mut(o)[i] = v; } pc += n * a; }
+                    // What lies under the arguments: what it leads to, or as an object.
+                    op::DEREF => { let n = self.sp - 1 - a; let Some(v) = self.cells(self.stack[n], 0, 1).map(|c| c[0]) else { fail!("something that is null is read") }; self.stack[n] = v; }
+                    op::BOXAT => { let t = word!(); let n = self.sp - 1 - a; let size = self.types[t as usize].size; let Some(v) = self.cells(self.stack[n], 0, size).map(|c| c.to_vec()) else { fail!("something that is null is read") }; let o = self.put(t, Body::Slots(v.into())); self.stack[n] = o; }
+                    n => fail!("step {n} is not known"),
+                }
+                Ok(())
+            };
+            let Err(Thrown(t)) = went else { continue };
+            // Outwards: the innermost `try` around the place first.
+            loop {
+                let at = pc as u32 - 1; if self.trace.len() < 600 { let n = self.methods[m].name.clone(); self.trace.push_str(if self.trace.is_empty() { "in " } else { " < " }); self.trace.push_str(&n); }
+                let ty = self.type_of(t) as usize; let found = self.methods[m].eh.iter().find(|c| at >= c.from && at < c.to && (c.kind != 0 || self.casts[c.set as usize][ty / 64] >> (ty % 64) & 1 == 1)).map(|c| (c.kind, c.at));
+                if let Some((kind, to)) = found { self.sp = floor; pc = to as usize; if kind == 0 { self.stack[self.sp] = t; self.sp += 1; self.trace.clear(); } else { open.push(Open::Thrown(t)); } break }
+                let Some(f) = frames.pop() else { return Err(Thrown(t)) }; m = f.m; code = self.methods[m].code.as_ptr(); pc = f.pc; base = f.base; floor = f.floor; open = f.open;
+            }
+        }
+    }
+    /// The innermost `finally` that lies around `at` and not around `to`.
+    fn next_finally(m: &Method, at: u32, to: u32) -> Option<u32> { m.eh.iter().find(|c| c.kind == 1 && at >= c.from && at < c.to && !(to >= c.from && to < c.to)).map(|c| c.at) }
+    fn pending(&mut self) -> Option<Thrown> { if self.waits == 0 { None } else { Some(Thrown(std::mem::take(&mut self.waits))) } }
+    /// From within a native.
+    pub fn fails(&mut self, why: &str) -> u64 { let t = self.throw(why); self.waits = t.0; 0 }
+    pub fn fails_with(&mut self, t: Thrown) -> u64 { self.waits = t.0; 0 }
+}

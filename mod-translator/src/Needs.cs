@@ -41,7 +41,7 @@ static class Needs
 		foreach (string n in order)
 		{
 			var (f, m) = all[n]; string nothing = Path.Combine(work, Path.GetFileNameWithoutExtension(f), "nothing");
-			bool done = Folder(to, n) is { } d ? File.ReadLines(Path.Combine(d, "mod.toml")).First().EndsWith(", " + made) && File.ReadLines(Path.Combine(d, "mod.toml")).Contains("version = " + Table.Text(m.Version)) : File.Exists(nothing) && File.ReadAllText(nothing).Trim() == m.Version + " " + made;
+			bool done = Translation.InKit.Contains(n) && File.Exists(Translation.Kit) || (Folder(to, n) is { } d ? File.ReadLines(Path.Combine(d, "mod.toml")).First().EndsWith(", " + made) && File.ReadLines(Path.Combine(d, "mod.toml")).Contains("version = " + Table.Text(m.Version)) : File.Exists(nothing) && File.ReadAllText(nothing).Trim() == m.Version + " " + made);
 			Console.WriteLine($"{(done ? "done" : "todo")}\t{f}\t{n}\t{Regex.Replace(Media.Plain(m.Info.GetValueOrDefault("displayName")) ?? "", @"\s+", " ")}");
 		}
 		return 0;

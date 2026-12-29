@@ -36,6 +36,19 @@ A small mod takes some seconds; Calamity takes about eight minutes (12 cores) an
 
 **What is not known is left out and reported; nothing is guessed.** A method that gives a value back is translated whole or not at all. In the others (what a creature does, what an accessory gives) a single statement can be left out, with all that hangs on it, so one line about a picture does not cost a boss its behaviour: the report says "a part of it is left out". So a mod can load while a part of it does nothing yet: read the report.
 
+## Mods built on a window library (the whole program is run)
+
+A mod that is built on a library named in `Translation.InKit` (`src/Glue.cs`; now only `SilkyUIFramework`, which Point Shop needs) goes another way, because nearly all of it calls that library: the mod's own program runs whole, in a small machine inside its `mod.wasm`.
+
+- `src/Whole.cs` turns the `.dll`'s instructions into that machine's (`program.bin`); `rt/src/whole.rs` runs them. `src/Glue.cs` writes `lib.rs`: which of the game's hooks reach the program.
+- `kit/` is **our own writing** of what such a program asks for: `Core.cs` (of .NET), `Game.cs` (of tModLoader and the game), `Window.cs` (the library's windows). `[Is("…")]` and `[Has("…")]` say what a class stands for; an `extern` method is one of `rt/src/whole_game.rs`. The library itself is never translated, and nothing of it may be copied here. The windows do the same but may look a little different.
+- What the kit lacks is in `report.md` with who asks for it; reaching it ends that one call and says `MISTAKE`. `dotnet bin/tmod.dll whole LIBRARY.dll OUT` lists what is missing without the rest.
+- What `SaveData` puts into its `TagCompound` is kept with the character. World data (`SaveWorldData`), packets and NPCs or projectiles of its own are not connected in this way yet.
+
+`test/WindowTest` is its own small mod (with the names it needs of the library in `library/`), the port's test is `mods_window` (`TRS_WINDOW`; with `TRS_SHOP` also a translated Point Shop).
+
+**When the main part of a mod is missing** (more of its classes and methods left out than taken over), the menu says so after the translation, and Manage Mods before the mod's own description.
+
 ## Baking a mod into the game
 
 The same `code/` is also built as a plain Rust library (`rlib`) and reaches the game only through `trs_mod`. The game cannot take such a library in yet: that is `../plans/83-baked-mods.md`, parts B-1 to B-3. The mod's folder does not have to be translated again for it.

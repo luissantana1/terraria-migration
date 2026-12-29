@@ -20,7 +20,7 @@ pub struct Kept {
     /// 14c-3a: `tiles/X,Y,HEIGHT;…` and `walls/…` with the number of the one that stands there in the file as the stack, `ore`: its veins are in
     /// this world, `new`: the world was never played.
     /// 14c-3b: `word/PLACE`: the item there has the prefix `item` of a mod (in the file it has none); `word` says which item. Of a character `value`: what
-    /// code keeps with him, with the value as the stack.
+    /// code keeps with him, with the value as the stack, and `text`: the same for a text, which is the `word`.
     at: String,
     /// `mod:item`, or `mod:buff`.
     item: String,
@@ -285,6 +285,10 @@ fn put_npc(g: &Game, k: Kept) -> Option<Kept> {
 
 /// Runs `write`, which makes the bytes of a character's file; the text for beside it, if there is any.
 pub fn player_without<R>(g: &Game, file: &Path, p: &Ref<player::Object>, write: impl FnOnce() -> R) -> (Option<String>, R) {
+    // The code of mods says what it keeps, if he plays.
+    if g.mods.entered.borrow().same(p) {
+        g.mods.who(super::hooks::Of::Player, 0).iter().for_each(|m| m.player_save(g, p));
+    }
     let places = |f: &mut dyn FnMut(String, Place)| {
         of_player(p, f);
         in_hand(g, f);
@@ -294,6 +298,9 @@ pub fn player_without<R>(g: &Game, file: &Path, p: &Ref<player::Object>, write: 
     kept.extend(waiting.players.iter().filter(|w| w.0 == file && w.1.same(p)).flat_map(|w| w.2.clone()));
     let values = g.mods.gear.values.borrow();
     let values = values.iter().filter(|v| v.1.same(p)).flat_map(|v| &v.2);
+    let texts = g.mods.gear.texts.borrow();
+    let texts = texts.iter().filter(|v| v.1.same(p)).flat_map(|v| &v.2);
+    kept.extend(texts.map(|(k, v)| Kept { at: "text".into(), item: k.clone(), stack: 1, prefix: 0, favorite: false, word: v.clone() }));
     kept.extend(values.map(|(k, v)| Kept { at: "value".into(), item: k.clone(), stack: *v, prefix: 0, favorite: false, word: String::new() }));
     (to_text(kept), r)
 }
@@ -427,6 +434,7 @@ fn put(g: &Game, mut kept: Vec<Kept>, places: impl Fn(&mut dyn FnMut(String, Pla
 /// A character was read from `file`.
 pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
     let (values, kept): (Vec<_>, Vec<_>) = read(file).into_iter().partition(|k| k.at == "value");
+    let (texts, kept): (Vec<_>, Vec<_>) = kept.into_iter().partition(|k| k.at == "text");
     // What he had in his hand is in slots of its own.
     let kept = put(g, kept, |f| {
         of_player(p, f);
@@ -473,6 +481,11 @@ pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
     all.retain(|v| stays(&v.0, &v.1));
     if !values.is_empty() {
         all.push((file.to_path_buf(), p.clone(), values.into_iter().map(|k| (k.item, k.stack)).collect()));
+    }
+    let all = &mut g.mods.gear.texts.borrow_mut();
+    all.retain(|v| stays(&v.0, &v.1));
+    if !texts.is_empty() {
+        all.push((file.to_path_buf(), p.clone(), texts.into_iter().map(|k| (k.item, k.word)).collect()));
     }
     if !waiting.is_empty() {
         now.push((file.to_path_buf(), p.clone(), waiting));

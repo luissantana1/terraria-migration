@@ -1,0 +1,62 @@
+# Point Shop, translated (its key set to P in the copy): zombies leave coins, the coins become points, and the points buy something.
+# Needs the mod in TRS_CAPTURE_MODS.
+0 arena
+100 tele 34878 3078
+100 stats 400 400 200 200
+101 give 0 4956 1
+180 npc 3 8 0 0
+182 npc 3 -8 0 0
+184 npc 3 12 0 0
+186 npc 3 -10 0 0
+188 npc 3 14 0 0
+190 npc 3 10 0 0
+192 npc 3 -6 0 0
+194 npc 3 16 0 0
+200 aim 160 0
+202 mouse left down
+460 grab coins4
+590 mouse left up
+605 key escape down
+607 key escape up
+625 grab widget
+630 key escape down
+632 key escape up
+640 key p down
+643 key p up
+670 grab shop
+680 move 980 653
+682 mouse left down
+685 mouse left up
+690 grab bought
+692 mouse right down
+694 mouse right up
+697 move 1010 700
+699 grab menu
+700 move 1029 286
+701 mouse left down
+702 mouse left up
+704 mouse left down
+706 mouse left up
+710 text Lens
+730 grab search
+734 move 1302 286
+736 mouse left down
+739 mouse left up
+744 move 670 620
+746 mouse left down
+749 mouse left up
+752 move 1000 500
+760 wheel -3
+780 grab other
+784 move 1141 785
+786 mouse left down
+789 mouse left up
+820 grab about
+824 move 1322 237
+826 mouse left down
+829 mouse left up
+850 grab closed
+870 key escape down
+872 key escape up
+890 grab bag
+900 end

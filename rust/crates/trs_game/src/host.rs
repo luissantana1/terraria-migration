@@ -555,6 +555,7 @@ impl Host {
                 crate::mods::show::clicked(g, n(4), n(8), f[2] as i32);
             }
             13 => crate::mods::show::look(g, f).ok_or("a window that does not end")?,
+            14 => crate::mods::show::turned(g, f).ok_or("typed letters that do not end")?,
             _ => {}
         }
         Ok(())

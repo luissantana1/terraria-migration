@@ -14,6 +14,11 @@ pub struct Shown {
     /// What the window has.
     sent: RefCell<Show>,
     view: Cell<View>,
+    /// What was typed since a mod asked last: a control character for a key that is no letter (8, 13, 27, 127; 17 to 20 the arrows, 1 and 5 home and end).
+    typed: RefCell<String>,
+    /// Since the last tick, in 120ths of a notch.
+    wheel: Cell<i32>,
+    sizes: RefCell<std::collections::HashMap<String, (i32, i32)>>,
 }
 
 /// The window of the one who plays here, for what mods draw on it: its size and the pointer in its own points, how large the interface is, and what is held.
@@ -35,6 +40,27 @@ pub fn look(g: &Game, f: &[u8]) -> Option<()> {
     g.mods.shown.view.set(View { size: [n(4)?, n(8)?], scale: if scale.is_finite() { scale.clamp(0.1, 10.0) } else { 1.0 }, pointer: [n(16)?, n(20)?], held, pressed });
     Some(())
 }
+/// The wheel over something of a mod, in 120ths of a notch, and what was typed (action 14).
+pub fn turned(g: &Game, f: &[u8]) -> Option<()> {
+    let s = &g.mods.shown;
+    s.wheel.set(s.wheel.get().saturating_add(i32::from_le_bytes(f.get(4..8)?.try_into().ok()?).clamp(-12_000, 12_000)));
+    let n = u16::from_le_bytes([*f.get(8)?, *f.get(9)?]) as usize;
+    let mut t = s.typed.borrow_mut();
+    if t.len() < 4096 {
+        t.push_str(&String::from_utf8_lossy(f.get(10..10 + n)?));
+    }
+    Some(())
+}
+/// What was typed, once.
+pub fn typed(g: &Game) -> String {
+    g.mods.shown.typed.take()
+}
+pub fn write_on(g: &Game) {
+    g.mods.shown.now.borrow_mut().writing = true;
+}
+pub fn hint(g: &Game, t: &str, kind: i32, stack: i32) {
+    g.mods.shown.now.borrow_mut().hint = Some((t.to_string(), kind, stack));
+}
 pub fn view(g: &Game, field: i32) -> Option<f64> {
     let v = g.mods.shown.view.get();
     Some(match field {
@@ -46,6 +72,7 @@ pub fn view(g: &Game, field: i32) -> Option<f64> {
         world::POINTER_LEFT => (v.pressed & 1) as f64,
         world::POINTER_RIGHT => (v.pressed >> 1 & 1) as f64,
         world::SHIFT => (v.held >> 2 & 1) as f64,
+        world::WHEEL => g.mods.shown.wheel.get() as f64,
         _ => return None,
     })
 }
@@ -77,6 +104,10 @@ pub fn tick(g: &Game) {
     }
     let v = g.mods.shown.view.get();
     g.mods.shown.view.set(View { pressed: v.held, ..v });
+    g.mods.shown.wheel.set(0);
+    if !g.mods.shown.now.borrow().writing {
+        g.mods.shown.typed.take();
+    }
 }
 /// For the window, if it is new.
 pub fn now(g: &Game) -> Show {
@@ -96,6 +127,22 @@ pub fn own_keys(of: &str, t: &str) -> String {
     let mut parts = t.split("{key:");
     let first = parts.next().unwrap_or_default().to_string();
     parts.fold(first, |s, p| s + "{key:" + &if p.split('}').next().is_some_and(|k| k.contains(':')) { p.to_string() } else { format!("{of}:{p}") })
+}
+
+/// The width and height of a picture of a mod: what its .png says at its beginning.
+pub fn size_of(g: &Game, of: &str, name: &str) -> Result<(i32, i32), String> {
+    use std::io::Read;
+    let key = if name.contains(':') { name.to_string() } else { format!("{of}:{name}") };
+    if let Some(s) = g.mods.shown.sizes.borrow().get(&key) {
+        return Ok(*s);
+    }
+    let (_, file) = g.mods.loaded.pictures().find(|(k, _)| *k == key).ok_or(format!("there is no picture {key}"))?;
+    let mut b = [0u8; 24];
+    std::fs::File::open(file).and_then(|mut f| f.read_exact(&mut b)).map_err(|e| format!("{key}: {e}"))?;
+    let n = |at: usize| i32::from_be_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
+    let size = (n(16), n(20));
+    g.mods.shown.sizes.borrow_mut().insert(key, size);
+    Ok(size)
 }
 
 /// The number of a mod by its name.

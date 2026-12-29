@@ -938,6 +938,21 @@ pub fn kills(g: &Game, npc: i32) -> Result<i32, String> {
     let t = g.main.bestiary_tracker.get();
     Ok(if t.is_null() { 0 } else { npc_kills_tracker::get_kill_count_npc(g, &t.kills.get(), n) })
 }
+/// A number about a kind: 0 the stars of an NPC in the bestiary; of an item 1 its rarity, 2 its value, 3 how many lie in one place. -1000: there is no such.
+pub fn about_kind(g: &Game, how: i32, kind: i32) -> i32 {
+    const NONE: i32 = -1000;
+    if how == 0 {
+        let all = g.content_samples.npc_bestiary_rarity_stars.get();
+        return if all.contains_key(&kind) { all.get(&kind) } else { NONE };
+    }
+    let own = terraria_rs::item::modded::record(kind).map(|r| r.0).or_else(|| crate::given::plain_item(kind).filter(|_| kind > 0));
+    own.map_or(NONE, |r| match how {
+        1 => if r.expert != 0 { -12 } else { r.rare },
+        2 => r.value,
+        3 => r.max_stack,
+        _ => NONE,
+    })
+}
 /// Whether one of vanilla's lists (`Main.tileSolid`, `TileID.Sets.Ore`) has this number.
 pub fn marked_so(g: &Game, list: &str, kind: i32) -> Result<i32, String> {
     use trs_worldgen::check::Field;

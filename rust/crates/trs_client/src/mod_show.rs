@@ -34,6 +34,28 @@ pub struct ModShow {
     /// What the game was told last of the window.
     view: Vec<u8>,
     letters: bool,
+    /// The pointer is on something of a mod: the wheel is for it.
+    over: bool,
+}
+
+/// What the window has for the pictures of items.
+pub struct Slots<'a> {
+    pub frame: &'a trs_ui::slot::SlotFrame,
+    pub input: &'a trs_ui::textdraw::TextInput,
+}
+/// `Up`, `Down` and the others as the letters of `typed`.
+fn control(keycode: i32) -> Option<char> {
+    Some(match keycode {
+        8 | 13 | 27 | 127 => keycode as u8 as char,
+        0x4000_0050 => '\u{11}',
+        0x4000_004F => '\u{12}',
+        0x4000_0052 => '\u{13}',
+        0x4000_0051 => '\u{14}',
+        0x4000_004A => '\u{1}',
+        0x4000_004D => '\u{5}',
+        0x4000_0058 => '\r',
+        _ => return None,
+    })
 }
 
 fn color(c: [u8; 4]) -> [f32; 4] {
@@ -82,6 +104,40 @@ impl ModShow {
         })
     }
 
+    /// A field of a mod is written into.
+    pub fn writes(&self) -> bool {
+        self.now.writing
+    }
+    pub fn takes_wheel(&self) -> bool {
+        self.over
+    }
+    /// What the game must know of the wheel and of what was typed.
+    pub fn typed(&self, events: &[Event]) -> Option<Vec<u8>> {
+        let (mut t, mut wheel) = (String::new(), 0.0);
+        for e in events {
+            match e {
+                Event::Text { utf8 } if self.now.writing => t.push_str(utf8),
+                Event::Key { keycode, pressed: true, .. } if self.now.writing => t.extend(control(*keycode as i32)),
+                Event::MouseWheel { dy, .. } if self.over => wheel += dy * 120.0,
+                _ => {}
+            }
+        }
+        if t.is_empty() && wheel == 0.0 {
+            return None;
+        }
+        let mut f = vec![0u8; crate::town_client::ACTION_BYTES];
+        let t = &t.as_bytes()[..t.floor_char_boundary(crate::town_client::ACTION_BYTES - 10)];
+        (f[0], f[1]) = (crate::town_client::ACTION_KIND, 14);
+        f[4..8].copy_from_slice(&(wheel as i32).to_le_bytes());
+        f[8..10].copy_from_slice(&(t.len() as u16).to_le_bytes());
+        f[10..10 + t.len()].copy_from_slice(t);
+        Some(f)
+    }
+    /// What stands at the pointer.
+    pub fn hint(&self) -> Option<&(String, i32, i32)> {
+        self.now.hint.as_ref()
+    }
+
     /// The window's size and the pointer in its own points, for mods that draw on it; when something of it is new.
     pub fn view(&mut self, screen: &HudScreen, ui_scale: f32, shift: bool, fonts: Option<&TextFonts>) -> Option<Vec<u8>> {
         if modded::all().1.pictures.is_empty() {
@@ -92,6 +148,15 @@ impl ModShow {
             let font = fonts.font(FontId::MouseText);
             let font = trs_assets::font::Font { pages: vec![], glyphs: font.glyphs.clone(), ..*font };
             modded::set_letters(Box::new(move |t| chat::string_size_of_text(&font, &t.encode_utf16().collect::<Vec<_>>(), [1.0; 2], -1.0, false).unwrap_or_default()));
+            let of = |id| {
+                let f = fonts.font(id);
+                trs_assets::font::Font { pages: vec![], glyphs: f.glyphs.clone(), ..*f }
+            };
+            let all = [of(FontId::ItemStack), of(FontId::MouseText), of(FontId::DeathText)];
+            modded::set_fonts(Box::new(move |n, t| {
+                let (w, h) = all[(n as usize).min(2)].measure_units(&t.encode_utf16().collect::<Vec<_>>());
+                [w, h]
+            }));
         }
         let mut f = vec![0u8; crate::town_client::ACTION_BYTES];
         (f[0], f[1], f[2]) = (crate::town_client::ACTION_KIND, 13, screen.mouse_left as u8 | (screen.mouse_right as u8) << 1 | (shift as u8) << 2);
@@ -115,7 +180,8 @@ impl ModShow {
         for d in self.now.drawn.iter().filter(|d| d.place == at) {
             let p = [0, 1].map(|k| (d.at[k] - tl[k]) * zoom);
             match &d.what {
-                DrawnWhat::Text(_) => {}
+                // The others are for the window only.
+                DrawnWhat::Text(_) | DrawnWhat::Shape { .. } | DrawnWhat::Letters { .. } | DrawnWhat::Item { .. } | DrawnWhat::Clip | DrawnWhat::Unclip => {}
                 DrawnWhat::Sprite { picture, part, turn, origin, flip } => {
                     let Some(id) = content.texture(&picture_key(picture), renderer) else { continue };
                     let (part, s) = (part.map(|v| v as f32), d.size.map(|s| s * zoom));
@@ -145,8 +211,15 @@ impl ModShow {
     }
 
     /// What is on the window. Gives what the pointer is on, the topmost that can be clicked: the frame of the click, and whether it is one.
-    pub fn window(&self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, screen: &HudScreen) -> Result<Option<(i32, i32)>, UiError> {
-        let mut on = None;
+    pub fn window(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, screen: &HudScreen, slots: &Slots) -> Result<Option<(i32, i32)>, UiError> {
+        self.over = false;
+        let on = self.draw_window(batch, assets, fonts, screen, slots)?;
+        self.over = on.is_some();
+        Ok(on)
+    }
+    fn draw_window(&self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, screen: &HudScreen, slots: &Slots) -> Result<Option<(i32, i32)>, UiError> {
+        let (mut on, mut clips) = (None, 0);
+        let s = screen.ui_scale;
         if !self.now.drawn.iter().any(|d| !place::in_world(d.place)) {
             return Ok(on);
         }
@@ -161,6 +234,42 @@ impl ModShow {
                 _ => [0.0; 2],
             };
             let p = [from[0] + d.at[0], from[1] + d.at[1]];
+            match &d.what {
+                DrawnWhat::Clip => {
+                    let (x, y) = ((p[0] * s).round() as i32, (p[1] * s).round() as i32);
+                    batch.push_clip(x, y, ((p[0] + d.size[0]) * s).round() as i32 - x, ((p[1] + d.size[1]) * s).round() as i32 - y)?;
+                    clips += 1;
+                    continue;
+                }
+                DrawnWhat::Unclip => {
+                    if clips > 0 {
+                        batch.pop_clip()?;
+                        clips -= 1;
+                    }
+                    continue;
+                }
+                DrawnWhat::Shape { round, border, rim } => {
+                    shape(batch, p, d.size, *round, d.color, *border, *rim, s)?;
+                    continue;
+                }
+                DrawnWhat::Letters { text, font, border, rim } => {
+                    let font = [FontId::ItemStack, FontId::MouseText, FontId::DeathText][(*font as usize).min(2)];
+                    let t: Vec<u16> = text.encode_utf16().collect();
+                    let c = |c: [u8; 4]| color(c).map(|v| (v * 255.0) as u8);
+                    if *border > 0.0 && rim[3] > 0 {
+                        for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                            draw_string(batch, fonts, font, &t, [p[0] + dx * border * d.size[0], p[1] + dy * border * d.size[1]], c(*rim), [0.0; 2], d.size)?;
+                        }
+                    }
+                    draw_string(batch, fonts, font, &t, p, c(d.color), [0.0; 2], d.size)?;
+                    continue;
+                }
+                DrawnWhat::Item { kind, stack } => {
+                    item(batch, assets, fonts, slots, *kind, *stack, p, d.size, d.color)?;
+                    continue;
+                }
+                _ => {}
+            }
             let size = self.put(batch, assets, fonts, d, p)?;
             let m = screen.mouse.map(|v| v as f32);
             if (0..2).all(|k| (p[k]..p[k] + size[k]).contains(&m[k])) {
@@ -169,6 +278,9 @@ impl ModShow {
                     on = Some((d.of, d.id));
                 }
             }
+        }
+        for _ in 0..clips {
+            batch.pop_clip()?;
         }
         batch.end()?;
         Ok(on)
@@ -204,6 +316,7 @@ impl ModShow {
                 batch.draw_at(t.id, t.size, Some(*part), p, d.color, *turn, *origin, d.size, *flip, 0.0)?;
                 [0.0; 2]
             }
+            _ => [0.0; 2],
         })
     }
 
@@ -275,6 +388,106 @@ pub fn click((of, id): (i32, i32), right: bool) -> Vec<u8> {
     f[4..8].copy_from_slice(&of.to_le_bytes());
     f[8..12].copy_from_slice(&id.to_le_bytes());
     f
+}
+
+/// A box with round corners, row by row of the window's own pixels where it is round; the rows' ends are as strong as the pixel is covered.
+#[allow(clippy::too_many_arguments)]
+fn shape(batch: &mut UiBatch, p: [f32; 2], size: [f32; 2], round: [f32; 4], fill: [u8; 4], border: f32, rim: [u8; 4], s: f32) -> Result<(), UiError> {
+    let (x0, y0) = ((p[0] * s).round(), (p[1] * s).round());
+    let (w, h) = (((p[0] + size[0]) * s).round() - x0, ((p[1] + size[1]) * s).round() - y0);
+    if w <= 0.0 || h <= 0.0 || fill[3] == 0 && (rim[3] == 0 || border <= 0.0) {
+        return Ok(());
+    }
+    // What lies outside of what shows costs nothing.
+    if batch.device_scissor().is_some_and(|c| x0 >= (c[0] + c[2]) as f32 || y0 >= (c[1] + c[3]) as f32 || x0 + w <= c[0] as f32 || y0 + h <= c[1] as f32) {
+        return Ok(());
+    }
+    let most = (w / 2.0).min(h / 2.0);
+    let r = round.map(|r| (r * s).clamp(0.0, most));
+    let b = if border > 0.0 && rim[3] > 0 { (border * s).max(1.0).min(most).round() } else { 0.0 };
+    let colors = [fill, rim].map(|c| color(c));
+    let mut put = |x: f32, y: f32, w: f32, h: f32, c: [f32; 4], much: f32| {
+        if w <= 0.0 || h <= 0.0 || much <= 0.004 || c[3] <= 0.0 {
+            return Ok(());
+        }
+        let c = c.map(|v| (v * much * 255.0 + 0.5) as u8);
+        batch.draw_at(trs_render::TextureId::WHITE, [1, 1], None, [(x0 + x) / s, (y0 + y) / s], c, 0.0, [0.0; 2], [w / s, h / s], 0, 0.0)
+    };
+    // How far the edge is from the side in this row, for a shape that is `by` smaller on each side.
+    let inset = |r: f32, row: f32, by: f32| {
+        let (r, d) = ((r - by).max(0.0), row - by);
+        if d < r { by + r - (r * r - (r - d) * (r - d)).max(0.0).sqrt() } else { by }
+    };
+    let edge = |y: f32, by: f32| {
+        let (up, down) = (y + 0.5, h - y - 0.5);
+        (inset(r[0], up, by).max(inset(r[3], down, by)), w - inset(r[1], up, by).max(inset(r[2], down, by)))
+    };
+    let mut row = |y: f32, tall: f32| -> Result<(), UiError> {
+        let (l, e) = edge(y, 0.0);
+        let inner = (y + 0.5 > b && h - y - 0.5 > b).then(|| edge(y, b)).filter(|i| i.1 > i.0);
+        let (il, ie) = inner.unwrap_or((e, e));
+        let one = |put: &mut dyn FnMut(f32, f32, f32, f32, [f32; 4], f32) -> Result<(), UiError>, from: f32, to: f32, c: [f32; 4], smooth: (bool, bool)| -> Result<(), UiError> {
+            let (a, z) = (if smooth.0 { from.ceil() } else { from.round() }, if smooth.1 { to.floor() } else { to.round() });
+            if smooth.0 {
+                put(a - 1.0, y, 1.0, tall, c, a - from)?;
+            }
+            if smooth.1 {
+                put(z, y, 1.0, tall, c, to - z)?;
+            }
+            put(a, y, z - a, tall, c, 1.0)
+        };
+        if b > 0.0 {
+            if inner.is_some() {
+                one(&mut put, l, il, colors[1], (true, false))?;
+                one(&mut put, ie, e, colors[1], (false, true))?;
+                one(&mut put, il, ie, colors[0], (false, false))
+            } else {
+                one(&mut put, l, e, colors[1], (true, true))
+            }
+        } else {
+            one(&mut put, l, e, colors[0], (true, true))
+        }
+    };
+    let (top, bottom) = (r[0].max(r[1]).max(b).ceil(), r[2].max(r[3]).max(b).ceil());
+    let mut y = 0.0;
+    while y < top.min(h) {
+        row(y, 1.0)?;
+        y += 1.0;
+    }
+    if h - bottom > y {
+        row(y, h - bottom - y)?;
+        y = h - bottom;
+    }
+    while y < h {
+        row(y, 1.0)?;
+        y += 1.0;
+    }
+    Ok(())
+}
+
+/// `ItemSlot.DrawItemIcon` around `middle`, and how many there are.
+#[allow(clippy::too_many_arguments)]
+fn item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, slots: &Slots, kind: i32, stack: i32, middle: [f32; 2], [limit, scale]: [f32; 2], light: [u8; 4]) -> Result<(), UiError> {
+    let Some(mut record) = crate::item_defaults::defaults_for(kind) else { return Ok(()) };
+    record.stack = stack;
+    let d = trs_ui::slot::SlotDraw {
+        item: record,
+        color: crate::item_defaults::color_for(kind),
+        context: 14,
+        slot: 0,
+        position: [0.0; 2],
+        light,
+        scale,
+        count: -1,
+        animated: crate::hud_inputs::item_animated(kind),
+        pulse: 0,
+        glow: Default::default(),
+        link_point_id: -1,
+    };
+    match trs_ui::slot::draw_icon(batch, assets, fonts, slots.frame, &d, middle, limit, slots.input) {
+        Err(trs_ui::slot::SlotDrawError::Ui(e)) => Err(e),
+        _ => Ok(()),
+    }
 }
 
 /// The height of a line.

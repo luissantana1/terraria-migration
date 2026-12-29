@@ -21,3 +21,8 @@ if newer "$H/bin/tmod.dll" "$H/src"; then
   for f in System.Reflection.Metadata System.Collections.Immutable; do [ -e "$FX/$f.dll" ] || cp "$I/$f.dll" "$H/bin/"; done
   echo '{ "runtimeOptions": { "tfm": "net10.0", "framework": { "name": "Microsoft.NETCore.App", "version": "10.0.0" } } }' > "$H/bin/tmod.runtimeconfig.json"
 fi
+# Our own writing of what a mod's whole program asks for (`kit/`).
+if newer "$H/bin/kit.dll" "$H/kit"; then
+  [ -f "$H/bin/fx.rsp" ] || fx > "$H/bin/fx.rsp"
+  csc -nowarn:CS0626,CS8509,CS1718,CS0067,CS0414 @"$H/bin/fx.rsp" -target:library -unsafe "-out:$H/bin/kit.dll" "$H"/kit/*.cs
+fi

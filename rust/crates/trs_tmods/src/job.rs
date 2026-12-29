@@ -100,7 +100,8 @@ fn result(code: Option<i32>, lines: &[String]) -> (bool, String) {
     match code {
         Some(0) => {
             let left = line("not taken over:").and_then(|l| l.split(',').next().map(String::from)).unwrap_or_default();
-            (true, format!("{}. Left out: {left} things, see report.md in its folder.", line("taken over:").unwrap_or_default()))
+            let mostly = line("mostly missing:").map(|n| format!("Warning: the main part of this mod is missing, {n} parts could not be translated. It will probably not work. ")).unwrap_or_default();
+            (true, format!("{mostly}{}. Left out: {left} things, see report.md in its folder.", line("taken over:").unwrap_or_default()))
         }
         Some(4) => {
             let missing = line("missing:").unwrap_or_default();
@@ -248,6 +249,7 @@ mod tests {
     #[test]
     fn results_are_said_in_words() {
         let l = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        assert!(result(Some(0), &l(&["taken over: 1 items", "mostly missing: 9 of 10", "not taken over: 9, a little different: 0", "/x"])).1.starts_with("Warning: the main part of this mod is missing, 9 of 10 parts"));
         assert_eq!(result(Some(0), &l(&["taken over: 3 items", "not taken over: 5, a little different: 2", "/x"])), (true, "3 items. Left out: 5 things, see report.md in its folder.".into()));
         assert!(!result(Some(3), &[]).0);
         assert!(result(Some(3), &l(&["made of: GlobalTile, ModSystem", "nothing"])).1.ends_with("does not know: GlobalTile, ModSystem."));

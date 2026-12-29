@@ -3,6 +3,7 @@
 //   dotnet bin/tmod.dll translate FILE.tmod WORK OUT IDS SHAPE [REFS]        OUT: the mod's folder with code/; WORK: its C# as read
 //   dotnet bin/tmod.dll needs FILE.tmod WORK OUT FOLDERS                     the mods it needs, from these folders (one in a line), those they need first; ends with 4 when one is missing
 //   dotnet bin/tmod.dll show LIBRARY.dll TYPE                                a class of a library as C#, to see how tModLoader does something
+//   dotnet bin/tmod.dll whole LIBRARY.dll OUT                                its program for rt/src/whole.rs, and what is missing for it
 //   dotnet bin/tmod.dll pack FOLDER OUT.tmod NAME VERSION TITLE AUTHOR [NEEDS]   a .tmod of the files of a folder (for the test mod); .png become .rawimg
 using System; using System.Buffers.Binary; using System.Collections.Generic; using System.IO; using System.IO.Compression; using System.Linq; using System.Reflection.PortableExecutable; using System.Text;
 using ICSharpCode.Decompiler; using ICSharpCode.Decompiler.CSharp; using ICSharpCode.Decompiler.Metadata; using Microsoft.CodeAnalysis; using Microsoft.CodeAnalysis.CSharp;
@@ -18,6 +19,7 @@ static class Program
 				case "look" when a.Length == 2: Look(TmodFile.Read(a[1])); return 0;
 				case "needs" when a.Length == 5: return Needs.Print(a[1], a[2], a[3], a[4].Split('\n', StringSplitOptions.RemoveEmptyEntries));
 				case "show" when a.Length == 3: Console.WriteLine(new CSharpDecompiler(a[1], new DecompilerSettings { ThrowOnAssemblyResolveErrors = false }).DecompileTypeAsString(new ICSharpCode.Decompiler.TypeSystem.FullTypeName(a[2]))); return 0;
+				case "whole" when a.Length == 3: var w = new Whole(a[1], Translation.Kit, new[] { Path.GetDirectoryName(typeof(object).Assembly.Location) }); File.WriteAllBytes(a[2], w.Build(Translation.Snake, new (string, string, string, int)[0])); foreach (var m in w.Missing) Console.WriteLine(m.Key + " <- " + string.Join(", ", m.Value.Take(5))); return 0;
 				case "translate" when a.Length is 6 or 7: return Translate(a[1], a[2], a[3], a[4], a[5], a.ElementAtOrDefault(6));
 				case "pack" when a.Length is 7 or 8: TmodFile.Write(a[2], a[3], a[4], a[5], a[6], Directory.EnumerateFiles(a[1], "*", SearchOption.AllDirectories).ToDictionary(f => Path.ChangeExtension(Path.GetRelativePath(a[1], f), f.EndsWith(".png") ? ".rawimg" : Path.GetExtension(f)), f => f.EndsWith(".png") ? RawImg(File.ReadAllBytes(f)) : File.ReadAllBytes(f)), a.ElementAtOrDefault(7)?.Split(',') ?? new string[0]); return 0;
 			}
@@ -79,21 +81,31 @@ static class Program
 		if (Environment.GetEnvironmentVariable("TMOD_ERRORS") is { } where) { File.WriteAllLines(where, c.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString())); return 0; }
 		var x = new Translation(t, c, ids, to, needs); string refused = Path.Combine(work, "refused.tsv"); if (File.Exists(refused)) foreach (string[] l in File.ReadLines(refused).Select(l => l.Split('\t')).Where(l => l.Length == 2)) x.Refused[l[0]] = l[1];
 		string strange = Path.Combine(work, "strange.tsv"); if (File.Exists(strange)) x.Strange.UnionWith(File.ReadLines(strange));
-		string unwanted = Path.Combine(work, "unwanted.tsv"); if (File.Exists(unwanted)) foreach (string[] l in File.ReadLines(unwanted).Select(l => l.Split('\t')).Where(l => l.Length == 3)) x.Unwanted[System.Text.RegularExpressions.Regex.Unescape(l[0])] = (l[1], l[2]); Directory.CreateDirectory(Path.Combine(to, "code", "src")); x.EarlySounds(source); x.Content(); string code = x.Code(); Part(0.90, "writing its code down"); x.OnlyUsed(code); x.WriteFiles(Path.GetFileName(file), code); x.Finish(); Part(0.95, "writing the report");
+		string unwanted = Path.Combine(work, "unwanted.tsv"); if (File.Exists(unwanted)) foreach (string[] l in File.ReadLines(unwanted).Select(l => l.Split('\t')).Where(l => l.Length == 3)) x.Unwanted[System.Text.RegularExpressions.Regex.Unescape(l[0])] = (l[1], l[2]); Directory.CreateDirectory(Path.Combine(to, "code", "src")); x.EarlySounds(source); x.Content(); bool whole = Translation.AsWhole(library); string code = whole ? x.WholeCode(library, known.Select(Path.GetDirectoryName).Append(fx).Distinct()) : x.Code(); Part(0.90, "writing its code down"); if (!whole) x.OnlyUsed(code); x.WriteFiles(Path.GetFileName(file), code); x.Finish(); Part(0.95, "writing the report");
 		if (code != null)
 		{
 			string bin = Path.Combine(to, "code", "src", "houses.bin"); if (x.Houses != null) { File.WriteAllBytes(bin, x.Houses); code = "static HOUSES: &[u8] = include_bytes!(\"houses.bin\");\n" + code; } else File.Delete(bin);
 			File.WriteAllText(Path.Combine(to, "code", "src", "lib.rs"), "//! Written by the mod translator from " + Path.GetFileName(file) + ". Changes are lost when it runs again.\n#![allow(unused, unused_parens, unused_braces, nonstandard_style, arithmetic_overflow, unconditional_panic, clippy::all)]\nuse tmod_rt::*;\n\n" + InParts(code, Path.Combine(to, "code", "src")));
 			// `rlib`: to be built into the game; `cdylib`: the module.
-			File.WriteAllText(Path.Combine(to, "code", "Cargo.toml"), $"[package]\nname = \"{x.Name}\"\nversion = \"1.0.0\"\nedition = \"2021\"\npublish = false\n\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n\n[dependencies]\ntmod_rt = {{ path = \"{Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "rt"))}\" }}\n\n[profile.release]\nopt-level = \"s\"\nlto = true\npanic = \"abort\"\nstrip = \"debuginfo\"\n\n[workspace]\n");
+			File.WriteAllText(Path.Combine(to, "code", "Cargo.toml"), $"[package]\nname = \"{x.Name}\"\nversion = \"1.0.0\"\nedition = \"2021\"\npublish = false\n\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n\n[dependencies]\ntmod_rt = {{ path = \"{Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "rt"))}\" }}\n\n[profile.release]\nopt-level = {(whole ? "3" : "\"s\"")}\nlto = true\npanic = \"abort\"\nstrip = \"debuginfo\"\n\n[workspace]\n");
 		}
 		else Directory.Delete(Path.Combine(to, "code"), true);
 		var r = x.Report; int all = r.Done.GetValueOrDefault("methods with code"); var b = new StringBuilder($"# {t.Name} {t.Version}, translated\n\nTaken over: {string.Join(", ", r.Done.Select(d => d.Value + " " + d.Key))}.\n\n## Not taken over: {r.Lost.Count}\n\n");
 		foreach (var l in r.Lost) b.Append($"- **{l.Where}**: {l.What}\n"); b.Append($"\n## A little different: {r.Notes.Count}\n\n"); foreach (var l in r.Notes) b.Append($"- **{l.Where}**: {l.What}\n");
 		// Of the names the compiler does not know those that come most often: what the shape lacks.
 		var gaps = (real ? Enumerable.Empty<Diagnostic>() : c.GetDiagnostics()).Where(d => d.Severity == DiagnosticSeverity.Error).GroupBy(d => d.GetMessage()).OrderByDescending(g => g.Count()).Take(40).ToList(); if (gaps.Count > 0) { b.Append("\n## What the compiler did not understand in the C#\n\n"); foreach (var g in gaps) b.Append($"- {g.Count()} x {g.Key}\n"); }
+		// Is the main part of it missing? What is there against the classes and methods that are not (one of which only a line is left out is there).
+		int there = r.Done.Where(d => !(d.Key.Contains("picture") || d.Key.Contains("setting") || d.Key.Contains("sound") || d.Key.Contains("key"))).Sum(d => d.Value);
+		int gone = r.Lost.Where(l => !Slight.IsMatch(l.What) && !Aside.IsMatch(l.Where)).Select(l => l.Where).Distinct().Count();
+		if (gone > there)
+		{
+			b.Insert(b.ToString().IndexOf("\n\n") + 2, $"**The main part of this mod is missing**: {gone} of its {gone + there} parts are not taken over. It will probably not do what it is for.\n\n"); Console.WriteLine($"mostly missing: {gone} of {gone + there}");
+			// The list of mods in the game shows it before the mod's own words.
+			string about = Path.Combine(to, "mod.toml"); if (File.Exists(about)) File.WriteAllText(about, new System.Text.RegularExpressions.Regex("^description = \"", System.Text.RegularExpressions.RegexOptions.Multiline).Replace(File.ReadAllText(about), $"description = \"THE MAIN PART IS MISSING: {gone} of its {gone + there} parts could not be translated, so it will probably not do what it is for.\\n\\n", 1));
+		}
 		File.WriteAllText(Path.Combine(work, "report.md"), b.ToString()); Console.WriteLine("taken over: " + string.Join(", ", r.Done.Select(d => d.Value + " " + d.Key))); Console.WriteLine($"not taken over: {r.Lost.Count}, a little different: {r.Notes.Count}"); return 0;
 	}
+	static readonly System.Text.RegularExpressions.Regex Slight = new("a part of it|not a fixed value|recipe is left out|drop is not|sound is not|belong to"), Aside = new(@"\.(Load|Unload|SetStaticDefaults|Call|SendExtraAI|ReceiveExtraAI)$");
 	static readonly System.Text.RegularExpressions.Regex Marks = new("""//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'|[{}]|\n""", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.Compiled);
 	const int Large = 200_000;
 	/// The code of a big mod in several files that `lib.rs` includes. For each bracket the compiler looks at the text from there to the end of the file (its
