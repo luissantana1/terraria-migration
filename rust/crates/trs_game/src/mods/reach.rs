@@ -20,14 +20,15 @@ fn at(x: f32, y: f32) -> Vector2 {
 fn slot<T: 'static>(all: trs_worldgen::rt::Arr<Ref<T>>, i: i32, most: i32, name: &str) -> Result<Ref<T>, String> {
     if (0..most.min(all.len())).contains(&i) { Ok(all.at(i as usize).get()) } else { Err(format!("there is no {name} {i}")) }
 }
+/// The last of each is nobody, as in vanilla: whom a creature without a target aims at.
 pub fn a_projectile(g: &Game, i: i32) -> Result<Ref<projectile::Object>, String> {
-    slot(g.main.projectile.get(), i, 1000, "projectile")
+    slot(g.main.projectile.get(), i, 1001, "projectile")
 }
 pub fn an_npc(g: &Game, i: i32) -> Result<Ref<npc::Object>, String> {
-    slot(g.main.npc.get(), i, 200, "NPC")
+    slot(g.main.npc.get(), i, 201, "NPC")
 }
 pub fn a_player(g: &Game, i: i32) -> Result<Ref<player::Object>, String> {
-    slot(g.main.player.get(), i, 255, "player")
+    slot(g.main.player.get(), i, 256, "player")
 }
 
 /// The last one is none of the game's: what is made when there is no room.
@@ -35,7 +36,7 @@ fn slot_of_dust(g: &Game, i: i32) -> Result<Ref<dust::Object>, String> {
     slot(g.main.dust.get(), i, 6001, "dust")
 }
 
-trait Number: Copy {
+pub(super) trait Number: Copy {
     fn out(self) -> f64;
     fn into_it(v: f64) -> Self;
 }
@@ -55,6 +56,34 @@ impl Number for f32 {
         v as f32
     }
 }
+impl Number for f64 {
+    fn out(self) -> f64 {
+        self
+    }
+    fn into_it(v: f64) -> f64 {
+        v
+    }
+}
+/// As a list of vanilla has it: red in the lowest byte.
+impl Number for Color {
+    fn out(self) -> f64 {
+        self.packed as f64
+    }
+    fn into_it(v: f64) -> Color {
+        Color { packed: v as i64 as u32 }
+    }
+}
+macro_rules! narrow {
+    ($($t:ty)*) => { $(impl Number for $t {
+        fn out(self) -> f64 {
+            self as f64
+        }
+        fn into_it(v: f64) -> $t {
+            v as i32 as $t
+        }
+    })* };
+}
+narrow! { u8 i16 u16 }
 impl Number for bool {
     fn out(self) -> f64 {
         self as i32 as f64
@@ -64,9 +93,13 @@ impl Number for bool {
     }
 }
 
+fn found(v: super::fields::Found, of: &str, n: i32) -> Result<f64, String> {
+    v.unwrap_or_else(|| Err(format!("a {of} has no value {n}")))
+}
+
 /// One list of values for reading and writing; `set` is what is written, if anything.
 macro_rules! values {
-    ($o:ident, $field:ident, $set:ident, $m:ident; $($n:ident $f:ident;)* { $($a:ident $list:ident $i:literal;)* } $($rest:tt)*) => {{
+    ($g:ident, $o:ident, $field:ident, $set:ident, $m:ident; $($n:ident $f:ident;)* { $($a:ident $list:ident $i:literal;)* } $($rest:tt)*) => {{
         let place = |v: Vector2, y: bool| if y { v.y } else { v.x };
         let put = |v: &trs_worldgen::rt::Var<Vector2>, y: bool, to: f64| {
             let mut now = v.get();
@@ -94,7 +127,7 @@ macro_rules! values {
                 c.at($i).get() as f64
             })*
             $($rest)*
-            n => return Err(format!("a {} has no value {n}", stringify!($m))),
+            n => return found(super::fields::$m($g, &$o, n, $set), stringify!($m), n),
         }
     }};
 }
@@ -105,7 +138,7 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
     Ok(match kind {
         what::PROJECTILE => {
             let o = a_projectile(g, slot)?;
-            values! { o, field, new, projectile;
+            values! { g, o, field, new, projectile;
                 WIDTH width; HEIGHT height; ACTIVE active; DIRECTION direction; OWNER owner; DAMAGE damage; KNOCK_BACK knock_back; ROTATION rotation; SCALE scale; ALPHA alpha;
                 TIME_LEFT time_left; PENETRATE penetrate; LIGHT light; TILE_COLLIDE tile_collide; FRAME frame; FRAME_COUNTER frame_counter; SPRITE_DIRECTION sprite_direction;
                 EXTRA_UPDATES extra_updates; NET_UPDATE net_update; FRIENDLY friendly; HOSTILE hostile; HIDE hide;
@@ -118,7 +151,7 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
         }
         what::NPC => {
             let o = an_npc(g, slot)?;
-            values! { o, field, new, npc;
+            values! { g, o, field, new, npc;
                 WIDTH width; HEIGHT height; ACTIVE active; DIRECTION direction; TARGET target; LIFE life; LIFE_MAX life_max; DAMAGE damage; DEFENSE defense; ROTATION rotation;
                 SCALE scale; ALPHA alpha; KNOCK_BACK_RESIST knock_back_resist; LIFE_REGEN life_regen; SPRITE_DIRECTION sprite_direction; FRIENDLY friendly; TOWN town_npc; BOSS boss;
                 NO_GRAVITY no_gravity; NO_TILE_COLLIDE no_tile_collide; NET_UPDATE net_update;
@@ -131,11 +164,12 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
         }
         what::DUST => {
             let o = slot_of_dust(g, slot)?;
-            values! { o, field, new, dust;
+            values! { g, o, field, new, dust;
                 ACTIVE active; KIND type_; ROTATION rotation; SCALE scale; ALPHA alpha; NO_GRAVITY no_gravity; NO_LIGHT no_light; FADE_IN fade_in;
                 {}
             }
         }
+        what::WORLD if field >= 200 => return found(super::fields::world(g, field, new), "world", field),
         what::WORLD => {
             fixed("the world")?;
             let m = &g.main;
@@ -170,7 +204,7 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
         }
         what::PLAYER => {
             let o = a_player(g, slot)?;
-            values! { o, field, new, player;
+            values! { g, o, field, new, player;
                 WIDTH width; HEIGHT height; DIRECTION direction; LIFE stat_life; LIFE_MAX stat_life_max2; MANA stat_mana; MANA_MAX stat_mana_max2; DEFENSE stat_defense;
                 LIFE_REGEN life_regen; MOVE_SPEED move_speed; MELEE_SPEED melee_speed; MELEE_DAMAGE melee_damage; RANGED_DAMAGE ranged_damage; MAGIC_DAMAGE magic_damage;
                 MINION_DAMAGE minion_damage; ITEM_TIME item_time; ITEM_ANIMATION item_animation; ITEM_ROTATION item_rotation; GRAVITY grav_dir; USING control_use_item; CHANNEL channel;
@@ -227,6 +261,165 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
         what::TILE => return tile_value(g, slot >> 16, slot & 0xffff, field, new),
         _ => return Err(format!("nothing is called by the number {kind}")),
     })
+}
+
+/// One place of a list, after writing it when there is `new`.
+pub fn part(g: &Game, kind: i32, slot: i32, list: i32, i: i32, new: Option<f64>) -> Result<f64, String> {
+    use super::fields as f;
+    match kind {
+        what::PROJECTILE => found(f::projectile_list(&a_projectile(g, slot)?, list, i, new), "projectile", list),
+        what::NPC => found(f::npc_list(&an_npc(g, slot)?, list, i, new), "NPC", list),
+        what::PLAYER => found(f::player_list(&a_player(g, slot)?, list, i, new), "player", list),
+        what::WORLD => found(f::world_list(g, list, i, new), "world", list),
+        _ => Err(format!("nothing with lists is called by the number {kind}")),
+    }
+}
+
+/// `numbers::act`.
+pub fn act(g: &Game, how: i32, who: i32, [a, b, c, d, e, f, h]: [f32; 7]) -> Result<i64, String> {
+    use numbers::act::*;
+    let two = |v: Vector2| ((v.x.to_bits() as i64) << 32) | v.y.to_bits() as i64;
+    let (p, (w, t)) = (at(a, b), (c as i32, d as i32));
+    Ok(match how {
+        PLAYER_POINT => two(player::rotated_relative_point(g, &a_player(g, who)?, p, c != 0.0, d != 0.0, 0)),
+        FIND_PLAYER => player::find_closest(g, p, w, t) as i64,
+        SOLID_BOX => collision::solid_collision_vector2_i32_i32(g, p, w, t) as i64,
+        SOLID_BOX_TOPS => collision::solid_collision_vector2_i32_i32_bool(g, p, w, t, true) as i64,
+        WET_BOX => collision::wet_collision(g, p, w, t) as i64,
+        LAVA_BOX => collision::lava_collision(g, p, w, t) as i64,
+        HIT_TILES => {
+            collision::hit_tiles(g, p, at(c, d), e as i32, f as i32);
+            0
+        }
+        TILE_STOP => two(collision::tile_collision(g, p, at(c, d), e as i32, f as i32, h != 0.0, h != 0.0, 1, false, false, true)),
+        TURN_PLAYER => {
+            player::change_dir(g, &a_player(g, who)?, a as i32);
+            0
+        }
+        CLEAR_BUFF => {
+            player::clear_buff(g, &a_player(g, who)?, a as i32);
+            0
+        }
+        HURT_PLAYER => {
+            let p = a_player(g, who)?;
+            player::hurt(g, &p, player_death_reason::legacy_default(g), a as i32, b as i32, false, false, false, -1, true) as i64
+        }
+        DEAL_DAMAGE => {
+            projectile::damage(g, &a_projectile(g, who)?);
+            0
+        }
+        STRIKE_NPC => {
+            let n = an_npc(g, who)?;
+            if !n.active.get() {
+                return Ok(0);
+            }
+            npc::strike_npc(g, &n, a as i32, b, c as i32, d != 0.0, false, e as i32) as i64
+        }
+        BECOME => {
+            npc::transform(g, &an_npc(g, who)?, a as i32, 0.0, 0.0, 0.0, 0.0, false);
+            0
+        }
+        // What it leaves when it dies, without its death.
+        DROP_LOOT => {
+            npc::npc_loot(g, &an_npc(g, who)?);
+            0
+        }
+        // It becomes another kind and begins anew, where it is.
+        SET_KIND => {
+            let n = an_npc(g, who)?;
+            if !(1..g.npcid.count.get() as i32).contains(&(a as i32)) {
+                return Err(format!("there is no kind {a} of NPC"));
+            }
+            npc::set_defaults(g, &n, a as i32, Default::default());
+            0
+        }
+        // One that walks goes up a step of one tile. `who`: an NPC; from 1000 on a projectile, which has no such values of its own.
+        STEP_UP => {
+            let (mut step, mut off) = (0.0, 0.0);
+            if who >= 1000 {
+                let p = a_projectile(g, who - 1000)?;
+                let (mut at, mut speed) = (p.position.get(), p.velocity.get());
+                collision::step_up(g, &mut at, &mut speed, p.width.get(), p.height.get(), &mut step, &mut off, 1, false, 0);
+                p.position.set(at);
+                p.velocity.set(speed);
+            } else {
+                let n = an_npc(g, who)?;
+                let (mut at, mut speed) = (n.position.get(), n.velocity.get());
+                (step, off) = (n.step_speed.get(), n.gfx_off_y.get());
+                collision::step_up(g, &mut at, &mut speed, n.width.get(), n.height.get(), &mut step, &mut off, 1, false, 0);
+                n.position.set(at);
+                n.velocity.set(speed);
+                n.step_speed.set(step);
+                n.gfx_off_y.set(off);
+            }
+            0
+        }
+        SHOW_HEALING => {
+            npc::heal_effect_i32_bool(g, &an_npc(g, who)?, a as i32, true);
+            0
+        }
+        CLEAR_NPC_BUFF => {
+            let n = an_npc(g, who)?;
+            let all = n.buff_type.get();
+            if let Some(i) = (0..all.len() as usize).find(|i| all.at(*i).get() == a as i32) {
+                npc::del_buff(g, &n, i as i32, false);
+            }
+            0
+        }
+        SOLID_TILES => collision::solid_tiles_i32_i32_i32_i32(g, a as i32, b as i32, c as i32, d as i32) as i64,
+        SHOW_MANA => {
+            player::mana_effect(g, &a_player(g, who)?, a as i32);
+            0
+        }
+        USE_MANA => player::check_mana(g, &a_player(g, who)?, a as i32, b != 0.0, c != 0.0) as i64,
+        CHECK_DEAD => {
+            npc::check_dead(g, &an_npc(g, who)?);
+            0
+        }
+        STOP_RAIN => {
+            main::stop_rain(g, false);
+            0
+        }
+        KILL_PLAYER => {
+            player::kill_me(g, &a_player(g, who)?, player_death_reason::legacy_default(g), a as f64, b as i32, false);
+            0
+        }
+        BEE => player::bee_type(g, &a_player(g, who)?) as i64,
+        HAND => two(player::get_front_hand_position(g, &a_player(g, who)?, a as i32, b)),
+        SENTRY | SENTRY_UP => {
+            let (mut x, mut y, mut up) = (0, 0, 0);
+            player::find_sentry_resting_spot(g, &a_player(g, who)?, a as i32, &mut x, &mut y, &mut up);
+            if how == SENTRY { two(at(x as f32, y as f32)) } else { up as i64 }
+        }
+        DROWN_BOX => collision::drown_collision(g, p, w, t, e, false) as i64,
+        // `a`: the item; its answer is read with `ANSWER`, two parts at a time: what is shot, how fast, damage, knock-back, the ammunition; and whether at all.
+        TAKE_AMMO => {
+            let (i, _) = an_item(g, a as i32)?;
+            let (mut kind, mut speed, mut can, mut damage, mut knock, mut used) = (i.shoot.get(), i.shoot_speed.get(), false, i.damage.get(), i.knock_back.get(), 0);
+            let p = a_player(g, who)?;
+            damage = player::get_weapon_damage(g, &p, i.clone());
+            player::pick_ammo(g, &p, i, &mut kind, &mut speed, &mut can, &mut damage, &mut knock, &mut used, b != 0.0);
+            g.mods.answer.set([kind as f32, speed, damage as f32, knock, used as f32, 0.0]);
+            can as i64
+        }
+        ANSWER => {
+            let all = g.mods.answer.get();
+            two(at(all[(who * 2).clamp(0, 4) as usize], all[(who * 2 + 1).clamp(1, 5) as usize]))
+        }
+        // In `projectile_NAME_damages`: knock-back, direction, whether it is critical.
+        REST_OF_HIT => {
+            g.mods.hit.set(super::hooks::Hit { knock_back: a, direction: b as i32, crit: c != 0.0 });
+            0
+        }
+        n => return Err(format!("nothing is done by the number {n}")),
+    })
+}
+/// `CombatText.NewText`.
+pub fn rising_text(g: &Game, [x, y, width, height]: [i32; 4], color: u32, text: &str, dramatic: bool) {
+    let [r, green, b, a] = color.to_be_bytes().map(i32::from);
+    let mut c = Color::new_i32_i32_i32(r, green, b);
+    c.set_a(a as u8);
+    effects::combat_text(g, trs_worldgen::vals::Rectangle { x, y, width, height }, c, Str::new(text), dramatic, false);
 }
 
 pub fn solid(g: &Game, x: i32, y: i32) -> bool {
@@ -594,7 +787,12 @@ pub fn marked_so(g: &Game, list: &str, kind: i32) -> Result<i32, String> {
         "BuffID" => g.buff_id_sets.visit(&mut look),
         _ => {}
     }
-    g.mods.lists.borrow_mut().insert(list.to_string(), found.ok_or(format!("there is no list {list}"))?);
+    // tModLoader has lists of its own, and a mod asks for them: nothing of vanilla is in one.
+    let found = found.unwrap_or_else(|| {
+        println!("[MODS] there is no list {list}: it counts as empty");
+        Arr::new(0)
+    });
+    g.mods.lists.borrow_mut().insert(list.to_string(), found);
     marked_so(g, list, kind)
 }
 /// What a kind is called, as players see it or (`inner`) as code does.

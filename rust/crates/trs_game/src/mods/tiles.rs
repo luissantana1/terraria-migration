@@ -303,6 +303,9 @@ pub fn lists(g: &Game) {
         recipe::add_tile_counts_as(g, id, t.like);
         let data = g.tile_object_data.data.get();
         data.set(id, data.get(t.like));
+        if let Some(size) = t.size.filter(|_| !data.get(id).is_null()) {
+            data.set(id, of_size(g, data.get(id), size, t.image.as_ref().map_or(0, |i| i.1 .1)));
+        }
         if g.main.tile_frame_important.get().at(id as usize).get() && data.get(id).is_null() {
             g.mods.notes.borrow_mut().push(format!("{}: vanilla has no plan of what it is like: every tile of it stands alone", t.key));
         }
@@ -313,6 +316,32 @@ pub fn lists(g: &Game) {
         same_sets(|f| g.wall_id_sets_conversion.visit(f), id, w.like);
     }
 }
+
+/// The plan of `like` for another number of tiles, that stands on the ground. `picture`: how high its picture is.
+fn of_size(g: &Game, like: Ref<tile_object_data::Object>, (wide, high): (i32, i32), picture: i32) -> Ref<tile_object_data::Object> {
+    use tile_object_data as d;
+    let was = g.tile_object_data.read_only_data.get();
+    g.tile_object_data.read_only_data.set(false);
+    let o = d::new(g, Ref::default());
+    d::full_copy_from_tile_object_data(g, &o, like);
+    d::set_alternates2(g, &o, List::from_vec(vec![]));
+    d::set_width(g, &o, wide);
+    d::set_height(g, &o, high);
+    let mut heights = vec![16; high as usize];
+    if picture % 18 == 2 || picture % (high * 18 + 2) == 0 {
+        heights[high as usize - 1] = 18;
+    }
+    d::set_coordinate_heights(g, &o, Arr::from_vec(heights));
+    d::set_origin(g, &o, crate::state::point16::new_i32_i32(g, wide / 2, high - 1));
+    d::set_anchor_top(g, &o, Default::default());
+    d::set_anchor_bottom(g, &o, crate::state::anchor_data::new(g, SOLID_TILE, wide, 0));
+    d::set_anchor_wall(g, &o, false);
+    d::calculate(g, &o);
+    g.tile_object_data.read_only_data.set(was);
+    o
+}
+/// `AnchorType.SolidTile`.
+const SOLID_TILE: i32 = 1;
 
 // ---- Ore
 

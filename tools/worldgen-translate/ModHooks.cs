@@ -17,6 +17,32 @@ public static class ModHooks
 	public static extern bool PreProjectileAI(Projectile projectile);
 	public static extern void PostProjectileAI(Projectile projectile);
 	public static extern bool PreKill(Projectile projectile);
+	/// Whether it hurts at all, and this one (0 an NPC, 1 a player).
+	public static extern bool CanDamage(Projectile projectile);
+	public static extern bool CanHit(Projectile projectile, int what, int slot);
+	/// Whether the two meet: 0 no, 1 yes, -1 as vanilla says.
+	public static extern int Meets(Projectile projectile, Microsoft.Xna.Framework.Rectangle own, Microsoft.Xna.Framework.Rectangle target);
+	/// The damage of a hit; what it does to the rest of the hit is asked for after it.
+	public static extern int ModifyHit(Projectile projectile, NPC npc, int damage, float knockBack, int direction, bool crit);
+	public static extern float HitKnockBack();
+	public static extern int HitDirection();
+	public static extern bool HitCrit();
+	/// Used with the right button.
+	public static extern bool AltUse(Player player, Item item);
+	/// False: its speed does not carry it.
+	public static extern bool Moves(Projectile projectile);
+	/// Whether it may go away when nobody is near, and whether it may die now that it has no life.
+	public static extern bool MayLeave(NPC npc);
+	public static extern bool MayDie(NPC npc);
+	/// True: the mod has chosen its picture itself.
+	public static extern bool NpcFrame(NPC npc);
+	/// What takes its life or gives it back, when vanilla's buffs have counted; back comes how much it loses at once.
+	public static extern int NpcRegen(NPC npc, int damage);
+	/// The same of a player: what hurts, what heals, and what comes by itself with time.
+	public static extern void PlayerBadRegen(Player player);
+	public static extern void PlayerRegen(Player player);
+	public static extern float PlayerNaturalRegen(Player player, float regen);
+	public static extern bool NpcCanHit(NPC npc, Player player);
 	public static extern bool TileCollide(Projectile projectile, Microsoft.Xna.Framework.Vector2 before);
 	public static extern void ProjectileHitNPC(Projectile projectile, NPC npc, int damage, float knockBack, bool crit);
 	public static extern void ProjectileHitPlayer(Projectile projectile, Player player);

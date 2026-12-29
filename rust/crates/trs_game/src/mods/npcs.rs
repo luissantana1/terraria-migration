@@ -64,6 +64,11 @@ pub fn npc_numbers(g: &Game, n: Npc, id: i32, kind: i32) {
         n.color.set(Default::default());
     }
     own.into_iter().flat_map(|m| &m.changes).for_each(set);
+    if let Some(s) = own.and_then(|_| g.mods.loaded.content.npc_sounds.get(&kind)) {
+        let sound = |s: &Option<i32>| s.and_then(|s| crate::given::sound_of_number(g, s));
+        sound(&s[0]).into_iter().for_each(|s| n.hit_sound.set(s));
+        sound(&s[1]).into_iter().for_each(|s| n.death_sound.set(s));
+    }
     let all = &g.mods.loaded.content.npcs;
     if !all.is_empty() {
         all.get(&if own.is_some() { kind } else { id }).into_iter().flatten().for_each(set);
@@ -152,6 +157,26 @@ pub fn post_ai(g: &Game, n: Npc) {
 }
 pub fn npc_hit(g: &Game, n: Npc, direction: i32, damage: f64) {
     own(g, &n, (), |all| all.iter().for_each(|m| m.npc_hit(g, &n, direction, damage as i32)));
+}
+#[inline]
+pub fn may_leave(g: &Game, n: Npc) -> bool {
+    own(g, &n, true, |all| ask(all, |m| m.may_leave(g, &n)))
+}
+#[inline]
+pub fn may_die(g: &Game, n: Npc) -> bool {
+    own(g, &n, true, |all| ask(all, |m| m.may_die(g, &n)))
+}
+#[inline]
+pub fn npc_frame(g: &Game, n: Npc) -> bool {
+    own(g, &n, false, |all| all.iter().fold(false, |a, m| m.npc_frame(g, &n) || a))
+}
+#[inline]
+pub fn npc_regen(g: &Game, n: Npc, damage: i32) -> i32 {
+    own(g, &n, damage, |all| all.iter().fold(damage, |d, m| m.npc_regen(g, &n, d)))
+}
+#[inline]
+pub fn npc_can_hit(g: &Game, n: Npc, p: Player) -> bool {
+    own(g, &n, true, |all| ask(all, |m| m.npc_can_hit(g, &n, &p)))
 }
 pub fn npc_hit_player(g: &Game, n: Npc, p: Player) {
     own(g, &n, (), |all| all.iter().for_each(|m| m.npc_hit_player(g, &n, &p)));

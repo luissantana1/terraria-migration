@@ -59,6 +59,8 @@ pub struct Content {
     /// 14c-3c: a door that is shut and the one that is open, each to the other; an NPC of a mod and the item that is its banner.
     pub turns: HashMap<i32, i32>,
     pub banners: HashMap<i32, i32>,
+    /// What an NPC of a mod sounds like when it is hit and when it dies.
+    pub npc_sounds: HashMap<i32, [Option<i32>; 2]>,
     pub biomes: Vec<super::biomes::Known>,
     /// 14c-3b.
     pub gear: super::gear::All,
@@ -254,6 +256,7 @@ impl Content {
         self.gear.add(o.gear);
         self.turns.extend(o.turns);
         self.banners.extend(o.banners);
+        self.npc_sounds.extend(o.npc_sounds);
         self.biomes.extend(o.biomes);
         // What a tile leaves stays when another mod's item places it too.
         o.left.into_iter().for_each(|(k, v)| drop(self.left.entry(k).or_insert(v)));
@@ -494,9 +497,9 @@ pub fn npc_field(o: &npc::Object, name: &str, v: &Value) -> Result<(), String> {
         boss = flag(v).map(|b| b != 0);
         life_max = whole(v, 1, 1_000_000_000);
         damage = whole(v, 0, 1_000_000);
-        defense = whole(v, -1000, 1_000_000);
+        defense = whole(v, -1000, 1_000_000_000);
         knock_back_resist = part(v);
-        value = part(v);
+        value = whole(v, 0, 2_000_000_000).map(|n| n as f32).or_else(|_| part(v));
         npc_slots = part(v);
         rarity = whole(v, 0, 5);
         lava_immune = flag(v).map(|b| b != 0);
@@ -512,10 +515,10 @@ pub fn projectile_field(o: &projectile::Object, name: &str, v: &Value) -> Result
     fields! { o, name, v,
         penetrate = whole(v, -1, 1_000_000).and_then(|n| if n == 0 { Err("is 0: -1 is for no end".to_string()) } else { Ok(n) });
         time_left = whole(v, 1, 1_000_000);
-        extra_updates = whole(v, 0, 100);
+        extra_updates = whole(v, 0, 1000);
         armor_penetration = whole(v, 0, 1_000_000);
-        width = whole(v, 1, 1000);
-        height = whole(v, 1, 1000);
+        width = whole(v, 1, 10_000);
+        height = whole(v, 1, 10_000);
         light = part(v);
         tile_collide = flag(v).map(|b| b != 0);
         ignore_water = flag(v).map(|b| b != 0);

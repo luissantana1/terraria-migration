@@ -25441,6 +25441,12 @@ pub fn item_check_manage_right_click_features<'a>(g: &'a Gen, this: &Ref<player:
         this.alt_function_use.set(1i32);
         this.control_use_item.set(true);
     }
+    if (((flag2 && (this.alt_function_use.get() == 0i32)) && (this.item_animation.get() == 0i32))
+        && crate::mods::alt_use(g, this.clone(), this.inventory.get().at((player::get_selected_item(g, this)) as usize).get()))
+    {
+        this.alt_function_use.set(1i32);
+        this.control_use_item.set(true);
+    }
     if (!this.control_use_item.get() && (this.alt_function_use.get() == 1i32)) {
         this.alt_function_use.set(0i32);
     }
@@ -63972,6 +63978,7 @@ pub fn update_life_regen<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         this.life_regen_time.set(0.0f32);
         this.life_regen.set((this.life_regen.get() - 100i32));
     }
+    crate::mods::player_bad_regen(g, this.clone());
     if (this.honey.get() && (this.life_regen.get() < 0i32)) {
         this.life_regen.set((this.life_regen.get() + 4i32));
         if (this.life_regen.get() > 0i32) {
@@ -64037,6 +64044,7 @@ pub fn update_life_regen<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.who_am_i.get() == g.main.my_player.get()) && player::get_scene_metrics(g).has_heart_lantern.get()) {
         this.life_regen.set((this.life_regen.get() + 2i32));
     }
+    crate::mods::player_regen(g, this.clone());
     if this.bleed.get() {
         this.life_regen_time.set(0.0f32);
     }
@@ -64105,6 +64113,7 @@ pub fn update_life_regen<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.rabid.get() {
         num5 = (if !this.shiny_stone.get() { (num5 / 2.0f32) } else { (num5 * 0.75f32) });
     }
+    num5 = crate::mods::player_natural_regen(g, this.clone(), num5);
     let mut num7: f32 = ((((this.stat_life_max2.get() as f32) / 400.0f32) * 0.85f32) + 0.15f32);
     num5 = (num5 * num7);
     this.life_regen.set((this.life_regen.get() + i32_f64(math::round((num5 as f64)))));
@@ -64635,8 +64644,9 @@ pub fn update_npc_collision<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         let mut i: i32 = 0i32;
         while (i < g.main.max_np_cs.get()) {
             'c1: {
-                if ((!unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() || unsafe { g.main.npc.r() }.at((i) as usize).get().friendly.get())
+                if (((!unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() || unsafe { g.main.npc.r() }.at((i) as usize).get().friendly.get())
                     || (unsafe { g.main.npc.r() }.at((i) as usize).get().damage.get() <= 0i32))
+                    || !crate::mods::npc_can_hit(g, unsafe { g.main.npc.r() }.at((i) as usize).get(), this.clone()))
                 {
                     break 'c1;
                 }

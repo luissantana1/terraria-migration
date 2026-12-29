@@ -35,6 +35,11 @@
 //! player_enter(player: i32)                           the one who plays here has come into a world
 //! player_hurt(player: i32, damage: i32, direction: i32) -> i32       the one who plays here is about to be hurt (before defense): the damage; 0: none
 //! player_die(player: i32) -> i32                      the same one dies; 0: he does not, with at least 1 life
+//! awake()                                            once, before anything else; called again after a mistake in it, so it can go on behind it
+//! npc_x_frame(npc: i32)                               which of its pictures shows: `FRAME_Y`, counted in pictures; without `frame_time` in npcs.toml
+//! npc_x_regen(npc: i32, damage: i32) -> i32          vanilla's buffs have counted for its `LIFE_REGEN`; back: how much it loses at once
+//! player_bad_regen / player_regen(player: i32)       what hurts and what heals him has counted
+//! player_natural_regen(player: i32, regen: f32) -> f32
 //! player_spawn_rate(player: i32) -> f32               so many times as often as vanilla something appears around him; `player_spawn_most`: so many times as many
 //! player_draw(player: i32)                            after each tick, for the one who plays here: what is drawn, heard and hidden until the next (`text`, `picture`, …)
 //! player_click(player: i32, id: i32, button: i32)     something drawn with this number was clicked (0 left, 1 right)
@@ -50,7 +55,7 @@
 //! `#[no_mangle] pub extern "C" fn …`. The numbers handed over are slots: `Projectile(slot)`, `Npc(slot)`, `Player(slot)`.
 
 pub mod numbers;
-pub use numbers::{dust, item, names, npc, place, player, projectile, tile, what, world};
+pub use numbers::{act, projectile_list, npc_list, player_list, world_list, dust, item, names, npc, place, player, projectile, tile, what, world};
 
 #[link(wasm_import_module = "game")]
 extern "C" {
@@ -69,6 +74,14 @@ extern "C" {
     fn make(x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32, floats: i32);
     fn light(x: f32, y: f32, red: f32, green: f32, blue: f32);
     fn sound(sound: i32, x: f32, y: f32, volume: f32, pitch: f32);
+    #[link_name = "part"]
+    fn list_part(what: i32, slot: i32, list: i32, i: i32) -> f64;
+    #[link_name = "set_part"]
+    fn put_list_part(what: i32, slot: i32, list: i32, i: i32, v: f64);
+    #[link_name = "act"]
+    fn does(how: i32, who: i32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32) -> i64;
+    #[link_name = "rising_text"]
+    fn text_rises(x: i32, y: i32, width: i32, height: i32, color: i32, text: *const u8, len: i32, dramatic: i32);
     fn drop_item(x: f32, y: f32, item: i32, stack: i32) -> i32;
     fn number(what: i32, name: *const u8, len: i32) -> i32;
     fn spawn_npc(x: f32, y: f32, kind: i32, ai0: f32, ai1: f32, ai2: f32, ai3: f32) -> i32;
@@ -153,6 +166,20 @@ macro_rules! things {
             }
             pub fn add(self, field: i32, v: f32) {
                 self.set(field, self.get(field) + v)
+            }
+            /// One place of a list of it (`numbers::projectile_list` and its like); one that is not there stops the function, as in C#.
+            pub fn in_list(self, list: i32, i: i32) -> f64 {
+                unsafe { list_part(what::$what, self.0, list, i) }
+            }
+            pub fn set_in_list(self, list: i32, i: i32, v: f64) {
+                unsafe { put_list_part(what::$what, self.0, list, i, v) }
+            }
+            /// For what does not fit into a part number, as times.
+            pub fn exact(self, field: i32) -> f64 {
+                unsafe { get(what::$what, self.0, field) }
+            }
+            pub fn tell(self, field: i32, v: f64) {
+                unsafe { set(what::$what, self.0, field, v) }
             }
             pub fn active(self) -> bool {
                 self.is(projectile::ACTIVE)
@@ -361,6 +388,31 @@ pub fn npcs_of(kind: i32) -> i32 {
 /// A value of the world by its number (`world::HARD_MODE`).
 pub fn of_world(field: i32) -> f32 {
     unsafe { get(what::WORLD, 0, field) as f32 }
+}
+pub fn exact_of_world(field: i32) -> f64 {
+    unsafe { get(what::WORLD, 0, field) }
+}
+pub fn set_of_world(field: i32, v: f64) {
+    unsafe { set(what::WORLD, 0, field, v) }
+}
+/// A place of one of `Main`'s lists (`numbers::world_list`): `world_part(world_list::PROJ_FRAMES, kind)`.
+pub fn world_part(list: i32, i: i32) -> f64 {
+    unsafe { list_part(what::WORLD, 0, list, i) }
+}
+/// One of the things of `numbers::act`; what is not needed is 0.
+pub fn act(how: i32, who: i32, with: [f32; 7]) -> i32 {
+    let [a, b, c, d, e, f, g] = with;
+    unsafe { does(how, who, a, b, c, d, e, f, g) as i32 }
+}
+/// One that answers with a place.
+pub fn acted_at(how: i32, who: i32, with: [f32; 7]) -> (f32, f32) {
+    let [a, b, c, d, e, f, g] = with;
+    let v = unsafe { does(how, who, a, b, c, d, e, f, g) } as u64;
+    (f32::from_bits((v >> 32) as u32), f32::from_bits(v as u32))
+}
+/// A text that rises from a box in the world, as the numbers of a blow do.
+pub fn rising_text([x, y, width, height]: [i32; 4], color: u32, text: &str, dramatic: bool) {
+    unsafe { text_rises(x, y, width, height, color as i32, text.as_ptr(), text.len() as i32, dramatic as i32) }
 }
 /// What has happened in this world, by a name; 0 when nothing has. It is kept with the world, and files can ask for it (`when = "after:MOD:NAME"`).
 /// A boss of a mod sets the mark of its name to 1 when it dies. Without `MOD:` it is the mod's own.

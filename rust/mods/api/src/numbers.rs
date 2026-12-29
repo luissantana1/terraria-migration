@@ -22,6 +22,7 @@ pub mod projectile {
         OWNER DAMAGE KNOCK_BACK ROTATION SCALE ALPHA TIME_LEFT PENETRATE LIGHT TILE_COLLIDE FRAME FRAME_COUNTER AI0 AI1 AI2 LOCAL0 LOCAL1 LOCAL2
         SPRITE_DIRECTION EXTRA_UPDATES NET_UPDATE FRIENDLY HOSTILE HIDE
     }
+    include!("fields/projectile.rs");
 }
 
 pub mod npc {
@@ -30,6 +31,7 @@ pub mod npc {
         TARGET LIFE LIFE_MAX DAMAGE DEFENSE ROTATION SCALE ALPHA KNOCK_BACK_RESIST LIFE_REGEN AI0 AI1 AI2 AI3 LOCAL0 LOCAL1 LOCAL2 LOCAL3
         SPRITE_DIRECTION FRIENDLY TOWN BOSS NO_GRAVITY NO_TILE_COLLIDE NET_UPDATE
     }
+    include!("fields/npc.rs");
 }
 
 pub mod dust {
@@ -37,6 +39,7 @@ pub mod dust {
         X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE KIND DIRECTION
         ROTATION SCALE ALPHA NO_GRAVITY NO_LIGHT FADE_IN
     }
+    include!("fields/dust.rs");
 }
 
 /// Only to be read.
@@ -47,6 +50,7 @@ pub mod world {
     pub const ALONE: i32 = 0;
     pub const JOINED: i32 = 1;
     pub const SERVER: i32 = 2;
+    include!("fields/world.rs");
 }
 
 pub mod player {
@@ -57,6 +61,7 @@ pub mod player {
         MELEE_CRIT RANGED_CRIT MAGIC_CRIT MANA_COST MINIONS MINIONS_MAX ARMOR_PENETRATION ENDURANCE THORNS LIFE_REGEN_TIME
         HELD USING_TILE MOUSE_RIGHT MOUSE_RIGHT_FRESH MOUSE_LEFT MOUSE_LEFT_FRESH MOUNTED TILE_X TILE_Y RESPAWN PICK_SPEED
     }
+    include!("fields/player.rs");
 }
 
 /// An item: in the world by its slot there (0 to 399), a player's by `1000 + 100 * player + place`: 0 to 58 what he carries, 60 to 79 what he wears.
@@ -77,4 +82,28 @@ pub mod tile {
 /// the window, or from its middle, in the size of vanilla's interface.
 pub mod place {
     numbered! { BEHIND WORLD TOP_LEFT TOP_RIGHT BOTTOM_LEFT BOTTOM_RIGHT CENTRE }
+}
+
+// Lists: for `Projectile::in_list` and its like.
+pub mod projectile_list {
+    include!("fields/projectile_list.rs");
+}
+pub mod npc_list {
+    include!("fields/npc_list.rs");
+}
+pub mod player_list {
+    include!("fields/player_list.rs");
+}
+/// `world_part`: what `Main` has a list of, mostly by the numbers of kinds.
+pub mod world_list {
+    include!("fields/world_list.rs");
+}
+
+/// What `act` does, in vanilla's words, with the one it is about and up to seven numbers. A place comes back as two numbers in one (`acted_at`).
+pub mod act {
+    numbered! {
+        PLAYER_POINT FIND_PLAYER SOLID_BOX SOLID_BOX_TOPS WET_BOX LAVA_BOX HIT_TILES TILE_STOP TURN_PLAYER CLEAR_BUFF HURT_PLAYER DEAL_DAMAGE STRIKE_NPC BECOME
+        SHOW_HEALING CLEAR_NPC_BUFF SOLID_TILES SHOW_MANA USE_MANA CHECK_DEAD STOP_RAIN KILL_PLAYER BEE HAND SENTRY SENTRY_UP DROWN_BOX
+        TAKE_AMMO ANSWER REST_OF_HIT DROP_LOOT SET_KIND STEP_UP
+    }
 }

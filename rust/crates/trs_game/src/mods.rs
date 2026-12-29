@@ -11,6 +11,7 @@ pub mod baked;
 pub mod biomes;
 pub mod check;
 pub mod content;
+pub mod fields;
 pub mod gear;
 pub mod hooks;
 pub mod load;
@@ -35,6 +36,9 @@ pub struct Mods {
     pub waiting: std::cell::RefCell<saves::Waiting>,
     /// What was seen while the changes were made, for the report.
     pub notes: std::cell::RefCell<Vec<String>>,
+    pub hit: std::cell::Cell<hooks::Hit>,
+    /// The last answer of `reach::act` that has more parts than fit into one.
+    pub answer: std::cell::Cell<[f32; 6]>,
     /// Empty until the hooks are known, then never changed.
     hooks: std::cell::OnceCell<hooks::Table>,
     wearing: hooks::Wearing,
@@ -56,6 +60,8 @@ pub struct Mods {
     pub marks: std::cell::RefCell<std::collections::BTreeMap<String, i32>>,
     /// Mods whose code was switched off since the start.
     pub failed: std::cell::RefCell<Vec<String>>,
+    /// Functions that were left out since the start: the mod, and what was said of it.
+    pub lame: std::cell::RefCell<Vec<(String, String)>>,
     pub share: share::Share,
     /// Texts for the chat, said with the next tick.
     said: std::cell::RefCell<Vec<String>>,

@@ -74902,6 +74902,9 @@ pub fn catch_npc<'a>(g: &'a Gen, mut i: i32, mut who: i32) {
 
 /// `NPC.CheckActive` (NPC.cs:78849).
 pub fn check_active<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    if (this.active.get() && !crate::mods::may_leave(g, this.clone())) {
+        return;
+    }
     if (((!this.active.get() || ((this.type_.get() == 690i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32)))
         || npc::doesnt_despawn_to_inactivity(g, this))
         || this.town_npc.get())
@@ -75056,6 +75059,11 @@ pub fn check_armor_penetration<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut armo
 
 /// `NPC.checkDead` (NPC.cs:78995).
 pub fn check_dead<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    if (((this.active.get() && (this.life.get() <= 0i32)) && ((this.real_life.get() < 0i32) || (this.real_life.get() == this.who_am_i.get())))
+        && !crate::mods::may_die(g, this.clone()))
+    {
+        return;
+    }
     if ((!this.active.get() || ((this.real_life.get() >= 0i32) && (this.real_life.get() != this.who_am_i.get()))) || (this.life.get() > 0i32)) {
         return;
     }
@@ -78334,6 +78342,9 @@ pub fn find_first_npc<'a>(g: &'a Gen, mut type_: i32) -> i32 {
 pub fn find_frame<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let _mark = crate::tell::frame(g, this);
     {
+        if crate::mods::npc_frame(g, this.clone()) {
+            return;
+        }
         this.position.set(Vector2::op_addition(this.position.get(), this.net_offset.get()));
         let mut num: i32 = 1i32;
         let mut num2: i32 = 0i32;
@@ -134764,6 +134775,7 @@ pub fn update_npc_buff_apply_do_ts<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if (none.expected_damage_per_second != 0i32) {
             num = none.expected_damage_per_second;
         }
+        num = crate::mods::npc_regen(g, this.clone(), num);
         this.life_regen_count.set((this.life_regen_count.get() + this.life_regen.get()));
         if (num == (-1i32)) {
             let mut num5: i32 = (this.life_regen_count.get() / (-120i32));

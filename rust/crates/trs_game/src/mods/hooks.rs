@@ -103,6 +103,55 @@ pub trait Hooks {
     fn collide(&self, g: &Game, p: &Projectile, before: Vector2) -> bool {
         true
     }
+    /// Whether its speed carries it.
+    fn moves(&self, g: &Game, p: &Projectile) -> bool {
+        true
+    }
+    fn may_leave(&self, g: &Game, n: &Npc) -> bool {
+        true
+    }
+    fn may_die(&self, g: &Game, n: &Npc) -> bool {
+        true
+    }
+    /// It chooses its picture by `frame.y`, counted in pictures. False: it does not.
+    fn npc_frame(&self, g: &Game, n: &Npc) -> bool {
+        false
+    }
+    /// Vanilla's buffs have counted for its `life_regen`; back comes how much it loses at once (-1: as vanilla does).
+    fn npc_regen(&self, g: &Game, n: &Npc, damage: i32) -> i32 {
+        damage
+    }
+    /// The same of a player: what hurts him, what heals him, and what comes by itself with time.
+    fn player_bad_regen(&self, g: &Game, p: &Player) {}
+    fn player_regen(&self, g: &Game, p: &Player) {}
+    fn player_natural_regen(&self, g: &Game, p: &Player, regen: f32) -> f32 {
+        regen
+    }
+    fn can_damage(&self, g: &Game, p: &Projectile) -> bool {
+        true
+    }
+    fn can_hit_npc(&self, g: &Game, p: &Projectile, n: i32) -> bool {
+        true
+    }
+    fn can_hit_player(&self, g: &Game, p: &Projectile, who: i32) -> bool {
+        true
+    }
+    /// Whether it meets something. Both: left, top, width, height. `None`: as vanilla has it.
+    fn meets(&self, g: &Game, p: &Projectile, own: [i32; 4], other: [i32; 4]) -> Option<bool> {
+        None
+    }
+    /// The damage of a hit; the rest of the hit is in `g.mods.hit`.
+    fn damages(&self, g: &Game, p: &Projectile, n: &Npc, damage: i32) -> i32 {
+        damage
+    }
+    /// Whether what it is made of hurts him.
+    fn npc_can_hit(&self, g: &Game, n: &Npc, p: &Player) -> bool {
+        true
+    }
+    /// Whether the right button uses it too.
+    fn alt_use(&self, g: &Game, p: &Player, i: &Item) -> bool {
+        false
+    }
     fn projectile_hit_npc(&self, g: &Game, p: &Projectile, n: &Npc, damage: i32, knock_back: f32, crit: bool) {}
     fn projectile_hit_player(&self, g: &Game, p: &Projectile, who: &Player) {}
 
@@ -229,6 +278,10 @@ pub(super) fn ask(all: &[Rc<dyn Hooks>], f: impl Fn(&dyn Hooks) -> bool) -> bool
 #[inline]
 pub fn can_use_item(g: &Game, p: Player, i: Item) -> bool {
     ask(g.mods.who(Of::Item, i.type_.get()), |m| m.can_use(g, &p, &i))
+}
+#[inline]
+pub fn alt_use(g: &Game, p: Player, i: Item) -> bool {
+    g.mods.who(Of::Item, i.type_.get()).iter().any(|m| m.alt_use(g, &p, &i))
 }
 #[inline]
 pub fn use_item(g: &Game, p: Player, i: Item) {
@@ -366,6 +419,43 @@ pub fn tile_collide(g: &Game, p: Projectile, before: Vector2) -> bool {
     own(g, &p, true, |all| ask(all, |m| m.collide(g, &p, before)))
 }
 #[inline]
+pub fn moves(g: &Game, p: Projectile) -> bool {
+    own(g, &p, true, |all| ask(all, |m| m.moves(g, &p)))
+}
+#[inline]
+pub fn can_damage(g: &Game, p: Projectile) -> bool {
+    own(g, &p, true, |all| ask(all, |m| m.can_damage(g, &p)))
+}
+#[inline]
+pub fn can_hit(g: &Game, p: Projectile, what: i32, slot: i32) -> bool {
+    own(g, &p, true, |all| ask(all, |m| if what == 0 { m.can_hit_npc(g, &p, slot) } else { m.can_hit_player(g, &p, slot) }))
+}
+#[inline]
+pub fn meets(g: &Game, p: Projectile, a: trs_worldgen::vals::Rectangle, b: trs_worldgen::vals::Rectangle) -> i32 {
+    own(g, &p, -1, |all| all.iter().fold(-1, |last, m| m.meets(g, &p, [a.x, a.y, a.width, a.height], [b.x, b.y, b.width, b.height]).map_or(last, i32::from)))
+}
+/// What a hit does beside its damage, while the mods are asked and right after.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Hit {
+    pub knock_back: f32,
+    pub direction: i32,
+    pub crit: bool,
+}
+#[inline]
+pub fn modify_hit(g: &Game, p: Projectile, n: Npc, damage: i32, knock_back: f32, direction: i32, crit: bool) -> i32 {
+    g.mods.hit.set(Hit { knock_back, direction, crit });
+    own(g, &p, damage, |all| all.iter().fold(damage, |d, m| m.damages(g, &p, &n, d)))
+}
+pub fn hit_knock_back(g: &Game) -> f32 {
+    g.mods.hit.get().knock_back
+}
+pub fn hit_direction(g: &Game) -> i32 {
+    g.mods.hit.get().direction
+}
+pub fn hit_crit(g: &Game) -> bool {
+    g.mods.hit.get().crit
+}
+#[inline]
 pub fn projectile_hit_npc(g: &Game, p: Projectile, n: Npc, damage: i32, knock_back: f32, crit: bool) {
     own(g, &p, (), |all| all.iter().for_each(|m| m.projectile_hit_npc(g, &p, &n, damage, knock_back, crit)));
 }
@@ -385,6 +475,18 @@ pub fn spawn_npcs(g: &Game) -> bool {
 pub fn spawn_rate(g: &Game, p: Player, rate: i32) -> i32 {
     let more = g.mods.who(Of::Player, 0).iter().filter_map(|m| m.spawn_rate(g, &p)).fold(1.0, |a, b| a * b.max(0.0));
     if more == 1.0 { rate } else if more <= 0.0 { i32::MAX } else { ((rate as f32 / more) as i32).max(1) }
+}
+#[inline]
+pub fn player_bad_regen(g: &Game, p: Player) {
+    g.mods.who(Of::Player, 0).iter().for_each(|m| m.player_bad_regen(g, &p));
+}
+#[inline]
+pub fn player_regen(g: &Game, p: Player) {
+    g.mods.who(Of::Player, 0).iter().for_each(|m| m.player_regen(g, &p));
+}
+#[inline]
+pub fn player_natural_regen(g: &Game, p: Player, regen: f32) -> f32 {
+    g.mods.who(Of::Player, 0).iter().fold(regen, |r, m| m.player_natural_regen(g, &p, r))
 }
 /// How many there are at most around a player.
 pub fn most_spawns(g: &Game, p: Player, most: i32) -> i32 {

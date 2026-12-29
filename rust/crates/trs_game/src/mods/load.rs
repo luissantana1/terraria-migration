@@ -104,6 +104,8 @@ pub struct Npc {
     pub chat: Vec<String>,
     /// The item that is its banner: one for each fifty of them, and with it near, players do better against them.
     banner: Option<String>,
+    /// `hit_sound` and `death_sound`: names as for the `use_sound` of an item.
+    sounds: [Option<String>; 2],
     pub changes: Values,
 }
 
@@ -134,6 +136,8 @@ pub struct Tile {
     pub key: String,
     pub like: i32,
     pub title: String,
+    /// Its own number of tiles, where that is not the one of `like`: it stands on the ground.
+    pub size: Option<(i32, i32)>,
     /// Laid out as the picture of `like`.
     pub image: Option<(PathBuf, (i32, i32))>,
     /// The pickaxe it needs, in the place of what `like` needs.
@@ -508,6 +512,13 @@ fn read_but(folder: &Path, off: &HashSet<&str>) -> Loaded {
                         return Err(format!("npcs.toml, {}: spawn: where: there is no biome {p:?}", i.key));
                     }
                 }
+                let mut heard = [None; 2];
+                for (at, s) in heard.iter_mut().zip(&i.sounds) {
+                    *at = s.as_ref().map(|s| Reader { id: &id }.known(What::Sound, s)).transpose().map_err(|e| format!("npcs.toml, {}: {e}", i.key))?;
+                }
+                if heard.iter().any(Option::is_some) {
+                    c.npc_sounds.insert(n, heard);
+                }
                 if let Some(b) = &i.banner {
                     let item = Reader { id: &id }.known(What::Item, b).map_err(|e| format!("npcs.toml, {}: banner: {e}", i.key))?;
                     if c.tile_of(item).or(l.content.tile_of(item)).is_none() {
@@ -770,7 +781,14 @@ fn sound_file(file: &Path) -> Result<PathBuf, String> {
 
 /// `Images/NAME.png`, if it is there.
 pub(super) fn picture(folder: &Path, name: &str) -> Result<Option<(PathBuf, (i32, i32))>, String> {
-    sheet(folder, name, 1024)
+    sheet(folder, name, 8192)
+}
+/// The picture of an NPC, a projectile or a buff: `Images/NAME_npc.png` and so on where an item or another kind has the same name, else `Images/NAME.png`.
+fn sheet_of(folder: &Path, name: &str, kind: &str, most: u32) -> Result<Option<(PathBuf, (i32, i32))>, String> {
+    Ok(match sheet(folder, &format!("{name}_{kind}"), most)? {
+        Some(own) => Some(own),
+        None => sheet(folder, name, most)?,
+    })
 }
 /// One that may be larger: what is worn has twenty frames.
 pub(super) fn sheet(folder: &Path, name: &str, most: u32) -> Result<Option<(PathBuf, (i32, i32))>, String> {
@@ -797,10 +815,11 @@ fn read_projectile(folder: &Path, owner: &str, mut t: Table) -> Result<Projectil
     let number = |t: &mut Table, key: &str, low: i64, none: i32| t.remove(key).map_or(Ok(none), |v| whole(&v, low, 1000)).map_err(|e| format!("{name}: {key} {e}"));
     let (frames, frame_time) = (number(&mut t, "frames", 1, 1)?, number(&mut t, "frame_time", 0, 0)?);
     let glow = maybe(&mut t, "glow")?.unwrap_or(false);
-    let image = picture(folder, &name)?;
+    // As vanilla does it: what is left over below the last frame is not shown.
+    let image = sheet_of(folder, &name, "projectile", 4096)?;
     match &image {
         None if frames > 1 || frame_time > 0 => return Err(format!("{name}: frames without a picture Images/{name}.png")),
-        Some((_, (_, high))) if high % frames != 0 => return Err(format!("{name}: its picture is {high} high, which is no {frames} equal frames")),
+        Some((_, (_, high))) if *high < frames => return Err(format!("{name}: its picture is {high} high, which is not enough for {frames} frames")),
         _ => {}
     }
     let changes: Values = t.into_iter().collect();
@@ -815,7 +834,7 @@ fn read_buff(folder: &Path, owner: &str, mut t: Table) -> Result<Buff, String> {
     let like = buff_id::search_id(&like).filter(|id| *id > 0).ok_or(format!("{name}: vanilla has no buff {like:?}"))?;
     let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
     let tooltip = text(&mut t, "tooltip")?.unwrap_or_default();
-    let b = Buff { key: format!("{owner}:{name}"), like, title, tooltip, image: picture(folder, &name)?, debuff: maybe(&mut t, "debuff")?, no_save: maybe(&mut t, "no_save")?, no_time: maybe(&mut t, "no_time")? };
+    let b = Buff { key: format!("{owner}:{name}"), like, title, tooltip, image: sheet_of(folder, &name, "buff", 8192)?, debuff: maybe(&mut t, "debuff")?, no_save: maybe(&mut t, "no_save")?, no_time: maybe(&mut t, "no_time")? };
     nothing_left(&t).map_err(|e| format!("{name}: {e}"))?;
     Ok(b)
 }
@@ -833,10 +852,10 @@ fn read_npc(folder: &Path, owner: &str, mut t: Table) -> Result<Npc, String> {
     let (frames, frame_time) = (number(&mut t, "frames")?, number(&mut t, "frame_time")?);
     let glow = maybe(&mut t, "glow").map_err(said)?.unwrap_or(false);
     // Vanilla's own have up to 26 pictures under each other.
-    let image = sheet(folder, &name, 4096)?;
+    let image = sheet_of(folder, &name, "npc", 4096)?;
     match &image {
         None if frames > 0 || frame_time > 0 => return Err(format!("{name}: frames without a picture Images/{name}.png")),
-        Some((_, (_, high))) if high % frames.max(1) != 0 => return Err(format!("{name}: its picture is {high} high, which is no {frames} equal frames")),
+        Some((_, (_, high))) if *high < frames => return Err(format!("{name}: its picture is {high} high, which is not enough for {frames} frames")),
         _ if frame_time > 0 && frames == 0 => return Err(format!("{name}: frame_time without frames")),
         _ => {}
     }
@@ -861,11 +880,12 @@ fn read_npc(folder: &Path, owner: &str, mut t: Table) -> Result<Npc, String> {
     });
     let spawn = spawn.transpose().map_err(|e| format!("{name}: spawn: {e}"))?;
     let banner = text(&mut t, "banner").map_err(said)?;
+    let sounds = [text(&mut t, "hit_sound").map_err(said)?, text(&mut t, "death_sound").map_err(said)?];
     let boss = t.get("boss").is_some_and(|v| v.as_bool() == Some(true));
     let changes: Values = t.into_iter().collect();
     changes.iter().try_for_each(|(n, v)| npc_field(&npc::Object::default(), n, v).map_err(|e| format!("{name}: {n} {e}")))?;
     let head = picture(folder, &format!("{name}_head"))?;
-    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, banner, changes })
+    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, banner, sounds, changes })
 }
 
 /// Old mannequins and racks that are changed when a world is read, chests with a trap, sensors: their frames say what they are.
@@ -873,6 +893,7 @@ const NOT_LIKE: [i32; 6] = [128, 269, 334, 423, 441, 468];
 /// Shut and open: doors, gates, trapdoors.
 const TURNS: [(i32, i32); 3] = [(10, 11), (388, 389), (387, 386)];
 
+/// With `size = [5, 3]` it is as `like` but of so many tiles, standing on the ground.
 /// `[[tile]] name = "ember_ore", like = "Cobalt", title = "…", min_pick = 65, hardness = 1.5, light = [0.4, 0.1, 0.0], drop = "ember_ore" (or "none"),
 /// ore = { veins = 4.0, depth = ["rock", "bottom"], size = [3, 6], length = [3, 7], old_worlds = true }`. The item that places it says `places`.
 fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
@@ -893,6 +914,10 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
     if !(0.01..=1000.0).contains(&hardness) {
         return Err(format!("{name}: hardness is not between 0.01 and 1000"));
     }
+    let size = t.remove("size").map(|v| match v.as_array().map(|a| a.iter().map(|n| whole(n, 1, 32)).collect::<Result<Vec<_>, _>>()) {
+        Some(Ok(n)) if n.len() == 2 => Ok((n[0], n[1])),
+        _ => Err(format!("{name}: size is not [wide, high], each from 1 to 32")),
+    });
     let light = t.remove("light").map(|v| match v.as_array().map(|a| a.iter().map(part).collect::<Result<Vec<_>, _>>()) {
         Some(Ok(l)) if l.len() == 3 && l.iter().all(|c| (0.0..=2.0).contains(c)) => Ok([l[0], l[1], l[2]]),
         _ => Err(format!("{name}: light is not [red, green, blue], each from 0 to 2")),
@@ -924,7 +949,7 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
     let ore = ore.transpose().map_err(|e| format!("{name}: ore: {e}"))?;
     let drop = text(&mut t, "drop")?;
     nothing_left(&t).map_err(said)?;
-    Ok(Tile { key: format!("{owner}:{name}"), like, title, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, drop, open, ore })
+    Ok(Tile { key: format!("{owner}:{name}"), like, title, size: size.transpose()?, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, drop, open, ore })
 }
 
 /// `[[wall]] name = "ember_wall", like = "Stone", drop = "none"`.

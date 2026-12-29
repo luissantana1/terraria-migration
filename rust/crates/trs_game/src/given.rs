@@ -204,13 +204,29 @@ const SOUND_KINDS: [&str; 70] = [
 
 /// What mods call a sound of `SoundID` by: below 0, its place in the group; up to [`SOUND_KINDS`], a kind.
 pub fn sound_number(g: &Game, name: &str) -> Option<i32> {
-    sound_places(g, |all| all.get(name).map(|at| -1 - *at as i32)).or_else(|| SOUND_KINDS.iter().position(|k| *k == name).map(|k| k as i32))
+    sound_places(g, |all| all.get(name).map(|at| -1 - *at as i32)).or_else(|| SOUND_KINDS.iter().position(|k| *k == name).map(|k| k as i32)).or_else(|| styled(name).map(|(k, n)| STYLED - k * 1000 - n))
+}
+/// Below it: a kind and a style of it, for the names that tModLoader has for each of vanilla's files.
+const STYLED: i32 = -1_000_000_000;
+fn styled(name: &str) -> Option<(i32, i32)> {
+    if name == "WormDig" {
+        return Some((15, 1));
+    }
+    // The kind, and how many there are.
+    [("Zombie", 29, 130), ("Item", 2, 210), ("NPCHit", 3, 57), ("NPCDeath", 4, 66)].iter().find_map(|(k, kind, most)| {
+        let n = name.strip_prefix(k)?.parse().ok()?;
+        (1..=*most).contains(&n).then_some((*kind, n))
+    })
 }
 /// The sound of such a number, or a mod's (`load::FIRST_SOUND` and up).
 pub fn sound_of_number(g: &Game, n: i32) -> Option<Ref<crate::state::sound_style::Object>> {
     if n >= 0 {
         let there = (n as usize) < SOUND_KINDS.len() || n >= crate::mods::load::FIRST_SOUND && n < crate::mods::load::FIRST_SOUND + g.mods.loaded.sounds.len() as i32;
         return there.then(|| crate::state::legacy_sound_style::new_i32_i32_sound_type_i32(g, n, 1, 0, 0));
+    }
+    if n <= STYLED {
+        let of = STYLED - n;
+        return Some(crate::state::legacy_sound_style::new_i32_i32_sound_type_i32(g, of / 1000, of % 1000, 0, 0));
     }
     let (at, base) = ((-1 - n) as usize, &g.sound_id as *const _ as usize);
     // SAFETY: the offset of a `Sound` in this very struct type, found by `sound_places`.

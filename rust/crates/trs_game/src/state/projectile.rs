@@ -70859,6 +70859,10 @@ pub fn clear_all<'a>(g: &'a Gen) {
 
 /// `Projectile.Colliding` (Projectile.cs:15422).
 pub fn colliding<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut my_rect: Rectangle, mut target_rect: Rectangle) -> bool {
+    let mut mod_meets: i32 = crate::mods::meets(g, this.clone(), my_rect, target_rect);
+    if (mod_meets >= 0i32) {
+        return (mod_meets != 0i32);
+    }
     if (this.ai_style.get() == 15i32) {
         if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32) {
             let mut obj: Ref<player::Object> = unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get();
@@ -73066,7 +73070,7 @@ pub fn cut_tiles_at<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut box_posi
 /// `Projectile.Damage` (Projectile.cs:12503).
 #[inline]
 pub fn damage<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
-    if projectile::damage_can_deal_damage(g, this) {
+    if (crate::mods::can_damage(g, this.clone()) && projectile::damage_can_deal_damage(g, this)) {
         let mut proj_rectangle: Rectangle = projectile::damage_get_hitbox(g, this);
         if ((((this.friendly.get() && (this.owner.get() == g.main.my_player.get())) && !this.npc_proj.get()) && !this.minion.get())
             && (this.type_.get() != 1054i32))
@@ -73241,7 +73245,9 @@ pub fn damage_evp<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut proj_recta
     if ((this.type_.get() == 1078i32) && unsafe { g.main.player.r() }.at((my_player) as usize).get().space_gun.get()) {
         flag = false;
     }
-    if (!flag || !projectile::colliding(g, this, proj_rectangle, player::get_rect(g, &unsafe { g.main.player.r() }.at((my_player) as usize).get()))) {
+    if ((!flag || !projectile::colliding(g, this, proj_rectangle, player::get_rect(g, &unsafe { g.main.player.r() }.at((my_player) as usize).get())))
+        || !crate::mods::can_hit(g, this.clone(), 1i32, my_player))
+    {
         return;
     }
     let mut num2: i32 = this.direction.get();
@@ -73675,9 +73681,10 @@ pub fn damage_pve_inner<'a>(
         rect.y = (rect.y - num);
         rect.width = (rect.width + (num * 2i32));
         rect.height = (rect.height + (num * 2i32));
-        flag5 = projectile::colliding(g, this, proj_rectangle, rect);
+        flag5 = (projectile::colliding(g, this, proj_rectangle, rect) && crate::mods::can_hit(g, this.clone(), 0i32, target_npc.who_am_i.get()));
     } else {
-        flag5 = projectile::colliding(g, this, proj_rectangle, npc::get_rect(g, &target_npc));
+        flag5 = (projectile::colliding(g, this, proj_rectangle, npc::get_rect(g, &target_npc))
+            && crate::mods::can_hit(g, this.clone(), 0i32, target_npc.who_am_i.get()));
     }
     if !flag5 {
         return;
@@ -74875,6 +74882,10 @@ pub fn damage_pve_inner<'a>(
     }
     let mut attempt: npc_kill_attempt::Struct = npc_kill_attempt::new(g, target_npc.clone());
     npc_damage_tracker::set_source_for_next_hit(g, target_npc.clone(), player_npc_hit_source::from_projectile(g, this.type_.get()));
+    dmg = crate::mods::modify_hit(g, this.clone(), target_npc.clone(), dmg, num5, num40, crit);
+    num5 = crate::mods::hit_knock_back(g);
+    num40 = crate::mods::hit_direction(g);
+    crit = crate::mods::hit_crit(g);
     let mut num41: i32 = npc::strike_npc(g, &target_npc, dmg, num5, num40, crit, false, (if owned_by_someone { this.owner.get() } else { 255i32 }));
     if (owned_by_someone && npc_kill_attempt::did_npc_die(g, &mut attempt)) {
         player::on_kill_npc(g, &unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get(), &mut attempt, Any::Entity(Entity::from(this.clone())));
@@ -75869,7 +75880,9 @@ pub fn damage_pvp<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut proj_recta
                 if this.owner_hit_check.get() {
                     flag = (flag | projectile::can_hit_with_melee_weapon(g, this, Entity::from(player.clone())));
                 }
-                if (!flag || !projectile::colliding(g, this, proj_rectangle, player::get_rect(g, &player))) {
+                if ((!flag || !projectile::colliding(g, this, proj_rectangle, player::get_rect(g, &player)))
+                    || !crate::mods::can_hit(g, this.clone(), 1i32, player.who_am_i.get()))
+                {
                     break 'c1;
                 }
                 if ((this.ai_style.get() == 3i32) && !unsafe { g.projectile_id_sets.is_a_phaseblade.r() }.at((this.type_.get()) as usize).get()) {
@@ -79125,9 +79138,15 @@ pub fn ghost_hurt<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut dmg: i32, 
 /// `Projectile.HandleMovement` (Projectile.cs:17580).
 #[inline]
 pub fn handle_movement<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut wet_velocity: Vector2) {
-    crate::mods::enter_projectile(g, this.clone());
-    projectile::handle_movement_of_vanilla(g, this, wet_velocity);
-    crate::mods::leave_projectile(g, this.clone());
+    let mut mod_at: Vector2 = this.position.get();
+    {
+        crate::mods::enter_projectile(g, this.clone());
+        projectile::handle_movement_of_vanilla(g, this, wet_velocity);
+        crate::mods::leave_projectile(g, this.clone());
+    }
+    if !crate::mods::moves(g, this.clone()) {
+        this.position.set(mod_at);
+    }
 }
 
 /// `Projectile.HandleMovementOfVanilla` (Projectile.cs:17580).

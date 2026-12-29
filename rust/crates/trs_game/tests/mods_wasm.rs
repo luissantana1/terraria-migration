@@ -278,7 +278,7 @@ fn hits_death_drops_marks_and_shops() {
 }
 
 #[test]
-fn code_that_fails_or_hangs_is_switched_off() {
+fn a_function_that_fails_or_hangs_is_left_out() {
     // The blue slime's reaches for an NPC that cannot be, the zombie's does not come back.
     for kind in [1, 3] {
         game(&format!("fails{kind}"), move |g| {
@@ -286,10 +286,11 @@ fn code_that_fails_or_hangs_is_switched_off() {
             assert!(mods::pre_ai(g, other.clone()));
             mods::post_ai(g, other.clone());
             assert_eq!(other.ai.get().at(3).get(), 1.0);
-            assert!(mods::pre_ai(g, n), "vanilla's runs in its place");
+            assert!(mods::pre_ai(g, n.clone()), "vanilla's runs in its place");
             let t = std::time::Instant::now();
+            assert!(mods::pre_ai(g, n) && t.elapsed().as_millis() < 100, "it is not asked again");
             mods::post_ai(g, other.clone());
-            assert!(other.ai.get().at(3).get() == 1.0 && t.elapsed().as_millis() < 100, "it is not asked again");
+            assert_eq!(other.ai.get().at(3).get(), 2.0, "the rest of the mod goes on");
         });
     }
 }

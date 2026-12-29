@@ -38,6 +38,10 @@ characters and worlds. The folder is read again each time one of its rows is ope
 | `mod.wasm` | the built code |
 
 **`like`.** Every new thing starts as one of vanilla and changes only what is written. Its picture has the same layout as that one's.
+**Pictures of the same name.** An NPC, a projectile or a buff takes `Images/NAME_npc.png`, `NAME_projectile.png` or `NAME_buff.png` if it is there, else `Images/NAME.png`.
+
+**Size and sound.** A tile may have a size of its own on the ground (`size = [wide, high]` in tiles); an NPC may name what is heard when it is hit and when it
+dies (`hit_sound`, `death_sound`: a sound of the mod, as elsewhere).
 **Names.** Vanilla's things go by their name in the game's code (`CopperBroadsword`), a mod's by `mod:name`. Numbers are given out by the game at each
 start; never write one down.
 **`when` and `where`.** forest, surface, sky, underground, cavern, underworld, corruption, crimson, hallow, jungle, snow, desert, beach, dungeon,
@@ -60,6 +64,8 @@ NAME can be a thing of the mod, one of vanilla, or `all`. What replaces a whole 
 | Part | How |
 |---|---|
 | Spawning | `world_spawn` (0 stops vanilla's), `player_spawn_rate`, `player_spawn_most`, and `Npc::new` in `world_tick` |
+| Which picture of an NPC shows | `npc_NAME_frame` sets `npc::FRAME_Y`, counted in pictures; `npcs.toml` then has `frames` and no `frame_time` |
+| Life lost and gained by itself | `npc_NAME_regen` (after vanilla's debuffs; answers how much is lost at once), `player_bad_regen`, `player_regen`, `player_natural_regen` |
 | Dust | `Dust::new` gives the dust itself; its values are `dust::` numbers (`NO_GRAVITY`, `SCALE`, `SPEED_X` and so on; its size has none) |
 | Music | a biome's `music`, or `play_music` in `player_draw` |
 | A layer of the interface | `hide("Resource Bars")` (vanilla's layer names) and `text`, `panel`, `picture` in its place |
@@ -80,13 +86,25 @@ numbers from the code) and, over the screen, `scene(at)`.
 **Loops.** A call into the game costs about 30 billionths of a second, so a hundred thousand in a tick are 3 ms. Do not look at all NPCs from every shot:
 `Npc::nearest` does it in one call. `tile_all_near` is called for some five thousand tiles each tick: name the tile (`tile_Campfire_near`) instead.
 
+**Every value.** Beside the named ones (`npc::LIFE`) each plain number, switch, place and list of projectiles, NPCs, players, dust and the world can be
+read and written: `rust/mods/api/src/fields/` has their numbers (made by `tools/mod-fields.py`). `n.exact(npc::X)` and `n.tell(npc::X, v)` for one value,
+`in_list` and `set_in_list` for one of a list; `exact_of_world`, `set_of_world` and `world_part` for the world. Slot 255 of the players and slot 200 of the
+NPCs is nobody: it can be read, as in vanilla, where a creature without a target aims at it. `act(act::…)` does what vanilla does by a method of its own
+(strike, heal, transform, call a boss).
+
+**Who may do what.** `projectile_NAME_can_damage`, `_can_hit_npc`, `_can_hit_player`, `_meets` (its own shape against a box), `_moves` (0: its speed does
+not carry it), `_damages` (changes a hit before it lands), `npc_NAME_can_hit_player`, `_may_leave`, `_may_die`, `item_NAME_alt_use`.
+
 **With others.** Everyone needs the same mods with the same files; who has not is told what is missing. NPCs, tiles and items are sent by the game. A mod
 sends its own things with `send_to` (to the server or, from it, to players) and reads them in `player_message` with `heard`. The server's value counts
 for a setting with `shared = true`.
 In `settings.toml` `group = "…"` is written over the settings that share it, and `titles = ["…"]` is what the player reads for `choices`. The mod's `description` is behind *About this mod*. *Mod Settings*, the settings of one mod and the Controls page have a search: type, and what has all the words in its name (a mod also by its settings, a setting by its description, a key also by its mod or the key it has) stays; Escape empties it. With a search *Reset all* is *Reset these*. A change in *Mod Settings* counts at the next tick, except for what the server says. `world_tick` runs only where the world is, `player_draw` only for the one who plays there.
 
-**Limits.** A call may take one second (`world_generate`: a minute), a mod may use 256 MB. Code that fails or takes longer is switched off until the
-next start, the game goes on, and the chat says so. Code reaches the game only through the API: no files, no network.
+**`awake()`** is called once, before anything else of the module. After a mistake in it, it is called again, so it can go on behind the step that failed (count the steps in a `static`).
+
+**Limits.** A call may take one second (`world_generate` and `player_enter`: a minute), a mod may use 256 MB. A function that fails or takes longer is
+left out until the next start and the chat says so once; the rest of the mod and the game go on. After 100 of them (one that hangs counts as 34) the
+whole mod is switched off. Code reaches the game only through the API: no files, no network.
 
 **Without the mod** a world and a character still open: its things wait beside the save (`.mods`) and come back with it. Its tiles look like the ones they
 are `like` meanwhile, and a chest keeps what is in it.

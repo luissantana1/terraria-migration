@@ -128,7 +128,7 @@ fn look_of(r: &EntitySnap) -> Option<Look> {
     let id = modded::npc_of(r);
     // Vanilla's do not ask the list of the mods.
     let m = if id >= modded::VANILLA_NPCS { modded::npc(id) } else { None }?;
-    Some(Look { id: if m.image.is_empty() { type_of_net_id(r.type_) } else { id }, frames: m.frames, frame_time: m.frame_time.max(1), glow: m.glow })
+    Some(Look { id: if m.image.is_empty() { type_of_net_id(r.type_) } else { id }, frames: m.frames, frame_time: m.frame_time, glow: m.glow })
 }
 
 impl Row {
@@ -868,7 +868,8 @@ impl Npcs {
                 396 => state.frame,
                 _ => state.frame * frame_h,
             };
-            let frame_y = cycles.map_or(frame_y, |l| (self.ticks_total / l.frame_time as u64 % frames as u64) as i32 * frame_h);
+            // Without a time of its own the simulation says which: the mod's code, or vanilla's for the one it is like.
+            let frame_y = cycles.map_or(frame_y, |l| if l.frame_time > 0 { (self.ticks_total / l.frame_time as u64 % frames as u64) as i32 * frame_h } else { r.snap.frame.rem_euclid(frames) * frame_h });
             let position = interp::position(r.prev, r.cur, alpha);
             let centre = [position[0] + r.width as f32 / 2.0, position[1] + r.height as f32 / 2.0];
             let light = match &nw {

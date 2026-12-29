@@ -67,12 +67,13 @@ fn look(own: &Path) -> (Vec<String>, usize) {
     let mut one = |what: &str, key: &str, f: &dyn Fn() -> Result<(), String>| {
         let r = catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|e| Err(why(e)));
         // The mod's own code has failed meanwhile: the words are those for the chat.
-        let mut said: Vec<String> = std::mem::take(&mut *g.mods.said.borrow_mut()).into_iter().filter(|_| !g.mods.failed.borrow().is_empty()).collect();
+        let mut said: Vec<String> = std::mem::take(&mut *g.mods.said.borrow_mut()).into_iter().filter(|t| !g.mods.failed.borrow().is_empty() && t.contains("is switched off")).collect();
         if said.is_empty() {
             // A tick has shown them already.
             said = g.mods.failed.borrow().iter().map(|m| format!("the mod {m} failed, its reason stands above")).collect();
         }
         g.mods.failed.borrow_mut().clear();
+        said.extend(g.mods.lame.borrow_mut().drain(..).map(|l| l.1));
         bad.extend(r.err().into_iter().chain(said).map(|e| format!("{what} {key}: {e}")));
     };
     let air = |x: i32| (x..x + 8).for_each(|x| (88..100).for_each(|y| drop(world_gen::kill_tile(g, x, y, false, false, true))));

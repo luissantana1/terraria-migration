@@ -70,7 +70,15 @@ struct Shared {
     /// The module's call that waits for the game now.
     inside: Cell<*mut Caller<'static, Now>>,
     off: Cell<bool>,
+    /// `awake`, until it has been called.
+    awake: RefCell<Option<TypedFunc<(), ()>>>,
+    /// How much of `MOST_FAILURES` is used up.
+    failures: Cell<u32>,
 }
+/// A function that fails is left out from then on, as tModLoader gives up one creature and not the mod; with so many of them the mod is switched off.
+const MOST_FAILURES: u32 = 100;
+/// What one counts that takes too long: each costs a second.
+const HANGS_COUNT: u32 = 34;
 
 struct Now {
     /// Null while no hook runs.
@@ -166,6 +174,13 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
     links! {
         get |c, what: i32, slot: i32, field: i32| reach::value(c.data().game()?, what, slot, field, None).map_err(no);
         set |c, what: i32, slot: i32, field: i32, v: f64| reach::value(c.data().game()?, what, slot, field, Some(v)).map(drop).map_err(no);
+        part |c, what: i32, slot: i32, list: i32, i: i32| reach::part(c.data().game()?, what, slot, list, i, None).map_err(no);
+        set_part |c, what: i32, slot: i32, list: i32, i: i32, v: f64| reach::part(c.data().game()?, what, slot, list, i, Some(v)).map(drop).map_err(no);
+        act |c, how: i32, who: i32, a: f32, b: f32, d: f32, e: f32, f: f32, h: f32, i: f32| waiting(c, |g| reach::act(g, how, who, [a, b, d, e, f, h, i]));
+        rising_text |c, x: i32, y: i32, width: i32, height: i32, color: i32, at: i32, len: i32, dramatic: i32| {
+            let t = text(&mut c, at, len)?;
+            wasmtime::Result::Ok(reach::rising_text(c.data().game()?, [x, y, width, height], color as u32, &t, dramatic != 0))
+        };
         solid |c, x: i32, y: i32| wasmtime::Result::Ok(reach::solid(c.data().game()?, x, y) as i32);
         clear_line |c, x: f32, y: f32, to_x: f32, to_y: f32| wasmtime::Result::Ok(reach::clear_line(c.data().game()?, x, y, to_x, to_y) as i32);
         random |c, below: i32| wasmtime::Result::Ok(reach::random(c.data().game()?, below));
@@ -325,22 +340,25 @@ macro_rules! functions {
         struct Calls {
             $($field: Option<TypedFunc<($($p,)*), $r>>,)*
             /// `command_NAME` and `talk_NAME`.
-            commands: Vec<TypedFunc<(i32,), ()>>,
+            commands: Vec<Option<TypedFunc<(i32,), ()>>>,
             names: Vec<String>,
-            talks: Vec<(String, TypedFunc<(i32, i32), ()>)>,
+            /// The functions by where they lie in here.
+            known: Vec<(usize, String)>,
+            talks: Vec<(String, Option<TypedFunc<(i32, i32), ()>>)>,
         }
         const FUNCTIONS: &[(Of, &str, &str)] = &[$((Of::$of, $end, $form)),*];
         impl Calls {
             fn put(&mut self, i: &Instance, s: &mut Store<Now>, e: &Export) -> Result<(), wasmtime::Error> {
                 $(if e.of == Of::$of && e.end == $end {
+                    self.known.push((&raw const self.$field as usize - &raw const *self as usize, e.name.clone()));
                     self.$field = Some(i.get_typed_func(s, &e.name)?);
                     return Ok(());
                 })*
                 if let Some(n) = e.name.strip_prefix("command_") {
-                    self.commands.push(i.get_typed_func(s, &e.name)?);
+                    self.commands.push(Some(i.get_typed_func(s, &e.name)?));
                     self.names.push(n.to_string());
                 } else if let Some(n) = e.name.strip_prefix("talk_") {
-                    self.talks.push((n.to_string(), i.get_typed_func(s, &e.name)?));
+                    self.talks.push((n.to_string(), Some(i.get_typed_func(s, &e.name)?)));
                 }
                 Ok(())
             }
@@ -356,6 +374,21 @@ functions! {
     projectile_pre_ai Projectile "pre_ai" "i>i" (i32) i32;
     projectile_ai Projectile "ai" "i>" (i32) ();
     projectile_post_ai Projectile "post_ai" "i>" (i32) ();
+    projectile_moves Projectile "moves" "i>i" (i32) i32;
+    may_leave Npc "may_leave" "i>i" (i32) i32;
+    may_die Npc "may_die" "i>i" (i32) i32;
+    npc_frame Npc "frame" "i>" (i32) ();
+    npc_regen Npc "regen" "ii>i" (i32, i32) i32;
+    player_bad_regen Player "bad_regen" "i>" (i32) ();
+    player_regen Player "regen" "i>" (i32) ();
+    player_natural_regen Player "natural_regen" "if>f" (i32, f32) f32;
+    can_damage Projectile "can_damage" "i>i" (i32) i32;
+    can_hit_npc Projectile "can_hit_npc" "ii>i" (i32, i32) i32;
+    can_hit_player Projectile "can_hit_player" "ii>i" (i32, i32) i32;
+    meets Projectile "meets" "iiiiiiiii>i" (i32, i32, i32, i32, i32, i32, i32, i32, i32) i32;
+    damages Projectile "damages" "iiifii>i" (i32, i32, i32, f32, i32, i32) i32;
+    npc_can_hit Npc "can_hit_player" "ii>i" (i32, i32) i32;
+    alt_use Item "alt_use" "i>i" (i32) i32;
     kill Projectile "kill" "i>i" (i32) i32;
     collide Projectile "collide" "iff>i" (i32, f32, f32) i32;
     projectile_hit_npc Projectile "hit_npc" "iiifi>" (i32, i32, i32, f32, i32) ();
@@ -434,6 +467,13 @@ impl Code {
         for e in self.0.exports() {
             let ExternType::Func(f) = e.ty() else { continue };
             let found = f.params().map(letter).chain(['>']).chain(f.results().map(letter)).collect::<String>();
+            // What the module does once, before anything else of it.
+            if e.name() == "awake" {
+                if found != ">" {
+                    return Err(format!("the function awake: it is {found} and must be > (nothing goes in and nothing comes out)"));
+                }
+                continue;
+            }
             if let Some(form) = [("command_", "i>"), ("talk_", "ii>")].iter().find(|s| e.name().starts_with(s.0)).map(|s| s.1) {
                 if found != form {
                     return Err(format!("the function {}: it is {found} and must be {form} (i: i32, f: f32, after > the answer)", e.name()));
@@ -470,7 +510,7 @@ impl Code {
 
     /// The module for one game, and who listens to what in it.
     pub fn start(&self, of: &str, exports: &[Export]) -> Result<Vec<(Of, Option<i32>, Rc<dyn Hooks>)>, String> {
-        let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false) });
+        let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false), awake: RefCell::default(), failures: Cell::new(0) });
         let limits = StoreLimitsBuilder::new().memory_size(MEMORY).build();
         let mut store = Store::new(engine()?, Now { game: std::ptr::null(), of: of.to_string(), shared: shared.clone(), limits });
         store.limiter(|n| &mut n.limits);
@@ -480,6 +520,7 @@ impl Code {
         if let Ok(f) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
             f.call(&mut store, ()).map_err(said)?;
         }
+        *shared.awake.borrow_mut() = instance.get_typed_func::<(), ()>(&mut store, "awake").ok();
         let mut things: Vec<(Of, Option<i32>, Calls)> = vec![];
         for e in exports {
             let n = things.iter().position(|t| (t.0, t.1) == (e.of, e.kind)).unwrap_or_else(|| {
@@ -489,7 +530,7 @@ impl Code {
             things[n].2.put(&instance, &mut store, e).map_err(said)?;
         }
         let store = Rc::new(RefCell::new(store));
-        Ok(things.into_iter().map(|(of_, kind, calls)| (of_, kind, Rc::new(Module { store: store.clone(), shared: shared.clone(), of: of.to_string(), calls }) as Rc<dyn Hooks>)).collect())
+        Ok(things.into_iter().map(|(of_, kind, calls)| (of_, kind, Rc::new(Module { store: store.clone(), shared: shared.clone(), of: of.to_string(), calls, lame: RefCell::default() }) as Rc<dyn Hooks>)).collect())
     }
 }
 
@@ -499,6 +540,8 @@ struct Module {
     shared: Rc<Shared>,
     of: String,
     calls: Calls,
+    /// Functions that have failed, by where they lie.
+    lame: RefCell<Vec<usize>>,
 }
 
 impl Module {
@@ -506,8 +549,9 @@ impl Module {
         self.call_for(LONGEST_BEATS, g, f, with)
     }
     fn call_for<P: WasmParams, R: WasmResults>(&self, beats: u64, g: &Game, f: &Option<TypedFunc<P, R>>, with: P) -> Option<R> {
+        let place = &raw const *f as usize;
         let f = f.as_ref()?;
-        if self.shared.off.get() {
+        if self.shared.off.get() || self.lame.borrow().contains(&place) {
             return None;
         }
         fn run<P: WasmParams, R: WasmResults>(mut c: impl AsContextMut<Data = Now>, beats: u64, g: &Game, f: &TypedFunc<P, R>, with: P) -> Result<R, wasmtime::Error> {
@@ -516,6 +560,16 @@ impl Module {
             let r = f.call(c.as_context_mut(), with);
             c.as_context_mut().data_mut().game = before;
             r
+        }
+        // Each call goes on where the last one stopped, so a mistake in one of its steps costs only that step.
+        let awake = self.shared.awake.borrow_mut().take();
+        if let (Some(awake), true) = (awake, self.shared.inside.get().is_null()) {
+            for _ in 0..MOST_FAILURES {
+                let Err(e) = run(&mut *self.store.borrow_mut(), LONGEST_BEATS, g, &awake, ()) else { break };
+                let text = format!("The mod {} failed in a step of awake, which is left out: {}", self.of, said(e));
+                println!("[MODS] {text}");
+                g.mods.lame.borrow_mut().push((self.of.clone(), text));
+            }
         }
         let began = g.mods.share.begin();
         let inside = self.shared.inside.get();
@@ -527,10 +581,25 @@ impl Module {
         };
         g.mods.share.end(&self.of, began);
         went.map_err(|e| {
-            // A call inside another one of the same mod may have failed first.
-            if !self.shared.off.replace(true) {
+            // Itself, called by itself, may have failed first.
+            if self.shared.off.get() || self.lame.borrow().contains(&place) {
+                return;
+            }
+            self.lame.borrow_mut().push(place);
+            let known = self.calls.known.iter().find(|k| Some(k.0) == place.checked_sub(&raw const self.calls as usize)).map_or("a command", |k| k.1.as_str());
+            let hangs = e.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt);
+            let much = self.shared.failures.get() + if hangs { HANGS_COUNT } else { 1 };
+            self.shared.failures.set(much);
+            if much >= MOST_FAILURES {
+                self.shared.off.set(true);
                 g.mods.failed.borrow_mut().push(self.of.clone());
-                super::tell(g, format!("The mod {} failed and is switched off until the next start: {}", self.of, said(e)));
+                super::tell(g, format!("The mod {} failed and is switched off until the next start: {known}: {}", self.of, said(e)));
+            } else {
+                let text = format!("The mod {} failed in {known}, which is left out until the next start: {}", self.of, said(e));
+                let mut lame = g.mods.lame.borrow_mut();
+                // The chat hears of the first one of each mod.
+                if lame.iter().any(|l| l.0 == self.of) { println!("[MODS] {text}") } else { super::tell(g, text.clone()) }
+                lame.push((self.of.clone(), text));
             }
         })
         .ok()
@@ -546,7 +615,7 @@ impl Module {
         g.mods.heard.replace(before);
     }
     /// `pre_ai` and, in vanilla's place, `ai`.
-    fn moves(&self, g: &Game, pre: &Option<TypedFunc<(i32,), i32>>, ai: &Option<TypedFunc<(i32,), ()>>, who: i32) -> bool {
+    fn moves_by(&self, g: &Game, pre: &Option<TypedFunc<(i32,), i32>>, ai: &Option<TypedFunc<(i32,), ()>>, who: i32) -> bool {
         self.asks(g, pre, (who,)) && self.call(g, ai, (who,)).is_none()
     }
 }
@@ -581,16 +650,16 @@ impl Hooks for Module {
     }
     fn command(&self, g: &Game, p: &Player, name: &str, rest: &str) {
         if let Some(n) = self.calls.names.iter().position(|c| c == name) {
-            self.hears(g, &Some(self.calls.commands[n].clone()), (p.who_am_i.get(),), rest.as_bytes());
+            self.hears(g, &self.calls.commands[n], (p.who_am_i.get(),), rest.as_bytes());
         }
     }
     fn talk(&self, g: &Game, p: &Player, n: &Npc, name: &str) {
         if let Some((_, f)) = self.calls.talks.iter().find(|t| t.0 == name) {
-            self.call(g, &Some(f.clone()), (p.who_am_i.get(), n.who_am_i.get()));
+            self.call(g, f, (p.who_am_i.get(), n.who_am_i.get()));
         }
     }
     fn pre_ai(&self, g: &Game, n: &Npc) -> bool {
-        self.moves(g, &self.calls.pre_ai, &self.calls.ai, n.who_am_i.get())
+        self.moves_by(g, &self.calls.pre_ai, &self.calls.ai, n.who_am_i.get())
     }
     fn post_ai(&self, g: &Game, n: &Npc) {
         self.call(g, &self.calls.post_ai, (n.who_am_i.get(),));
@@ -643,7 +712,8 @@ impl Hooks for Module {
         self.call(g, &self.calls.player_start, (p.who_am_i.get(),));
     }
     fn player_enter(&self, g: &Game, p: &Player) {
-        self.call(g, &self.calls.player_enter, (p.who_am_i.get(),));
+        // A mod goes through the whole world here, and nobody plays yet.
+        self.call_for(LONGEST_GENERATE, g, &self.calls.player_enter, (p.who_am_i.get(),));
     }
     fn item_equip(&self, g: &Game, p: &Player) {
         self.call(g, &self.calls.item_equip, (p.who_am_i.get(),));
@@ -676,13 +746,59 @@ impl Hooks for Module {
         self.call(g, &self.calls.item_hit_npc, (p.who_am_i.get(), n.who_am_i.get(), damage, knock_back, crit as i32));
     }
     fn projectile_pre_ai(&self, g: &Game, p: &Projectile) -> bool {
-        self.moves(g, &self.calls.projectile_pre_ai, &self.calls.projectile_ai, p.who_am_i.get())
+        self.moves_by(g, &self.calls.projectile_pre_ai, &self.calls.projectile_ai, p.who_am_i.get())
     }
     fn projectile_post_ai(&self, g: &Game, p: &Projectile) {
         self.call(g, &self.calls.projectile_post_ai, (p.who_am_i.get(),));
     }
     fn kill(&self, g: &Game, p: &Projectile) -> bool {
         self.asks(g, &self.calls.kill, (p.who_am_i.get(),))
+    }
+    fn moves(&self, g: &Game, p: &Projectile) -> bool {
+        self.asks(g, &self.calls.projectile_moves, (p.who_am_i.get(),))
+    }
+    fn may_leave(&self, g: &Game, n: &Npc) -> bool {
+        self.asks(g, &self.calls.may_leave, (n.who_am_i.get(),))
+    }
+    fn may_die(&self, g: &Game, n: &Npc) -> bool {
+        self.asks(g, &self.calls.may_die, (n.who_am_i.get(),))
+    }
+    fn npc_frame(&self, g: &Game, n: &Npc) -> bool {
+        self.call(g, &self.calls.npc_frame, (n.who_am_i.get(),)).is_some()
+    }
+    fn npc_regen(&self, g: &Game, n: &Npc, damage: i32) -> i32 {
+        self.call(g, &self.calls.npc_regen, (n.who_am_i.get(), damage)).unwrap_or(damage)
+    }
+    fn player_bad_regen(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.player_bad_regen, (p.who_am_i.get(),));
+    }
+    fn player_regen(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.player_regen, (p.who_am_i.get(),));
+    }
+    fn player_natural_regen(&self, g: &Game, p: &Player, regen: f32) -> f32 {
+        self.call(g, &self.calls.player_natural_regen, (p.who_am_i.get(), regen)).filter(|r| r.is_finite()).unwrap_or(regen)
+    }
+    fn can_damage(&self, g: &Game, p: &Projectile) -> bool {
+        self.asks(g, &self.calls.can_damage, (p.who_am_i.get(),))
+    }
+    fn can_hit_npc(&self, g: &Game, p: &Projectile, n: i32) -> bool {
+        self.asks(g, &self.calls.can_hit_npc, (p.who_am_i.get(), n))
+    }
+    fn can_hit_player(&self, g: &Game, p: &Projectile, who: i32) -> bool {
+        self.asks(g, &self.calls.can_hit_player, (p.who_am_i.get(), who))
+    }
+    fn meets(&self, g: &Game, p: &Projectile, [a, b, c, d]: [i32; 4], [e, f, h, i]: [i32; 4]) -> Option<bool> {
+        self.call(g, &self.calls.meets, (p.who_am_i.get(), a, b, c, d, e, f, h, i)).filter(|v| *v >= 0).map(|v| v != 0)
+    }
+    fn damages(&self, g: &Game, p: &Projectile, n: &Npc, damage: i32) -> i32 {
+        let h = g.mods.hit.get();
+        self.call(g, &self.calls.damages, (p.who_am_i.get(), n.who_am_i.get(), damage, h.knock_back, h.direction, h.crit as i32)).unwrap_or(damage)
+    }
+    fn npc_can_hit(&self, g: &Game, n: &Npc, p: &Player) -> bool {
+        self.asks(g, &self.calls.npc_can_hit, (n.who_am_i.get(), p.who_am_i.get()))
+    }
+    fn alt_use(&self, g: &Game, p: &Player, _: &Item) -> bool {
+        self.call(g, &self.calls.alt_use, (p.who_am_i.get(),)).is_some_and(|v| v != 0)
     }
     fn collide(&self, g: &Game, p: &Projectile, before: Vector2) -> bool {
         self.asks(g, &self.calls.collide, (p.who_am_i.get(), before.x, before.y))
