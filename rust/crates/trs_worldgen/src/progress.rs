@@ -17,6 +17,12 @@ pub struct Watch {
 }
 
 impl Watch {
+    /// What is done after the generation (the mods' own places): a text as it stands, and its share.
+    pub fn after(&self, text: String, share: f64) {
+        *self.message.lock().unwrap() = text;
+        self.value.store(share.to_bits(), Relaxed);
+        self.overall.store(share.to_bits(), Relaxed);
+    }
     /// The text's localisation key, the pass's share and the whole's.
     pub fn now(&self) -> (String, f64, f64) {
         let share = |a: &AtomicU64| f64::from_bits(a.load(Relaxed));

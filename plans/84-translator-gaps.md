@@ -76,3 +76,7 @@ script in Revengeance, without a mistake in 900 ticks each. 51 mod tests, `test/
 **Still left out:** Moon Lord and some flying and worm enemies in Revengeance (vanilla's own runs), shaders and other blending, the mod's windows and life bars, music and scenes,
 changed tooltips, the bestiary's texts, extra AI values over the network, the mod's jungle temple and Giant Hive's tree, the astral meteor and its ores in hard mode,
 machines (tile entities) in its buildings, the happiness of its townspeople.
+
+**After the user's first try (2026-12-29):** a new large world with Calamity seemed to hang when it was opened: the mods' steps ran there, over a minute, with nothing to
+see. They now run at the end of the world's creation (`trs_host --finish-world`, `new_world.rs`) with the bar and each step's number; Escape stops it and leaves
+nothing. Opened, such a world takes a second. If it fails there, the steps come when the world is first opened, as before (so does a server's world).

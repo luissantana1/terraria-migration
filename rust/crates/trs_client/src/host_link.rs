@@ -1751,6 +1751,41 @@ pub(crate) fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
     c
 }
 
+/// The mods make their places in the new world `world` of the saves `saves`; `step` hears each step, `stop` is asked meanwhile. False: stopped.
+pub fn finish_world(world: &str, saves: &str, step: impl Fn(&str, i32) + Send, stop: impl Fn() -> bool) -> Result<bool, String> {
+    let cmd = std::env::var(ENV_HOST_CMD).map_err(|_| format!("{ENV_HOST_CMD} is not set"))?;
+    guard_scratch(world)?;
+    guard_scratch(&cmd)?;
+    let mut words = with_world(&cmd, world)?;
+    let at = words.iter().position(|w| w == "-savedirectory").filter(|i| i + 1 < words.len()).ok_or(format!("{ENV_HOST_CMD} names no -savedirectory"))?;
+    words[at + 1] = saves.to_string();
+    words.push(trs_game::host::FINISH.into());
+    let mut child = quiet(&words[0]).args(&words[1..]).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().map_err(|e| format!("starting {}: {e}", words[0]))?;
+    let lines = child.stdout.take().map(|o| io::BufRead::lines(io::BufReader::new(o)));
+    std::thread::scope(|s| {
+        s.spawn(move || {
+            for l in lines.into_iter().flatten().map_while(Result::ok) {
+                match l.strip_prefix("[STEP] ").and_then(|l| l.split_once('\t')) {
+                    Some((name, n)) => step(name, n.parse().unwrap_or(1)),
+                    None => eprintln!("{l}"),
+                }
+            }
+        });
+        loop {
+            match child.try_wait() {
+                Ok(Some(end)) if end.success() => return Ok(true),
+                Ok(Some(end)) => return Err(format!("the mods did not finish the world ({end})")),
+                Ok(None) if !stop() => std::thread::sleep(Duration::from_millis(50)),
+                other => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return other.map(|_| false).map_err(|e| e.to_string());
+                }
+            }
+        }
+    })
+}
+
 /// The value after `flag` in a host command.
 pub fn cmd_value<'a>(cmd: &'a str, flag: &str) -> Option<&'a str> {
     cmd_words(cmd).into_iter().skip_while(|w| *w != flag).nth(1)

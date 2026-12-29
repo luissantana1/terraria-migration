@@ -286,6 +286,10 @@ pub struct Loaded {
 const MOST: usize = i16::MAX as usize - VANILLA_ITEM_COUNT as usize;
 
 impl Loaded {
+    /// What players know a mod by.
+    pub fn title_of<'a>(&'a self, name: &'a str) -> &'a str {
+        self.seen.iter().find(|s| s.name == name && !s.title.is_empty()).map_or(name, |s| &s.title)
+    }
     pub fn item(&self, id: i32) -> Option<&Item> {
         let n = usize::try_from(id.checked_sub(VANILLA_ITEM_COUNT)?).ok()?;
         self.items.get(n).map(|&(m, i)| &self.mods[m].items[i])

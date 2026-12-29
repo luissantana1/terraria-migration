@@ -345,6 +345,9 @@ const SOLID_TILE: i32 = 1;
 
 // ---- Ore
 
+/// Each step of the world's making is told on a line `[STEP] mod<tab>number`.
+pub static TELL_STEPS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// A world was read: the veins of the mods' ores that are not in it yet.
 pub fn spread(g: &Game) {
     let fresh = g.mods.tiles.fresh.take();

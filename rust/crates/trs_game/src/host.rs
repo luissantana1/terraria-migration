@@ -1038,6 +1038,9 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     (bad > 0 || !h.complained.is_empty()) as i32
 }
 
+/// The word that lets the mods finish a new world.
+pub const FINISH: &str = "--finish-world";
+
 /// `trs_host -world FILE -savedirectory FOLDER`, with the port in `TRS_HOST_PORT`; or with `-join HOST:PORT -character FILE` in place of the world
 /// (the server's password in `TRS_JOIN_PASSWORD`: other programs can read the command line).
 pub fn main() -> i32 {
@@ -1066,6 +1069,12 @@ pub fn main() -> i32 {
         crowd.resize(2, 0);
         given::FIXED.store(1, std::sync::atomic::Ordering::Relaxed);
         return alone(&world, &saves, after("--character"), n, [crowd[0], crowd[1]]);
+    }
+    // A new world of a game with mods: they make their places, and it is saved. The world's creation screen shows the `[STEP]` lines.
+    if args.iter().any(|a| a == FINISH) {
+        crate::mods::tiles::TELL_STEPS.store(true, std::sync::atomic::Ordering::Relaxed);
+        let made = catch_unwind(AssertUnwindSafe(|| Host::start(&world, &saves).and_then(|h| files::save_world(&h.g, false, false)))).unwrap_or_else(|e| Err(why(e)));
+        return made.inspect_err(|e| eprintln!("[HOST] {world} is not finished: {e}")).is_err() as i32;
     }
     let Some(port) = number("TRS_HOST_PORT").and_then(|p| u16::try_from(p).ok()) else {
         eprintln!("[HOST] TRS_HOST_PORT does not name a port");

@@ -137,12 +137,18 @@ pub struct Making {
     seconds: f64,
 }
 
+/// The bar in the mods' step `n`, `seconds` after it began. How many steps there are is not known before the last: it comes nearer to its end with each.
+fn after_steps(n: i32, seconds: f64) -> f64 {
+    let before = |n: i32| 1.0 - 0.92f64.powi(n - 1);
+    before(n) + (before(n + 1) - before(n)) * (1.0 - (-seconds / 15.0).exp())
+}
+
 /// Generates and saves: `worldGenCallback`. Nothing is written when the generation fails or is stopped.
 fn make(new: NewWorld, folder: PathBuf, watch: Arc<Watch>) -> Made {
     let started = std::time::Instant::now();
     let saves = folder.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let mods = trs_game::mods::load::of(&saves);
-    let (path, file) = match trs_worldgen::order::make(&new, Err(&folder), &mods.no_passes(), watch) {
+    let (path, file) = match trs_worldgen::order::make(&new, Err(&folder), &mods.no_passes(), watch.clone()) {
         Ok(made) => made,
         Err(Failure::Stopped) => return Made::Stopped,
         Err(Failure::Broken(e)) => return Made::Failed(e),
@@ -150,6 +156,32 @@ fn make(new: NewWorld, folder: PathBuf, watch: Arc<Watch>) -> Made {
     eprintln!("[client] new world {:?}, seed {:?}: {} bytes in {:?}, {}", new.header.name, new.header.seed_text, file.len(), started.elapsed(), path.display());
     if !mods.mods.is_empty() {
         trs_game::mods::saves::new_world(&path);
+        // The mods' own places, here where it can be seen. If it fails they come when the world is first opened.
+        let tell = watch.clone();
+        let started = std::time::Instant::now();
+        watch.after("Mods are building their places".into(), 0.0);
+        let now = std::sync::Mutex::new((String::new(), 0, started));
+        let step = |name: &str, n: i32| *now.lock().unwrap() = (name.to_string(), n, std::time::Instant::now());
+        // Asked twenty times a second: one step may take half a minute, and the bar must not stand still.
+        let stop = || {
+            let (name, n, since) = &*now.lock().unwrap();
+            if *n > 0 {
+                let s = since.elapsed().as_secs_f64();
+                let long = if s >= 3.0 { format!(" ({s:.0} s)") } else { String::new() };
+                tell.after(format!("{name}: building its places, step {n}{long}"), after_steps(*n, s));
+            }
+            watch.stop.load(Relaxed)
+        };
+        match crate::host_link::finish_world(&path.to_string_lossy(), &saves, step, stop) {
+            Ok(true) => eprintln!("[client] the mods finished the world in {:?}", started.elapsed()),
+            Ok(false) => {
+                for end in ["", ".mods", ".bak", ".mods.bak"] {
+                    let _ = std::fs::remove_file(format!("{}{end}", path.display()));
+                }
+                return Made::Stopped;
+            }
+            Err(e) => eprintln!("[client] {e}; it is done when the world is opened"),
+        }
     }
     row(&path, &file).map_or_else(Made::Failed, |r| Made::World(Box::new(r)))
 }
@@ -252,6 +284,12 @@ mod tests {
     use trs_ui::secret_seed::translate_seed;
     use trs_ui::secret_seed_tables::SECRET_SEEDS;
     use trs_worldgen::create::create;
+
+    #[test]
+    fn the_bar_of_the_mods_only_goes_forward() {
+        let all: Vec<f64> = (1..40).flat_map(|n| [0.0, 1.0, 30.0, 600.0].map(|s| after_steps(n, s))).collect();
+        assert!(all[0] == 0.0 && all.windows(2).all(|w| w[0] <= w[1]) && all[all.len() - 1] < 1.0, "{all:?}");
+    }
 
     const NOW: Moment = Moment { ticks: 639_000_000_000_000_000, today: (6, 1), random: 4711, id: [7; 16] };
 

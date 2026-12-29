@@ -924,6 +924,8 @@ pub struct AudioHarness {
     acc: f64,
     /// The music written to the log last.
     logged: i32,
+    heard: i32,
+    stays: u32,
     #[cfg(feature = "audio")]
     _out: Option<trs_platform::audio::AudioOutput>,
 }
@@ -978,7 +980,7 @@ impl AudioHarness {
                 screen_height: 1080,
                 ..MusicScene::default()
             };
-            Some(AudioHarness { live, scene, tracker: TrackerFacts { game_menu: true, ..TrackerFacts::default() }, frame: None, focused: true, play_unfocused: false, paused: false, acc: 0.0, logged: -1, _out: out })
+            Some(AudioHarness { live, scene, tracker: TrackerFacts { game_menu: true, ..TrackerFacts::default() }, frame: None, focused: true, play_unfocused: false, paused: false, acc: 0.0, logged: -1, heard: -1, stays: 0, _out: out })
         }
     }
 
@@ -1056,9 +1058,11 @@ impl AudioHarness {
             if played.tracked > 0 {
                 crate::debug_eprintln!("[audio] {} tracked sounds", played.tracked);
             }
-            // In `last-run.log`: which music is on.
+            // In `last-run.log`: which music is on. Vanilla draws the day's track anew each frame until it plays: only one that stays is told.
             let now = self.live.audio.music_state().cur_music;
-            if now != self.logged {
+            self.stays = if now == self.heard { self.stays + 1 } else { 0 };
+            self.heard = now;
+            if now != self.logged && self.stays == 30 {
                 self.logged = now;
                 eprintln!("[audio] music {now} ({})", if game_menu { "menu" } else { "world" });
             }

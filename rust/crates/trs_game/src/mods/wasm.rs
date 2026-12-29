@@ -740,6 +740,9 @@ impl Hooks for Module {
         let step = &self.calls.world_step;
         let mut n = 0;
         while step.is_some() && !self.shared.off.get() {
+            if super::tiles::TELL_STEPS.load(std::sync::atomic::Ordering::Relaxed) {
+                println!("[STEP] {}\t{}", g.mods.loaded.title_of(&self.of), n + 1);
+            }
             let failures = self.shared.failures.get();
             let trial = TRIAL.load(std::sync::atomic::Ordering::Relaxed);
             match self.call_for(if trial { LONGEST_STEP / 60 } else { LONGEST_STEP }, g, step, (n,)) {
