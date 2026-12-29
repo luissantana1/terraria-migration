@@ -34,6 +34,19 @@
 //! player_start(player: i32)                           the start of each tick, also of one who is dead
 //! player_enter(player: i32)                           the one who plays here has come into a world
 //! player_hurt(player: i32, damage: i32, direction: i32) -> i32       the one who plays here is about to be hurt (before defense): the damage; 0: none
+//! player_struck(npc: i32, projectile: i32, player: i32, damage: i32, knock_back: f32, direction: i32, crit: i32) -> i32      a creature is about to be struck, by a projectile, by what is in a hand (projectile -1) or by nobody (player -1): the damage before defense
+//! player_hurts(player: i32, npc: i32, projectile: i32, damage: i32, direction: i32, cooldown: i32, dodgeable: i32) -> i32      the same for a player; the least number there is: he is not hurt
+//! player_dodges(player: i32, damage: i32, direction: i32) -> i32       1: he dodges, before vanilla's own ways to
+//! player_was_hurt(player: i32, damage: i32, direction: i32, cooldown: i32, after: i32)      0 before the blow's sound and text, 1 when all is done
+//! player_died(player: i32)
+//! player_weapon_damage / player_weapon_crit(player: i32, at: i32, v: f32) -> f32       what his damage (so many times) and chance are with the weapon at this place of his things; -1: not among them
+//! item_NAME_uses_ammo(player: i32) -> i32, item_NAME_use_speed(player: i32) -> f32
+//! item_NAME_style(player: i32, hold: i32), item_NAME_blade(player: i32, x: i32, y: i32, width: i32, height: i32)      how it lies in the hand, and what its blade is in
+//! item_NAME_may_strike(player: i32, npc: i32) -> i32
+//! item_NAME_can_open(player: i32, at: i32) -> i32, item_NAME_open(player: i32, at: i32) -> i32       the right button on it among his things; 0: it is not used up
+//! tile_NAME_wire(x: i32, y: i32), tile_NAME_explodes(x: i32, y: i32) -> i32
+//! npc_NAME_born(npc: i32)                            its numbers are set, before those of a harder world
+//! npc_NAME_scaled(npc: i32, players: i32, balance: f32, boss: f32)        a harder world has counted; `boss`: 0.85 in a master world, else 1
 //! player_die(player: i32) -> i32                      the same one dies; 0: he does not, with at least 1 life
 //! awake()                                            once, before anything else; called again after a mistake in it, so it can go on behind it
 //! npc_x_frame(npc: i32)                               which of its pictures shows: `FRAME_Y`, counted in pictures; without `frame_time` in npcs.toml. A sheet with columns: `FRAME_X` and the width of one, below zero, in `FRAME_WIDTH`
@@ -56,13 +69,14 @@
 //! world_tick()                                       before each tick of a world (only where the world is: alone or at the server)
 //! world_spawn() -> i32                                0: vanilla lets nothing appear by itself this tick
 //! world_generate()                                    once in a new world, after vanilla's passes and the ores
+//! world_step(n) -> i32                               the same in steps, asked for 0, 1, 2 and on until it gives 0; one that fails costs only itself
 //! ```
 //!
 //! NAME is a thing of the mod (`ember_staff`), one of vanilla (`CopperShortsword`), or `all`. Each is written as
 //! `#[no_mangle] pub extern "C" fn …`. The numbers handed over are slots: `Projectile(slot)`, `Npc(slot)`, `Player(slot)`.
 
 pub mod numbers;
-pub use numbers::{act, projectile_list, npc_list, player_list, world_list, dust, item, names, npc, place, player, projectile, tile, what, world};
+pub use numbers::{act, build as building, projectile_list, npc_list, player_list, world_list, dust, item, names, npc, place, player, projectile, tile, what, world};
 
 #[link(wasm_import_module = "game")]
 extern "C" {
@@ -108,6 +122,9 @@ extern "C" {
     fn place_tile(x: i32, y: i32, kind: i32) -> i32;
     fn place_wall(x: i32, y: i32, kind: i32) -> i32;
     fn break_tile(x: i32, y: i32, leave: i32);
+    #[link_name = "build"]
+    fn builds(how: i32, x: i32, y: i32, kind: i32, a: i32, b: i32) -> i32;
+    fn chest(how: i32, chest: i32, slot: i32, v: i32) -> i32;
     #[link_name = "tiles_around"]
     fn how_many_around(kind: i32) -> i32;
     #[link_name = "set_biome"]
@@ -128,6 +145,8 @@ extern "C" {
     fn draw_picture(place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, name: *const u8, len: i32);
     fn hide_layer(name: *const u8, len: i32);
     fn draw_sprite(place: i32, name: *const u8, len: i32, with: *const f32, color: i32, flip: i32);
+    #[link_name = "light_at"]
+    fn light_there(x: i32, y: i32) -> i32;
     #[link_name = "text_size"]
     fn letters(text: *const u8, len: i32) -> i64;
     fn music(track: i32);
@@ -335,6 +354,41 @@ pub fn put_wall(x: i32, y: i32, kind: i32) -> bool {
 pub fn remove_tile(x: i32, y: i32, leave: bool) {
     unsafe { break_tile(x, y, leave as i32) }
 }
+/// What vanilla's generator does at one place, by its number (`numbers::build`, which says what `kind`, `a` and `b` are). Without sound, item or message:
+/// for `world_generate`.
+pub fn build(how: i32, x: i32, y: i32, kind: i32, a: i32, b: i32) -> i32 {
+    unsafe { builds(how, x, y, kind, a, b) }
+}
+/// A chest of the world by its number (`build(build::CHEST, …)` and `CHEST_AT` answer it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Chest(pub i32);
+impl Chest {
+    pub const MOST: i32 = 8000;
+    /// The tile at its upper left, if there is such a chest.
+    pub fn place(self) -> Option<(i32, i32)> {
+        unsafe { (chest(0, self.0, 0, 0) >= 0).then(|| (chest(0, self.0, 0, 0), chest(1, self.0, 0, 0))) }
+    }
+    pub fn slots(self) -> i32 {
+        unsafe { chest(2, self.0, 0, 0) }
+    }
+    /// Kind (0: nothing), stack and prefix.
+    pub fn item(self, slot: i32) -> (i32, i32, i32) {
+        unsafe { (chest(3, self.0, slot, 0), chest(4, self.0, slot, 0), chest(5, self.0, slot, 0)) }
+    }
+    pub fn put(self, slot: i32, item: i32, stack: i32) {
+        unsafe {
+            chest(6, self.0, slot, item);
+            chest(7, self.0, slot, stack);
+        }
+    }
+    pub fn stack(self, slot: i32, stack: i32) {
+        unsafe { chest(7, self.0, slot, stack) };
+    }
+    /// -1: one by chance.
+    pub fn prefix(self, slot: i32, prefix: i32) {
+        unsafe { chest(8, self.0, slot, prefix) };
+    }
+}
 /// After a change by `Tile::put`: how it and those around it lie against each other is found anew.
 pub fn frame_tile(x: i32, y: i32) {
     unsafe { square_frame(x, y) }
@@ -507,6 +561,17 @@ pub fn picture(at: (i32, f32, f32), id: i32, scale: f32, color: u32, name: &str)
 pub fn sprite(at: (i32, f32, f32), name: &str, part: [f32; 4], color: [u8; 4], turn: f32, origin: (f32, f32), scale: (f32, f32), flip: i32) {
     let with = [at.1, at.2, part[0], part[1], part[2], part[3], turn, origin.0, origin.1, scale.0, scale.1];
     unsafe { draw_sprite(at.0, name.as_ptr(), name.len() as i32, with.as_ptr(), u32::from_be_bytes(color) as i32, flip) }
+}
+/// The light at a tile on the window (red, green, blue, 255), for what is drawn in the world.
+pub fn light_at(x: i32, y: i32) -> [u8; 4] {
+    (unsafe { light_there(x, y) } as u32).to_be_bytes()
+}
+/// The game's own picture of this one is not drawn; what the mod draws is.
+pub fn hide_npc(n: Npc) {
+    hide(&format!("Npc {}", n.0))
+}
+pub fn hide_projectile(p: Projectile) {
+    hide(&format!("Projectile {}", p.0))
 }
 /// How large a text is in the letters of `text` at the scale 1.
 pub fn size_of_text(text: &str) -> (f32, f32) {

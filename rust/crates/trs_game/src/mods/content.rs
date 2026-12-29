@@ -175,7 +175,7 @@ impl Content {
             let item = r.item(t, "item")?;
             match kind {
                 "remove" => c.no_drops.push((npc, item)),
-                _ => c.drops.push(Drop { npc, item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: when(t)? }),
+                _ => c.drops.push(Drop { npc, item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: drop_when(t, own)? }),
             }
             Ok(())
         })?;
@@ -244,6 +244,7 @@ impl Content {
         }
         if let Some(v) = t.remove("sets") {
             for (name, v) in v.try_into::<Table>().map_err(|_| "sets is not { Name = value }")? {
+                let v = if let Some(other) = v.as_str() { Value::Integer(r.known(What::Item, other)?.into()) } else { v };
                 put_in_set(&item_id_sets::Statics::default(), &name, &v, None).map_err(|e| format!("sets: {name} {e}"))?;
                 self.sets.push((i, name, v));
             }
@@ -405,6 +406,17 @@ fn pair(t: &mut Table, key: &str, one: impl Fn(i32) -> (i32, i32)) -> Result<(i3
 fn when(t: &mut Table) -> Result<Option<When>, String> {
     text(t, "when")?.map(|w| when_of(&w).map_err(|e| format!("when: {e}"))).transpose()
 }
+/// Of a drop: `asks:n` too, which the mod's own code answers (`world_holds`).
+fn drop_when(t: &mut Table, own: &str) -> Result<Option<When>, String> {
+    match t.get("when").and_then(Value::as_str).and_then(|w| w.strip_prefix("asks:")).map(|n| n.parse::<u16>()) {
+        Some(n) => {
+            let n = n.map_err(|_| "when: asks: is followed by a number".to_string())?;
+            t.remove("when");
+            Ok(Some(When::Mark(format!("?{own}:{n}"))))
+        }
+        None => when(t),
+    }
+}
 pub(super) fn when_of(w: &str) -> Result<When, String> {
     if let Some(mark) = w.strip_prefix("after:") {
         return if mark.contains(':') { Ok(When::Mark(mark.to_string())) } else { Err(format!("{w:?}: a mark is called MOD:NAME")) };
@@ -441,11 +453,28 @@ pub fn group<T>(all: &recipe_groups::Statics, name: &str, f: impl FnOnce(Ref<rec
 /// Lists that are made from other things, or that belong to one item.
 const NOT_FOR_MODS: [&str; 5] = ["IsAMaterial", "IsCrafted", "IsCraftedCrimson", "IsCraftedCorruption", "TextureCopyLoad"];
 
+/// The lists of kinds that `Main` has instead.
+pub(super) const OF_MAIN: [&str; 8] = ["projPet", "projHook", "npcCatchable", "pvpBuff", "persistentBuff", "vanityPet", "lightPet", "meleeBuff"];
+
+/// `sets = { MinionShot = true, projPet = true }` of a new projectile, creature or buff.
+pub(super) fn sets_of(t: &mut Table, visit: impl Fn(&mut dyn FnMut(&str, &dyn trs_worldgen::check::Field))) -> Result<Values, String> {
+    let Some(v) = t.remove("sets") else { return Ok(vec![]) };
+    let all: Values = v.try_into::<Table>().map_err(|_| "sets is not { Name = value }")?.into_iter().collect();
+    for (name, v) in &all {
+        if OF_MAIN.contains(&name.as_str()) { flag(v).map(drop) } else { put_in_list(&visit, name, v, None) }.map_err(|e| format!("sets: {name} {e}"))?;
+    }
+    Ok(all)
+}
+
 /// Puts an item into one of `ItemID.Sets`; without an item only says whether it could.
 pub fn put_in_set(all: &item_id_sets::Statics, name: &str, v: &Value, item: Option<i32>) -> Result<(), String> {
+    put_in_list(|f| all.visit(f), name, v, item)
+}
+/// The same for any class with such lists: `XID.Sets` by their name, those of `Main` by theirs.
+pub fn put_in_list(visit: impl Fn(&mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)), name: &str, v: &Value, item: Option<i32>) -> Result<(), String> {
     let mut done = Err("is not known".to_string());
-    all.visit(&mut |n, f| {
-        if n.strip_prefix("Terraria.ID.ItemID+Sets.") != Some(name) || NOT_FOR_MODS.contains(&name) {
+    visit(&mut |n, f| {
+        if n.split_once("+Sets.").map(|n| n.1).or(n.strip_prefix("Terraria.Main.").filter(|n| OF_MAIN.contains(n))) != Some(name) || NOT_FOR_MODS.contains(&name) {
             return;
         }
         let Some(f) = f.any() else { return };
@@ -515,9 +544,43 @@ pub fn npc_field(o: &npc::Object, name: &str, v: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// Seconds it stays out (-1: for ever), how far it goes, and how fast: vanilla's lists for its yoyos.
+pub const YOYO: [&str; 3] = ["yoyo_seconds", "yoyo_range", "yoyo_speed"];
+
 /// Sets a value of a projectile by its name. Its damage and speed are the weapon's (`damage`, `shoot_speed`).
 pub fn projectile_field(o: &projectile::Object, name: &str, v: &Value) -> Result<(), String> {
+    // `{ add = 5 }`, `{ times = 0.9 }`: from what it is.
+    if let Some(t) = v.as_table() {
+        let get = |k: &str, none: f32| t.get(k).map_or(Ok(none), part);
+        let (add, times) = (get("add", 0.0)?, get("times", 1.0)?);
+        if t.is_empty() || t.keys().any(|k| k != "add" && k != "times") {
+            return Err("is not { add = … } or { times = … }".into());
+        }
+        let new = |now: f32, least: f32| (now * times + add).max(least);
+        match name {
+            "penetrate" => o.penetrate.set(new(o.penetrate.get() as f32, 1.0) as i32),
+            "time_left" => o.time_left.set(new(o.time_left.get() as f32, 1.0) as i32),
+            "extra_updates" => o.extra_updates.set(new(o.extra_updates.get() as f32, 0.0) as i32),
+            "armor_penetration" => o.armor_penetration.set(new(o.armor_penetration.get() as f32, 0.0) as i32),
+            "scale" => o.scale.set(new(o.scale.get(), 0.0)),
+            _ => return Err("can only be set, not changed by so much".into()),
+        }
+        if name == "penetrate" {
+            o.max_penetrate.set(o.penetrate.get());
+        }
+        return Ok(());
+    }
+    // What a yoyo is, by its kind (`apply::yoyos`); no thing of its own.
+    if YOYO.contains(&name) {
+        return part(v).map(drop);
+    }
+    if name == "penetrate" {
+        o.max_penetrate.set(whole(v, -1, 1_000_000)?);
+    }
     fields! { o, name, v,
+        scale = part(v).map(|n| n.max(0.0));
+        uses_id_static_npc_immunity = flag(v).map(|b| b != 0);
+        id_static_npc_hit_cooldown = whole(v, -2, 100_000);
         penetrate = whole(v, -1, 1_000_000).and_then(|n| if n == 0 { Err("is 0: -1 is for no end".to_string()) } else { Ok(n) });
         time_left = whole(v, 1, 1_000_000);
         extra_updates = whole(v, 0, 1000);

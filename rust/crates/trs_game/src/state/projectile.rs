@@ -70488,6 +70488,9 @@ pub fn can_cut_tiles<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> bool {
 /// `Projectile.CanExplodeTile` (Projectile.cs:80402).
 #[inline]
 pub fn can_explode_tile<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut x: i32, mut y: i32, mut explode_hardmode_ores: bool) -> bool {
+    if !crate::mods::tile_explodes(g, x, y) {
+        return false;
+    }
     let mut own: i32 = crate::mods::enter_tile_at(g, x, y);
     let mut can: bool = projectile::can_explode_tile_of_vanilla(g, this, x, y, explode_hardmode_ores);
     crate::mods::leave_tile_at(g, x, y, own);
@@ -73181,7 +73184,9 @@ pub fn damage_can_deal_damage<'a>(g: &'a Gen, this: &Ref<projectile::Object>) ->
     {
         return false;
     }
-    if (((((((((((((((((((((((unsafe { g.main.proj_pet.r() }.at((this.type_.get()) as usize).get() && (this.type_.get() != 266i32))
+    if ((((((((((((((((((((((((unsafe { g.main.proj_pet.r() }.at((this.type_.get()) as usize).get()
+        && !crate::mods::contact(g, this.clone()))
+        && (this.type_.get() != 266i32))
         && (this.type_.get() != 407i32))
         && (this.type_.get() != 317i32))
         && ((this.type_.get() != 388i32) || (unsafe { this.ai.r() }.at((0i32) as usize).get() != 2.0f32)))

@@ -1337,6 +1337,9 @@ pub fn right_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context:
     if main::local_player_has_pending_inventory_actions(g) {
         return;
     }
+    if crate::mods::open_item(g, inv.clone(), context, slot) {
+        return;
+    }
     let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get();
     inv.at((slot) as usize).get().new_and_shiny.set(false);
     if (player.item_animation.get() > 0i32) {

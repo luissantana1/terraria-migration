@@ -92,7 +92,7 @@ pub mod tile {
 /// Where something is drawn: `BEHIND` (the tiles) and `WORLD` are places in the world, in pixels as everything there; the others count from a corner of
 /// the window, or from its middle, in the size of vanilla's interface.
 pub mod place {
-    numbered! { BEHIND WORLD TOP_LEFT TOP_RIGHT BOTTOM_LEFT BOTTOM_RIGHT CENTRE }
+    numbered! { BEHIND WORLD TOP_LEFT TOP_RIGHT BOTTOM_LEFT BOTTOM_RIGHT CENTRE UNDER_NPCS OVER_NPCS UNDER_PROJECTILES OVER_PROJECTILES }
 }
 
 // Lists: for `Projectile::in_list` and its like.
@@ -111,10 +111,19 @@ pub mod world_list {
 }
 
 /// What `act` does, in vanilla's words, with the one it is about and up to seven numbers. A place comes back as two numbers in one (`acted_at`).
+/// For `build` (as `building` beside it): what is done at the place, and what `kind`, `a` and `b` say.
+/// `PUT` a tile, its style, forced; `OBJECT` a tile, its style, direction; `CHEST` a tile, its style, not near others (answers its number or -1); `POT` a tile, its
+/// style; `JUNGLE_PLANT` a tile, style across, down; `TREE`, `PALM`, `HERB`; `SLOPE` 0 to 4; `POUND`; `SMOOTH` neighbours too; `PAINT`, `PAINT_WALL` a color;
+/// `FRAME`, `FRAME_WALL`; `CONVERT` a kind of vanilla's solutions, size; `GRASS` the earth, the grass, spreading; `CHEST_AT` answers its number or -1; `CHEST_NEW`
+/// makes what lies in one whose tile is there already, and answers its number.
+pub mod build {
+    numbered! { PUT OBJECT CHEST POT JUNGLE_PLANT TREE PALM HERB SLOPE POUND SMOOTH PAINT PAINT_WALL FRAME FRAME_WALL CONVERT GRASS CHEST_AT CHEST_NEW }
+}
+
 pub mod act {
     numbered! {
         PLAYER_POINT FIND_PLAYER SOLID_BOX SOLID_BOX_TOPS WET_BOX LAVA_BOX HIT_TILES TILE_STOP TURN_PLAYER CLEAR_BUFF HURT_PLAYER DEAL_DAMAGE STRIKE_NPC BECOME
         SHOW_HEALING CLEAR_NPC_BUFF SOLID_TILES SHOW_MANA USE_MANA CHECK_DEAD STOP_RAIN KILL_PLAYER BEE HAND SENTRY SENTRY_UP DROWN_BOX
-        TAKE_AMMO ANSWER REST_OF_HIT DROP_LOOT SET_KIND STEP_UP RIDE STAND_ALONE NEIGHBOURS
+        TAKE_AMMO ANSWER REST_OF_HIT DROP_LOOT SET_KIND STEP_UP RIDE STAND_ALONE NEIGHBOURS WIRE_RUNS SKIP_WIRE SETTLE_WATER
     }
 }

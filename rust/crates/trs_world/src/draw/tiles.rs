@@ -1029,6 +1029,13 @@ fn plating_pulse(time: f64) -> u8 {
 /// The glow-mask pass of `DrawSingleTile` (`Main.tileGlowMask`), with vanilla's resting colours for the animated ones.
 #[allow(clippy::too_many_arguments)]
 fn draw_glow_mask(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [i32; 4], pos: [f32; 2], o: &mut Out<'_>) {
+    if let Some(n) = w.own_at(x, y).and_then(|n| usize::try_from(n - crate::tables::VANILLA_TILE_COUNT as i32).ok()) {
+        if w.own_looks.get(n).is_some_and(|l| l.1) {
+            let from = [info.frame_x + info.add_fr_x, info.frame_y + info.add_fr_y, rect[2], rect[3]];
+            o.draw_tex(Tex::Glow(crate::OWN_GLOWS + n as u16), info, pos, from, [255; 4]);
+        }
+        return;
+    }
     let mask = main::TILE_GLOW_MASK.get(info.ty as u32);
     if mask == -1 {
         return;

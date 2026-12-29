@@ -26,6 +26,10 @@ pub struct ModItem {
     pub tooltip: String,
     /// The file of its picture, or empty.
     pub image: String,
+    /// Its own picture has so many frames, one below the other, shown so many ticks each (0: the first stays), and it goes back the same way (1) or starts again.
+    pub frames: [i32; 3],
+    /// Where it is held when it is used like a gun or bow, from where vanilla would hold it.
+    pub hold: [i32; 2],
 }
 
 /// An item of vanilla (or of a mod) that a mod changed (14b).
@@ -98,6 +102,10 @@ pub struct ModTile {
     pub title: String,
     pub image: String,
     pub light: Option<[f32; 3]>,
+    /// It gives light only where its frame is left of this (lamps that are out); 0: everywhere.
+    pub light_below: i32,
+    /// What is drawn over it as bright as it is, or empty.
+    pub glow: String,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModWall {
@@ -265,6 +273,14 @@ pub mod place {
     pub const BOTTOM_LEFT: i32 = 4;
     pub const BOTTOM_RIGHT: i32 = 5;
     pub const CENTRE: i32 = 6;
+    /// In the world too, right before and after vanilla draws its creatures and projectiles.
+    pub const UNDER_NPCS: i32 = 7;
+    pub const OVER_NPCS: i32 = 8;
+    pub const UNDER_PROJECTILES: i32 = 9;
+    pub const OVER_PROJECTILES: i32 = 10;
+    pub fn in_world(place: i32) -> bool {
+        !(TOP_LEFT..=CENTRE).contains(&place)
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drawn {
@@ -287,6 +303,15 @@ pub enum DrawnWhat {
     /// A part of a picture as `SpriteBatch.Draw` has it: turned about `origin`, `size` is its scale in both directions, and `color` is multiplied with its
     /// alpha already (with an alpha of 0 it adds up).
     Sprite { picture: String, part: [i32; 4], turn: f32, origin: [f32; 2], flip: u8 },
+}
+/// The light at a tile, as `Lighting.GetColor`: the window says it; white where there is none.
+type LightAt = Box<dyn Fn(i32, i32) -> [u8; 4] + Send + Sync>;
+static LIGHT: std::sync::RwLock<Option<LightAt>> = std::sync::RwLock::new(None);
+pub fn set_light(l: LightAt) {
+    *LIGHT.write().unwrap_or_else(|e| e.into_inner()) = Some(l);
+}
+pub fn light_at(x: i32, y: i32) -> [u8; 4] {
+    LIGHT.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or([255; 4], |l| l(x, y))
 }
 /// How large a text is in the letters of the window (marks for colors and the like are not counted). The window says how; at a server nobody asks.
 type Measure = Box<dyn Fn(&str) -> [f32; 2] + Send + Sync>;
@@ -512,6 +537,11 @@ pub fn look(id: i32) -> i32 {
     }
 }
 
+/// The frames of the picture of a mod's item: (ticks for each, how many, back the same way); none: it is shown whole.
+pub fn item_frames(id: i32) -> Option<(i32, i32, bool)> {
+    get(id).filter(|i| i.frames[0] > 1 && !i.image.is_empty()).map(|i| (if i.frames[1] == 0 { i32::MAX } else { i.frames[1] }, i.frames[0], i.frames[2] != 0))
+}
+
 const RECORD: usize = std::mem::size_of::<ItemRecord>();
 
 struct Out(Vec<u8>);
@@ -576,6 +606,7 @@ pub fn frame(all: &Mods) -> Vec<u8> {
         b.number(i.like);
         b.record(&i.record, i.color);
         [&i.key, &i.title, &i.tooltip, &i.image].into_iter().for_each(|s| b.text(s));
+        i.frames.into_iter().chain(i.hold).for_each(|n| b.number(n));
     }
     b.number(all.projectiles.len() as i32);
     for p in &all.projectiles {
@@ -614,7 +645,8 @@ pub fn frame(all: &Mods) -> Vec<u8> {
     b.number(all.tiles.len() as i32);
     for t in &all.tiles {
         [t.like, t.light.is_some() as i32].into_iter().chain(t.light.unwrap_or_default().map(|l| l.to_bits() as i32)).for_each(|n| b.number(n));
-        [&t.key, &t.title, &t.image].into_iter().for_each(|s| b.text(s));
+        [&t.key, &t.title, &t.image, &t.glow].into_iter().for_each(|s| b.text(s));
+        b.number(t.light_below);
     }
     b.number(all.walls.len() as i32);
     for w in &all.walls {
@@ -683,7 +715,7 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
         items: r.list(|r| {
             let like = r.number()?;
             let (record, color) = r.record()?;
-            Ok(ModItem { like, record, color, key: r.text()?, title: r.text()?, tooltip: r.text()?, image: r.text()? })
+            Ok(ModItem { like, record, color, key: r.text()?, title: r.text()?, tooltip: r.text()?, image: r.text()?, frames: [r.number()?, r.number()?.max(0), r.number()?], hold: [r.number()?, r.number()?] })
         })?,
         projectiles: r.list(|r| {
             let (like, frames, glow) = (r.number()?, r.number()?, r.number()? != 0);
@@ -710,7 +742,7 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
         })?,
         tiles: r.list(|r| {
             let (like, lit, light) = (r.number()?, r.number()? != 0, [r.part()?, r.part()?, r.part()?]);
-            Ok(ModTile { like, light: Some(light).filter(|_| lit), key: r.text()?, title: r.text()?, image: r.text()? })
+            Ok(ModTile { like, light: Some(light).filter(|_| lit), key: r.text()?, title: r.text()?, image: r.text()?, glow: r.text()?, light_below: r.number()? })
         })?,
         walls: r.list(|r| Ok(ModWall { like: r.number()?, key: r.text()?, image: r.text()? }))?,
         worn: r.list(|r| Ok(ModWorn { at: r.number()?, own: r.number()?, like: r.number()?, image: r.text()? }))?,
@@ -758,14 +790,14 @@ mod tests {
     fn a_frame_is_read_back_and_a_cut_one_is_refused() {
         let mut record = ItemRecord::new_item();
         record.damage = 41;
-        let item = ModItem { key: "test:blade".into(), like: 4, record, color: [1, 2, 3, 4], title: "Klinge ü".into(), tooltip: "a\nb".into(), image: String::new() };
+        let item = ModItem { key: "test:blade".into(), like: 4, record, color: [1, 2, 3, 4], title: "Klinge ü".into(), tooltip: "a\nb".into(), image: String::new(), frames: [3, 5, 1], hold: [-5, 2] };
         let changed = Changed { id: 7, record, color: [9; 4], title: None, tooltip: Some(String::new()) };
         let recipe = RecipeEntry { result: (4, 2), ingredients: vec![(9, 10), (6196, 1)], groups: vec![1], station: 18, flags: 5, shimmer: vec![(3, 3)] };
         let shot = ModProjectile { key: "test:bolt".into(), like: 1, title: "Bolt".into(), image: "/a.png".into(), frames: 3, glow: true };
         let buff = ModBuff { key: "test:glow".into(), like: 9, title: "G".into(), tooltip: String::new(), image: String::new() };
         let npc = ModNpc { key: "test:beast".into(), like: 1, title: "B".into(), image: "/a.png".into(), head: String::new(), boss: true, frames: 2, frame_time: 9, glow: false };
         let page = Page { npc: 697, life_max: 5, defense: 1, damage: 2, knock_back: 0.5, value: 60.0, drops: vec![PageDrop { item: 9, stack: (1, 3), rate: 0.25, notes: vec!["n".into()] }] };
-        let tile = ModTile { key: "test:ore".into(), like: 107, title: "O".into(), image: String::new(), light: Some([0.5, 0.0, 1.0]) };
+        let tile = ModTile { key: "test:ore".into(), like: 107, title: "O".into(), image: String::new(), light: Some([0.5, 0.0, 1.0]), light_below: 18, glow: "g".into() };
         let wall = ModWall { key: "test:wall".into(), like: 4, image: "/w.png".into() };
         let worn = ModWorn { at: 9, own: 52, like: 3, image: "/wings.png".into() };
         let look = MountLook { frames: 2, size: (40, 80), offset: (-3, 4), rider_offsets: vec![7, 9], minecart: true };

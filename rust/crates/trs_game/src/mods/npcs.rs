@@ -7,7 +7,7 @@ use super::hooks::{ask, Hooks, Npc, Of, Player};
 use super::load::{Arrives, What};
 use crate::game::Game;
 use crate::state::*;
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 use terraria_rs::item::modded::{FIRST_HEAD, VANILLA_NPCS};
 use trs_worldgen::rt::{Ref, Str};
@@ -26,6 +26,8 @@ struct Worn {
 #[derive(Default)]
 pub struct Npcs {
     worn: RefCell<Vec<Worn>>,
+    /// The kind it is like is marked for a moment as one that grows with a harder world.
+    grows: Cell<bool>,
     /// Townspeople of mods with a shop, in the order of their numbers.
     shops: OnceCell<Vec<i32>>,
     /// The marks drops ask for, by the number they know them by.
@@ -58,6 +60,13 @@ pub fn npc_like_kind(g: &Game, kind: i32) -> i32 {
 pub fn npc_numbers(g: &Game, n: Npc, id: i32, kind: i32) {
     let own = g.mods.loaded.npc(kind);
     let set = |(name, v): &(String, toml::Value)| npc_field(&n, name, v).expect("checked when it was read");
+    if own.is_some() {
+        let many = g.npcid_sets.trail_cache_length.get().at(kind as usize).get();
+        if many as usize != n.old_pos.get().len() as usize {
+            n.old_pos.set(trs_worldgen::rt::Arr::new(many));
+            n.old_rot.set(trs_worldgen::rt::Arr::new(many));
+        }
+    }
     if own.is_some_and(|m| m.image.is_some()) {
         // A slime's picture is grey and gets its colour here; its own has its colours.
         n.alpha.set(0);
@@ -75,12 +84,48 @@ pub fn npc_numbers(g: &Game, n: Npc, id: i32, kind: i32) {
     }
 }
 /// At its end: a mod's gets its own number.
-#[inline]
+/// Vanilla's numbers are set, before a harder world counts: of those that stand in the world.
+pub fn npc_born(g: &Game, n: Npc, kind: i32) {
+    // `NPCID.Sets.NeedsExpertScaling`: vanilla's code sees the one it is like, which has it not.
+    if needs_scaling(g, kind) {
+        let list = g.npcid_sets.needs_expert_scaling.get();
+        let like = list.at(n.type_.get() as usize);
+        g.mods.npcs.grows.set(!like.get());
+        like.set(true);
+    }
+    if g.main.npc.get().at(n.who_am_i.get() as usize).get().same(&n) {
+        g.mods.who(Of::Npc, kind).iter().for_each(|m| m.npc_born(g, &n));
+    }
+}
+/// Of a mod's own: it grows with a harder world though it does no harm by touch.
+fn needs_scaling(g: &Game, kind: i32) -> bool {
+    kind >= VANILLA_NPCS && super::reach::marked_so(g, "NPCID.Sets.NeedsExpertScaling", kind) == Ok(1)
+}
 pub fn npc_made(g: &Game, n: Npc, kind: i32) {
+    let needs = needs_scaling(g, kind);
+    if g.mods.npcs.grows.take() {
+        g.npcid_sets.needs_expert_scaling.get().at(n.type_.get() as usize).set(false);
+    }
     if g.mods.loaded.npc(kind).is_some() {
         n.type_.set(kind);
         n.net_id.set(kind);
     }
+    let all = g.mods.who(Of::Npc, kind);
+    // Of those that stand in the world, and as vanilla does it: only what fights.
+    let fights = needs || n.life_max.get() > 5 && n.damage.get() != 0 && !n.friendly.get() && !n.town_npc.get();
+    if all.is_empty() || !fights || !main::get_expert_mode(g) || !g.main.npc.get().at(n.who_am_i.get() as usize).get().same(&n) {
+        return;
+    }
+    let players = n.stats_are_scaled_for_this_many_players.get().max(1);
+    let (mut balance, mut boost) = (1.0, 1.0);
+    npc::get_stat_scaling_factors(g, players, &mut balance, &mut boost);
+    // tModLoader's last number is not vanilla's `boost`: 0.85 in a master world, else 1.
+    let boss = if main::get_master_mode(g) { 0.85 } else { 1.0 };
+    all.iter().for_each(|m| m.npc_scaled(g, &n, players, balance, boss));
+    n.life.set(n.life_max.get());
+    n.def_damage.set(n.damage.get());
+    n.def_defense.set(n.defense.get());
+    n.def_life_max.set(n.life_max.get());
 }
 
 /// Its own number, whatever it wears now.
@@ -99,6 +144,10 @@ pub fn npc_own_kind(g: &Game, n: Npc, id: i32) -> i32 {
 }
 
 /// `like`: vanilla's code sees the one it is like; else its own number.
+/// The kind of the NPC whose function runs.
+pub(super) fn at_hand(g: &Game) -> Option<i32> {
+    g.mods.npcs.worn.borrow().last().map(|w| if w.own != 0 { w.own } else { w.who.type_.get() })
+}
 #[inline]
 pub fn enter_npc(g: &Game, n: Npc, like: bool) {
     if none(g) {
@@ -372,7 +421,14 @@ pub(super) fn mark_name(g: &Game, n: i32) -> String {
     g.mods.npcs.marks.borrow()[n as usize].clone()
 }
 pub fn marked(g: &Game, n: i32) -> bool {
-    mark(g, &mark_name(g, n)) != 0
+    mark_holds(g, &mark_name(g, n))
+}
+/// A mark of the world, or (`?MOD:n`, from `asks:n`) what the mod's own code says of it.
+pub(super) fn mark_holds(g: &Game, name: &str) -> bool {
+    match name.strip_prefix('?').and_then(|w| w.split_once(':')) {
+        Some((of, n)) => g.mods.who(super::hooks::Of::World, 0).iter().any(|m| m.name() == of && m.world_holds(g, n.parse().unwrap_or(-1))),
+        None => mark(g, name) != 0,
+    }
 }
 
 /// The number of an NPC by its name, a mod's or vanilla's.

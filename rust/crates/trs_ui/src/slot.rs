@@ -204,7 +204,9 @@ fn background(f: &SlotFrame, d: &SlotDraw, flag: bool) -> (&'static str, [u8; 4]
 /// `Main.itemAnimations[type].GetFrame(texture)` (`InitializeItemAnimations`, Main.cs 3738-3778): the sheet's frame at `ticks`, two pixels
 /// short. Food and 4068-4070 stay on the first frame, and so does the scrying orb (5644) in a slot (`frameCounterOverride` 0).
 pub fn animation_frame(item: i32, ticks: u32, size: [i32; 2]) -> [i32; 4] {
+    let own = terraria_rs::item::modded::item_frames(item).map(|(time, many, back)| (time as u32, many, back));
     let (step, count, ping_pong) = match item {
+        _ if own.is_some() => own.unwrap_or_default(),
         3581 => (4, 4, false),
         75 => (5, 8, true),
         3580 | 575 | 547 | 520 | 548 | 521 | 549 | 3453..=3455 => (6, 4, false),

@@ -28,6 +28,9 @@ mod scene_metrics_tests;
 
 pub use tile::Tile;
 
+/// The pictures that shine over the tiles of mods: `Images/Glow_{this + n}`.
+pub const OWN_GLOWS: u16 = 20_000;
+
 /// The tile grid, column-major like vanilla's `Main.tile[x, y]`: index `x * height + y`.
 #[derive(Clone, Debug)]
 pub struct World {
@@ -55,6 +58,8 @@ pub struct World {
     pub own: std::collections::HashMap<u32, (u16, u16)>,
     /// The light of the tiles of mods from `VANILLA_TILE_COUNT` on; `None`: as those they are like.
     pub own_lights: Vec<Option<[f32; 3]>>,
+    /// The same tiles: left of which frame they give it (0: everywhere), and whether something shines over them (`Images/Glow_{OWN_GLOWS + n}`).
+    pub own_looks: Vec<(i32, bool)>,
 }
 
 /// The background rows of the world header (`WorldFile.LoadWorldFlags`, plan 69, 7f2). Vanilla reads them as `Main`
@@ -100,6 +105,7 @@ impl World {
             header_bg: HeaderBg::default(),
             own: Default::default(),
             own_lights: vec![],
+            own_looks: vec![],
         }
     }
 

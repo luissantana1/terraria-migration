@@ -212,6 +212,9 @@ fn styled(name: &str) -> Option<(i32, i32)> {
     if name == "WormDig" {
         return Some((15, 1));
     }
+    if let Some(n) = ["SplashWeak", "Shimmer1", "Shimmer2", "ShimmerWeak1", "ShimmerWeak2"].iter().position(|s| *s == name) {
+        return Some((19, n as i32 + 1));
+    }
     // The kind, and how many there are.
     [("Zombie", 29, 130), ("Item", 2, 210), ("NPCHit", 3, 57), ("NPCDeath", 4, 66)].iter().find_map(|(k, kind, most)| {
         let n = name.strip_prefix(k)?.parse().ok()?;

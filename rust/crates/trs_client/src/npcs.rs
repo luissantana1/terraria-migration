@@ -325,6 +325,8 @@ pub struct Npcs {
     /// The client's own `Main.TileFrameSeed`, stepped as `Main.DoDraw` steps it (696's copies; `VALIDATION_RULES.md`, the
     /// 2026-12-08 row on `TileFrameSeed`).
     tile_frame_seed: TileFrameSeed,
+    /// Slots a mod draws itself.
+    pub without: Vec<i32>,
     /// The counts of the current frame (reset by [`Npcs::prepare`]).
     pub frame: Counts,
     /// The counts of the run.
@@ -469,6 +471,7 @@ impl Npcs {
             core_opened: None,
             draw_rand: std::cell::RefCell::new(UnifiedRandom::new(DRAW_SEED)),
             tile_frame_seed: TileFrameSeed::default(),
+            without: vec![],
             frame: Counts::default(),
             total: Counts::default(),
             log: false,
@@ -829,7 +832,8 @@ impl Npcs {
             // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
             self.tile_frame_seed.on_draw();
         }
-        let order = self.order(looks, part);
+        let mut order = self.order(looks, part);
+        order.retain(|i| !self.without.contains(&(self.rows[*i].index as i32)));
         let filter = self.moon_filter(v.camera);
         let nw = v.env.light.clone().filter(|_| !self.lit).map(|light| NativeWorld::new(&v.world, light));
         let mut frame = Counts::default();

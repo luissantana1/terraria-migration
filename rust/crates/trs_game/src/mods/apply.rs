@@ -1,10 +1,10 @@
 //! Plan 82, 14b: the mods' changes put into the game's tables. Called from the translated code (ModSource.cs) where vanilla has just made each.
 
-use super::content::{group, projectile_field, put_in_set, same_sets, Near, Titled, When};
+use super::content::{group, projectile_field, put_in_list, put_in_set, same_sets, OF_MAIN, Near, Titled, When};
 use crate::game::Game;
 use crate::state::*;
 use terraria_rs::item::{modded, recipe::RecipeEntry, recipe_table as flags};
-use trs_worldgen::rt::Ref;
+use trs_worldgen::rt::{Arr, Ref};
 
 /// At the end of `Projectile.SetDefaults`; `kind` is what was asked for. A mod's was made as the one it is like and gets its own number and values here.
 pub fn projectile_numbers(g: &Game, p: Ref<projectile::Object>, kind: i32) {
@@ -16,6 +16,13 @@ pub fn projectile_numbers(g: &Game, p: Ref<projectile::Object>, kind: i32) {
             p.immunity_identity.set(kind);
         }
         p.type_.set(kind);
+        // Vanilla made room for as many old places as the one it is like remembers.
+        let many = g.projectile_id_sets.trail_cache_length.get().at(kind as usize).get();
+        if many as usize != p.old_pos.get().len() as usize {
+            p.old_pos.set(Arr::new(many));
+            p.old_rot.set(Arr::new(many));
+            p.old_sprite_direction.set(Arr::new(many));
+        }
         m.changes.iter().for_each(|(name, v)| projectile_field(&p, name, v).expect("checked when it was read"));
     }
     let all = &g.mods.loaded.content.projectiles;
@@ -94,7 +101,7 @@ fn rule(g: &Game, w: &When) -> Ref<i_item_drop_rule_condition::Object> {
 pub fn holds(g: &Game, w: &When) -> bool {
     match w {
         When::Vanilla(k) => i_item_drop_rule_condition::v_can_drop(g, &condition(*k), Default::default()),
-        When::Mark(name) => super::mark(g, name) != 0,
+        When::Mark(name) => super::npcs::mark_holds(g, name),
     }
 }
 
@@ -181,6 +188,26 @@ pub fn sets(g: &Game) {
     l.items().for_each(|(id, i)| same_sets(|f| g.item_id_sets.visit(f), id, i.like));
     l.projectiles().for_each(|(id, i)| same_sets(|f| g.projectile_id_sets.visit(f), id, i.like));
     l.npcs().for_each(|(id, i)| same_sets(|f| g.npcid_sets.visit(f), id, i.like));
+    for (id, all) in &l.content.projectiles {
+        for (name, v) in all.iter().filter_map(|(n, v)| Some((n, super::load::part(v).ok()?))) {
+            let s = &g.projectile_id_sets;
+            let list = match name.as_str() {
+                "yoyo_seconds" => &s.yoyos_life_time_multiplier,
+                "yoyo_range" => &s.yoyos_maximum_range,
+                "yoyo_speed" => &s.yoyos_top_speed,
+                _ => continue,
+            };
+            list.get().at(*id as usize).set(v);
+        }
+    }
+    for (id, (mode, long)) in l.projectiles().filter_map(|(id, p)| Some((id as usize, p.trail?))) {
+        g.projectile_id_sets.trailing_mode.get().at(id).set(mode);
+        g.projectile_id_sets.trail_cache_length.get().at(id).set(long);
+    }
+    for (id, (mode, long)) in l.npcs().filter_map(|(id, n)| Some((id as usize, n.trail?))) {
+        g.npcid_sets.trailing_mode.get().at(id).set(mode);
+        g.npcid_sets.trail_cache_length.get().at(id).set(long);
+    }
     for (n, (id, _)) in l.npcs().enumerate().filter(|(_, (_, i))| i.boss && i.head.is_some()) {
         g.npcid_sets.boss_head_textures.get().at(id as usize).set(modded::FIRST_HEAD + n as i32);
     }
@@ -193,6 +220,10 @@ pub fn sets(g: &Game) {
     for (item, name, v) in &g.mods.loaded.content.sets {
         put_in_set(&g.item_id_sets, name, v, Some(*item)).expect("checked when it was read");
     }
+    // Those of `Main` are filled later (`finish`): here they are not known.
+    l.projectiles().for_each(|(id, i)| i.sets.iter().for_each(|(n, v)| drop(put_in_list(|f| g.projectile_id_sets.visit(f), n, v, Some(id)))));
+    l.npcs().for_each(|(id, i)| i.sets.iter().for_each(|(n, v)| drop(put_in_list(|f| g.npcid_sets.visit(f), n, v, Some(id)))));
+    l.buffs().for_each(|(id, i)| i.sets.iter().for_each(|(n, v)| drop(put_in_list(|f| g.buff_id_sets.visit(f), n, v, Some(id)))));
     super::gear::lists(g);
 }
 
@@ -223,6 +254,8 @@ pub fn finish(g: &Game) {
             own.into_iter().for_each(|v| list.get().at(id as usize).set(v));
         }
     }
+    let own = l.projectiles().map(|(id, p)| (id, &p.sets)).chain(l.npcs().map(|(id, n)| (id, &n.sets))).chain(l.buffs().map(|(id, b)| (id, &b.sets)));
+    own.for_each(|(id, all)| all.iter().filter(|(n, _)| OF_MAIN.contains(&n.as_str())).for_each(|(n, v)| drop(put_in_list(|f| m.visit(f), n, v, Some(id)))));
     for &(id, n) in &l.content.research {
         if n == 0 { drop(counts.remove(&id)) } else { counts.set(id, n) }
     }
@@ -346,7 +379,7 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     all.buffs = l.buffs().map(|(_, b)| modded::ModBuff { key: b.key.clone(), like: b.like, title: b.title.clone(), tooltip: b.tooltip.clone(), image: file(&b.image) }).collect();
     all.npcs = l.npcs().map(|(_, n)| modded::ModNpc { key: n.key.clone(), like: n.like, title: n.title.clone(), image: file(&n.image), head: file(&n.head), boss: n.boss, frames: n.frames, frame_time: n.frame_time, glow: n.glow }).collect();
     all.pages = pages(g);
-    all.tiles = l.tiles().map(|(_, t)| modded::ModTile { key: t.key.clone(), like: t.like, title: t.title.clone(), image: file(&t.image), light: t.light }).collect();
+    all.tiles = l.tiles().map(|(_, t)| modded::ModTile { key: t.key.clone(), like: t.like, title: t.title.clone(), image: file(&t.image), light: t.light, light_below: t.light_below, glow: t.glow.as_ref().map_or(String::new(), |p| p.to_string_lossy().into_owned()) }).collect();
     all.walls = l.walls().map(|(_, w)| modded::ModWall { key: w.key.clone(), like: w.like, image: file(&w.image) }).collect();
     let gear = &c.gear;
     all.worn = gear.worn.clone();
@@ -364,7 +397,7 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     all.items = l.items().map(|(id, i)| {
         let (record, color) = look(id);
         let image = file(&i.image);
-        modded::ModItem { key: i.key.clone(), like: i.like, record, color, title: i.title.clone(), tooltip: i.tooltip.clone(), image }
+        modded::ModItem { key: i.key.clone(), like: i.like, record, color, title: i.title.clone(), tooltip: i.tooltip.clone(), image, frames: i.frames, hold: i.hold }
     }).collect();
     let titled = c.titles.iter().filter_map(|t| match t.0 { Titled::Item(i) | Titled::Tooltip(i) => Some(i), _ => None });
     // What a new item names is among its own values already.

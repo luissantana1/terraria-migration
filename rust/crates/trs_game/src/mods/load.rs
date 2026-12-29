@@ -23,8 +23,8 @@
 //! A mod with a mistake stays out whole, with the reason; the game goes on. The numbers of the items follow vanilla's, in the order of loading, so they
 //! are no name: what is saved is called `mod:item`.
 
-use super::content::{npc_field, projectile_field, when_of, Content, Reader, Values, When};
-use crate::state::{buff_id, item_id, npc, npcid, projectile, projectile_id, tile_id, wall_id};
+use super::content::{sets_of, npc_field, projectile_field, when_of, Content, Reader, Values, When};
+use crate::state::{buff_id, buff_id_sets, npcid_sets, projectile_id_sets, item_id, npc, npcid, projectile, projectile_id, tile_id, wall_id};
 use super::manage::{self, Seen, State};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -41,8 +41,12 @@ pub struct Item {
     pub like: i32,
     pub title: String,
     pub tooltip: String,
-    /// Its own picture, one still frame, and its size.
+    /// Its own picture and its size.
     pub image: Option<(PathBuf, (i32, i32))>,
+    /// `frames`, `frame_time` and `frames_back`: how many it has, how long each is shown (0: the first stays), and whether it goes back the same way.
+    pub frames: [i32; 3],
+    /// `hold = [-5, 0]`: where it is held when it is used like a gun, from where vanilla would hold it.
+    pub hold: [i32; 2],
     changes: Vec<(String, Value)>,
     pub worn: Vec<super::gear::Worn>,
     /// How long its wings carry, if they have a picture of their own.
@@ -63,6 +67,10 @@ pub struct Projectile {
     pub frame_time: i32,
     /// Drawn as bright as it is, also in the dark.
     pub glow: bool,
+    /// `[mode, length]` of vanilla's `TrailingMode` and `TrailCacheLength`: which old places it remembers, and how many.
+    pub trail: Option<(i32, i32)>,
+    /// Where it stands in vanilla's lists of kinds, but for where its `like` does.
+    pub sets: Values,
     pub changes: Values,
 }
 
@@ -80,6 +88,7 @@ pub struct Buff {
     /// Gone when the player leaves the world.
     pub no_save: Option<bool>,
     pub no_time: Option<bool>,
+    pub sets: Values,
 }
 
 /// A mod's NPC (14c-2). It is made as `like` and does what that one does, but for its own values and code; what it drops is its own only.
@@ -107,6 +116,10 @@ pub struct Npc {
     pub attack: Option<super::npcs::Attack>,
     /// `hit_sound` and `death_sound`: names as for the `use_sound` of an item.
     sounds: [Option<String>; 2],
+    /// As a projectile has it.
+    pub trail: Option<(i32, i32)>,
+    /// Where it stands in vanilla's lists of kinds, but for where its `like` does.
+    pub sets: Values,
     pub changes: Values,
 }
 
@@ -146,6 +159,8 @@ pub struct Tile {
     /// So many times as long to dig.
     pub hardness: f32,
     pub light: Option<[f32; 3]>,
+    pub light_below: i32,
+    pub glow: Option<PathBuf>,
     /// What it leaves, by its name; `none`: nothing. Without the word: the item that places it.
     drop: Option<String>,
     /// Of a door that is shut: the tile it is when it is open.
@@ -868,7 +883,15 @@ pub(super) fn maybe(t: &mut Table, key: &str) -> Result<Option<bool>, String> {
     t.remove(key).map(|v| flag(&v)).transpose().map(|v| v.map(|b| b != 0)).map_err(|e| format!("{key} {e}"))
 }
 
-/// `[[projectile]] name = "bolt", like = "WoodenArrowFriendly", title = "…", frames = 4, frame_time = 5, glow = true, penetrate = 3, …`: the values of
+/// `trail = [mode, length]`.
+fn trail_of(t: &mut Table) -> Result<Option<(i32, i32)>, String> {
+    let Some(v) = t.remove("trail") else { return Ok(None) };
+    let v = v.as_array().filter(|a| a.len() == 2).ok_or("trail is not [mode, length]")?;
+    let part = |i: usize, low: i64, high: i64| whole(&v[i], low, high).map_err(|e| format!("trail {e}"));
+    Ok(Some((part(0, -1, 7)?, part(1, 1, 1000)?)))
+}
+
+/// `[[projectile]] name = "bolt", like = "WoodenArrowFriendly", title = "…", frames = 4, frame_time = 5, glow = true, trail = [0, 10], penetrate = 3, …`: the values of
 /// `content::projectile_field`.
 fn read_projectile(folder: &Path, owner: &str, mut t: Table) -> Result<Projectile, String> {
     let name = good_name(&mut t)?;
@@ -885,9 +908,11 @@ fn read_projectile(folder: &Path, owner: &str, mut t: Table) -> Result<Projectil
         Some((_, (_, high))) if *high < frames => return Err(format!("{name}: its picture is {high} high, which is not enough for {frames} frames")),
         _ => {}
     }
+    let trail = trail_of(&mut t).map_err(|e| format!("{name}: {e}"))?;
+    let sets = sets_of(&mut t, |f| projectile_id_sets::Statics::default().visit(f)).map_err(|e| format!("{name}: {e}"))?;
     let changes: Values = t.into_iter().collect();
     changes.iter().try_for_each(|(n, v)| projectile_field(&projectile::Object::default(), n, v).map_err(|e| format!("{name}: {n} {e}")))?;
-    Ok(Projectile { key: format!("{owner}:{name}"), like, title, image, frames, frame_time, glow, changes })
+    Ok(Projectile { key: format!("{owner}:{name}"), like, title, image, frames, frame_time, glow, trail, sets, changes })
 }
 
 /// `[[buff]] name = "burning", like = "OnFire", title = "…", tooltip = "…", debuff = true, no_save = true, no_time = true`; the last three as `like` has them.
@@ -897,7 +922,7 @@ fn read_buff(folder: &Path, owner: &str, mut t: Table) -> Result<Buff, String> {
     let like = buff_id::search_id(&like).filter(|id| *id > 0).ok_or(format!("{name}: vanilla has no buff {like:?}"))?;
     let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
     let tooltip = text(&mut t, "tooltip")?.unwrap_or_default();
-    let b = Buff { key: format!("{owner}:{name}"), like, title, tooltip, image: sheet_of(folder, &name, "buff", 8192)?, debuff: maybe(&mut t, "debuff")?, no_save: maybe(&mut t, "no_save")?, no_time: maybe(&mut t, "no_time")? };
+    let b = Buff { key: format!("{owner}:{name}"), like, title, tooltip, image: sheet_of(folder, &name, "buff", 8192)?, debuff: maybe(&mut t, "debuff")?, no_save: maybe(&mut t, "no_save")?, no_time: maybe(&mut t, "no_time")?, sets: sets_of(&mut t, |f| buff_id_sets::Statics::default().visit(f)).map_err(|e| format!("{name}: {e}"))? };
     nothing_left(&t).map_err(|e| format!("{name}: {e}"))?;
     Ok(b)
 }
@@ -946,10 +971,12 @@ fn read_npc(folder: &Path, owner: &str, mut t: Table) -> Result<Npc, String> {
     let sounds = [text(&mut t, "hit_sound").map_err(said)?, text(&mut t, "death_sound").map_err(said)?];
     let boss = t.get("boss").is_some_and(|v| v.as_bool() == Some(true));
     let attack = t.remove("attack").map(|v| v.try_into::<Table>().map_err(|_| "it is not { damage = 20 }".to_string()).and_then(super::npcs::read_attack)).transpose().map_err(|e| format!("{name}: attack: {e}"))?;
+    let trail = trail_of(&mut t).map_err(|e| format!("{name}: {e}"))?;
+    let sets = sets_of(&mut t, |f| npcid_sets::Statics::default().visit(f)).map_err(|e| format!("{name}: {e}"))?;
     let changes: Values = t.into_iter().collect();
     changes.iter().try_for_each(|(n, v)| npc_field(&npc::Object::default(), n, v).map_err(|e| format!("{name}: {n} {e}")))?;
     let head = picture(folder, &format!("{name}_head"))?;
-    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, banner, sounds, attack, changes })
+    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, banner, sounds, attack, trail, sets, changes })
 }
 
 /// Old mannequins and racks that are changed when a world is read, chests with a trap, sensors: their frames say what they are.
@@ -986,6 +1013,7 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
         Some(Ok(l)) if l.len() == 3 && l.iter().all(|c| (0.0..=2.0).contains(c)) => Ok([l[0], l[1], l[2]]),
         _ => Err(format!("{name}: light is not [red, green, blue], each from 0 to 2")),
     });
+    let light_below = t.remove("light_below").map_or(Ok(0), |v| whole(&v, 0, 32_000)).map_err(|e| format!("{name}: light_below {e}"))?;
     let ore = t.remove("ore").map(|v| {
         let mut t = v.try_into::<Table>().map_err(|_| "it is not { veins = 4.0, depth = [\"rock\", \"bottom\"] }")?;
         let veins = part(&t.remove("veins").ok_or("no veins")?).map_err(|e| format!("veins {e}"))? as f64;
@@ -1013,7 +1041,7 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
     let ore = ore.transpose().map_err(|e| format!("{name}: ore: {e}"))?;
     let drop = text(&mut t, "drop")?;
     nothing_left(&t).map_err(said)?;
-    Ok(Tile { key: format!("{owner}:{name}"), like, title, size: size.transpose()?, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, drop, open, ore })
+    Ok(Tile { key: format!("{owner}:{name}"), like, title, size: size.transpose()?, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, light_below, glow: picture(folder, &format!("{name}_tile_glow"))?.map(|p| p.0), drop, open, ore })
 }
 
 /// `[[wall]] name = "ember_wall", like = "Stone", drop = "none"`.
@@ -1041,13 +1069,24 @@ fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
     if wing_time.is_some() && !worn.iter().any(|w| super::gear::WORN[w.at].name == "wings") {
         return Err(format!("{name}: wing_time is for wings with a picture of their own (worn)"));
     }
+    let mut number = |key: &str, low: i64, none: i32| t.remove(key).map_or(Ok(none), |v| whole(&v, low, 1000)).map_err(|e| format!("{name}: {key} {e}"));
+    let (frames, frame_time) = (number("frames", 1, 1)?, number("frame_time", 0, 0)?);
+    let frames = [frames, frame_time, maybe(&mut t, "frames_back")?.unwrap_or(false).into()];
+    let hold = t.remove("hold").map(|v| match v.as_array().map(|a| a.iter().map(|n| whole(n, -1000, 1000)).collect::<Result<Vec<_>, _>>()) {
+        Some(Ok(n)) if n.len() == 2 => Ok([n[0], n[1]]),
+        _ => Err(format!("{name}: hold is not [right, down]")),
+    });
+    let hold = hold.transpose()?.unwrap_or_default();
     let changes: Vec<(String, Value)> = t.into_iter().collect();
     let mut r = ItemRecord::new_item();
     for (n, v) in &changes {
         written(&mut r, n, v).map_err(|e| format!("{name}: {n} {e}"))?;
     }
     let image = sheet(folder, &name, 4096)?;
-    Ok(Item { key: format!("{owner}:{name}"), like, title, tooltip, image, changes, worn, wing_time, lists })
+    if frames[0] > 1 && image.as_ref().is_none_or(|(_, (_, high))| high / frames[0] < 3) {
+        return Err(format!("{name}: {} frames without a picture Images/{name}.png that is high enough", frames[0]));
+    }
+    Ok(Item { key: format!("{owner}:{name}"), like, title, tooltip, image, frames, hold, changes, worn, wing_time, lists })
 }
 
 /// Reads the whole picture, so that a broken one is said here and not only by the window.
@@ -1080,7 +1119,8 @@ pub(super) fn written(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), S
     match name {
         "shoot" => whole(v, 0, PROJECTILE_TYPES as i64 - 1).map(drop)?,
         "buff_type" => whole(v, 0, VANILLA_BUFFS as i64 - 1).map(drop)?,
-        "create_tile" | "create_wall" | "place_style" => return Err("is not known: what it puts down is `places`".into()),
+        "place_style" => whole(v, 0, 10_000).map(drop)?,
+        "create_tile" | "create_wall" => return Err("is not known: what it puts down is `places`".into()),
         "mount_type" => return Err("is not known: what it calls is `mount`".into()),
         n if n.ends_with("_slot") => return Err("is not known: how it looks when worn is `worn`".into()),
         _ => {}
@@ -1090,6 +1130,33 @@ pub(super) fn written(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), S
 
 /// Sets a value of an item by its name.
 pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), String> {
+    // `{ add = 5 }`, `{ times = 0.9 }`: from what it is.
+    if let Some(t) = v.as_table() {
+        let (add, times) = (t.get("add").map_or(Ok(0.0), part)?, t.get("times").map_or(Ok(1.0), part)?);
+        if t.is_empty() || t.keys().any(|k| k != "add" && k != "times") {
+            return Err("is not { add = … } or { times = … }".into());
+        }
+        let (now, least, broken) = match name {
+            "damage" => (r.damage as f32, 0.0, false),
+            "defense" => (r.defense as f32, 0.0, false),
+            "crit" => (r.crit as f32, 0.0, false),
+            "mana" => (r.mana as f32, 0.0, false),
+            "use_time" => (r.use_time as f32, 1.0, false),
+            "use_animation" => (r.use_animation as f32, 1.0, false),
+            "reuse_delay" => (r.reuse_delay as f32, 0.0, false),
+            "pick" => (r.pick as f32, 0.0, false),
+            "axe" => (r.axe as f32, 0.0, false),
+            "hammer" => (r.hammer as f32, 0.0, false),
+            "value" => (r.value as f32, 0.0, false),
+            "tile_boost" => (r.tile_boost as f32, -100.0, false),
+            "knock_back" => (r.knock_back, 0.0, true),
+            "shoot_speed" => (r.shoot_speed, 0.0, true),
+            "scale" => (r.scale, 0.0, true),
+            _ => return Err("can only be set, not changed by so much".into()),
+        };
+        let new = (now * times + add).max(least);
+        return field(r, name, &if broken { Value::Float(new as f64) } else { Value::Integer(new as i64) });
+    }
     let within = |low: i64, high: i64| whole(v, low, high);
     let any = || within(-1_000_000_000, 1_000_000_000);
     let count = || within(0, 1_000_000_000);
@@ -1105,6 +1172,7 @@ pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), Str
                 "shoot" => r.shoot = within(0, i16::MAX.into())?,
                 "buff_type" => r.buff_type = within(0, i16::MAX.into())?,
                 "rare" => r.rare = within(-13, 11)?,
+                "place_style" => r.place_style = within(0, 10_000)?,
                 "create_tile" => r.create_tile = within(-1, u16::MAX.into())?,
                 "create_wall" => r.create_wall = within(-1, u16::MAX.into())?,
                 "mount_type" => r.mount_type = within(-1, i16::MAX.into())?,
@@ -1120,7 +1188,7 @@ pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), Str
         any: life_regen mana_increase tile_boost armor_penetration crit;
         count: width height damage defense value mana heal_life heal_mana pick axe hammer fishing_pole bait reuse_delay buff_time alpha;
         part: knock_back shoot_speed scale;
-        flag: auto_reuse use_turn consumable channel no_melee no_use_graphic potion accessory vanity melee magic ranged summon;
+        flag: auto_reuse use_turn consumable channel no_melee no_use_graphic potion accessory vanity melee magic ranged summon expert sentry not_ammo;
         slot: hand_on_slot hand_off_slot back_slot front_slot shoe_slot waist_slot wing_slot shield_slot neck_slot face_slot balloon_slot beard_slot;
     }
     Ok(())

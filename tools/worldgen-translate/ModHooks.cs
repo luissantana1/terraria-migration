@@ -19,6 +19,8 @@ public static class ModHooks
 	public static extern bool PreKill(Projectile projectile);
 	/// Whether it hurts at all, and this one (0 an NPC, 1 a player).
 	public static extern bool CanDamage(Projectile projectile);
+	/// Whether a pet or minion hurts what it touches.
+	public static extern bool Contact(Projectile projectile);
 	public static extern bool CanHit(Projectile projectile, int what, int slot);
 	/// Whether the two meet: 0 no, 1 yes, -1 as vanilla says.
 	public static extern int Meets(Projectile projectile, Microsoft.Xna.Framework.Rectangle own, Microsoft.Xna.Framework.Rectangle target);
@@ -54,6 +56,8 @@ public static class ModHooks
 	public static extern void PlayerBuff(Player player, int slot);
 	public static extern void NPCBuff(NPC npc, int slot);
 	public static extern int NpcLike(NPC npc, int kind);
+	/// Vanilla's numbers are set, before a harder world counts.
+	public static extern void NpcBorn(NPC npc, int kind);
 	public static extern void NpcMade(NPC npc, int kind);
 	/// `like`: as the one of vanilla it is like; else as itself.
 	public static extern void EnterNpc(NPC npc, bool like);
@@ -103,6 +107,23 @@ public static class ModHooks
 	/// `int.MinValue`: he is not hurt.
 	public static extern int PlayerHurt(Player player, int damage, int direction, bool quiet);
 	public static extern bool PlayerDies(Player player);
+	// Plan 84, stage 2: blows. The damage before defense; `int.MinValue`: he is not hurt.
+	public static extern int ItemModifyHit(Player player, NPC npc, int damage, float knockBack, int direction, bool crit);
+	public static extern int ModifyStrike(NPC npc, int damage, float knockBack, int direction, bool crit, bool fromNet, int owner);
+	public static extern int PlayerBlow(Player player, DataStructures.PlayerDeathReason by, int damage, int direction, int cooldown, bool quiet, bool dodgeable);
+	public static extern bool PlayerDodges(Player player, int damage, int direction);
+	public static extern void PlayerWasHurt(Player player, double damage, int direction, int cooldown, bool after);
+	public static extern void PlayerDied(Player player);
+	// Stage 5: what is used, opened, lit by a wire and blown up.
+	public static extern bool UsesAmmo(Player player, Item weapon);
+	public static extern int UseTime(Player player, Item item, int frames);
+	public static extern void UseStyle(Player player, Item item, bool hold);
+	public static extern void Blade(Player player, Item item, Microsoft.Xna.Framework.Rectangle at);
+	public static extern bool MayStrike(Player player, Item item, NPC npc);
+	/// The right button on something of a mod in the bag. True: vanilla does nothing more.
+	public static extern bool OpenItem(Item[] inv, int context, int slot);
+	public static extern bool TileWire(int x, int y);
+	public static extern bool TileExplodes(int x, int y);
 	/// What a word multiplies: damage, knock-back, use time, size, speed of the shot, mana, value. 1: nothing.
 	public static extern float PrefixPart(int prefix, int what);
 	/// What a word adds: crit, tag damage, armour penetration.

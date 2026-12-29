@@ -424,7 +424,11 @@ pub fn draw_27_held_item(b: &mut BodyDraw, env: &mut BodyEnv, order: WeaponDrawO
         }
         // Main.DrawPlayerItemPos: the hand offset and the origin of a use-style-5 item (bows, guns).
         let half = [rw as f32 / 2f32, rh as f32 / 2f32];
-        let [num_f, ypos] = draw_player_item_pos(grav, num, half);
+        let [mut num_f, mut ypos] = draw_player_item_pos(grav, num, half);
+        if let Some(i) = terraria_rs::item::modded::get(num) {
+            num_f += i.hold[0] as f32;
+            ypos += i.hold[1] as f32 * grav;
+        }
         let num9 = num_f as i32;
         let vector11 = [0f32, ypos];
         let origin7 = if b.direction == -1 { [(rw + num9) as f32, (rh / 2) as f32] } else { [(-num9) as f32, (rh / 2) as f32] };

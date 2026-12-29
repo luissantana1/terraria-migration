@@ -54,7 +54,16 @@ for hardmode, before_hardmode, expert, not_expert, master, after_plantera, or `a
 listed at the top of `rust/crates/trs_game/src/mods/gear.rs` say the rest. Pictures: `Images/NAME_mount_back.png`, `_front`, `_back_extra`, `_front_extra`,
 each also with `_glow`.
 **Townspeople** fight with `attack = { kind = "throw", shoot = "ThrowingKnife", damage = 20, knock_back = 4.0, cooldown = 30, time = 60, range = 600 }`
-(`kind` also shoot, magic, swing). A `[[sell]]` with `asks = N` is only sold when `npc_NAME_sells(npc, N)` says 1.
+(`kind` also shoot, magic, swing). A `[[sell]]` with `asks = N` is only sold when `npc_NAME_sells(npc, N)` says 1; a `[[drop]]` with `when = "asks:N"` only
+falls when `world_holds(N)` does.
+**Changing by a part.** In a `[[change]]` of an item or a projectile a number may be `{ add = 5 }` or `{ times = 0.9 }`: from what it is.
+**Vanilla's lists.** `sets = { MinionShot = true, projPet = true }` puts an item, projectile, NPC or buff into a list of `ItemID.Sets` and its like, or of
+`Main`, by its name there. One among the pets hurts what it touches only when `projectile_NAME_contact(projectile)` says 1.
+**Pictures of items** may have `frames`, `frame_time` (ticks for each, 0: the first stays) and `frames_back = true` (back the same way). `hold = [-5, 0]`:
+where it is held when used like a gun, from where vanilla would.
+**Shots.** `trail = [mode, length]` (also of an NPC): how many of its old places it remembers. A yoyo has `yoyo_seconds`, `yoyo_range`, `yoyo_speed`.
+**Tiles** give `light = [r, g, b]`, with `light_below = 18` only where their frame is left of that (a lamp that is out gives none), and
+`Images/NAME_tile_glow.png`, laid out like the tile's own picture, is drawn over it as bright as it is.
 
 ## Code
 
@@ -78,7 +87,7 @@ NAME can be a thing of the mod, one of vanilla, or `all`. What replaces a whole 
 | Music | a biome's `music`, or `play_music` in `player_draw` |
 | A layer of the interface | `hide("Resource Bars")` (vanilla's layer names) and `text`, `panel`, `picture` in its place |
 | What is drawn in the world | the same with `place::WORLD` or `place::BEHIND`; `color_sky`, `run_shader` |
-| World generation | `no_passes` and `world_generate` |
+| World generation | `no_passes` and `world_generate`, or `world_step(n)`: called with 0, 1, 2 … until it gives 0; a step that fails or takes over three minutes costs only itself |
 | What a tile does when it is struck | `tile_NAME_struck` (it can only crack, or leave nothing); `Tile::at(x, y)` reads and changes one, then `frame_tile`, and `tell_tiles` for the others |
 | Items | `Item::of(player, place)` in a player's things, `Player::held`, `item_NAME_tick` for those that lie in the world |
 
@@ -107,6 +116,14 @@ NPCs is nobody: it can be read, as in vanilla, where a creature without a target
 
 **Who may do what.** `projectile_NAME_can_damage`, `_can_hit_npc`, `_can_hit_player`, `_meets` (its own shape against a box), `_moves` (0: its speed does
 not carry it), `_damages` (changes a hit before it lands), `npc_NAME_can_hit_player`, `_may_leave`, `_may_die`, `item_NAME_alt_use`.
+
+**Blows.** `player_struck` changes the damage before any creature is struck, `player_hurts` before a player is hurt, `player_dodges` says that he is not,
+`player_was_hurt` is told twice (before the sound, and when all is done), `player_died`. `player_weapon_damage` and `_crit` change what a weapon does in his
+hand. An item also has `_uses_ammo`, `_use_speed`, `_style`, `_blade`, `_may_strike` and, for the right button on it, `_can_open` and `_open`; a tile
+`_wire` and `_explodes`; an NPC `_born` and `_scaled`. The head of `rust/mods/api/src/lib.rs` has them all with what they are given.
+
+**Building in a new world.** In `world_generate`, `build(build::…)` does what vanilla's generator does at a place (tiles, chests, trees, slopes, paint), and
+a `Chest` is filled through `item` and `put`. `act(act::SETTLE_WATER, …)` lets the water come to rest, `WIRE_RUNS` and `SKIP_WIRE` are for wires.
 
 **With others.** Everyone needs the same mods with the same files; who has not is told what is missing. NPCs, tiles and items are sent by the game. A mod
 sends its own things with `send_to` (to the server or, from it, to players) and reads them in `player_message` with `heard`. The server's value counts

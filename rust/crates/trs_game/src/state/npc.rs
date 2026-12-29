@@ -663,7 +663,7 @@ impl Statics {
     }
 }
 
-/// `NPC.AckDamage` (NPC.cs:92000).
+/// `NPC.AckDamage` (NPC.cs:92001).
 #[inline]
 pub fn ack_damage<'a>(g: &'a Gen) {
     if (unsafe { g.npc.pending_damages.r() }.count() == 0i32) {
@@ -672,7 +672,7 @@ pub fn ack_damage<'a>(g: &'a Gen) {
     }
 }
 
-/// `NPC.AddBuff` (NPC.cs:91200).
+/// `NPC.AddBuff` (NPC.cs:91201).
 pub fn add_buff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut time: i32, mut quiet: bool) {
     if unsafe { this.buff_immune.r() }.at((type_) as usize).get() {
         return;
@@ -730,7 +730,7 @@ pub fn add_buff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut tim
     }
 }
 
-/// `NPC.AddKingSlimeTeleportCacheTiles` (NPC.cs:43543).
+/// `NPC.AddKingSlimeTeleportCacheTiles` (NPC.cs:43544).
 pub fn add_king_slime_teleport_cache_tiles<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut x0: i32, mut x1: i32, mut y0: i32, mut y1: i32) {
     {
         let mut i: i32 = x0;
@@ -782,7 +782,7 @@ pub fn add_king_slime_teleport_cache_tiles<'a>(g: &'a Gen, this: &Ref<npc::Objec
     }
 }
 
-/// `NPC.AddStrikeDamage` (NPC.cs:91984).
+/// `NPC.AddStrikeDamage` (NPC.cs:91985).
 #[inline]
 pub fn add_strike_damage<'a>(g: &'a Gen, mut target: Ref<npc::Object>, mut damage_taken: i32) {
     if (((g.main.net_mode.get() == 1i32) && !g.npc.current_strike_pending_damage.get().is_null())
@@ -792,7 +792,7 @@ pub fn add_strike_damage<'a>(g: &'a Gen, mut target: Ref<npc::Object>, mut damag
     }
 }
 
-/// `NPC.AI` (NPC.cs:19865).
+/// `NPC.AI` (NPC.cs:19866).
 pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (this.ai_style.get() == 0i32) {
         if ((this.type_.get() >= 0i32) && unsafe { g.npcid_sets.bound_town_np_cs.r() }.at((this.type_.get()) as usize).get()) {
@@ -36064,7 +36064,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_000_TransformBoundNPC` (NPC.cs:45403).
+/// `NPC.AI_000_TransformBoundNPC` (NPC.cs:45404).
 #[inline]
 pub fn ai_000_transform_bound_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player_id: i32, mut npc_type: i32) {
     npc::transform(g, this, npc_type, 0.0f32, 0.0f32, 0.0f32, 0.0f32, true);
@@ -36076,7 +36076,7 @@ pub fn ai_000_transform_bound_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut p
     }
 }
 
-/// `NPC.AI_001_SetRainbowSlimeColor` (NPC.cs:62443).
+/// `NPC.AI_001_SetRainbowSlimeColor` (NPC.cs:62444).
 #[inline]
 pub fn ai_001_set_rainbow_slime_color<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     {
@@ -36102,7 +36102,7 @@ pub fn ai_001_set_rainbow_slime_color<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.alpha.set(175i32);
 }
 
-/// `NPC.AI_001_Slimes` (NPC.cs:61035).
+/// `NPC.AI_001_Slimes` (NPC.cs:61036).
 pub fn ai_001_slimes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((this.type_.get() == 1i32) && (unsafe { this.ai.r() }.at((1i32) as usize).get() == 75.0f32)) {
         let mut num: f32 = 0.3f32;
@@ -38456,7 +38456,7 @@ pub fn ai_001_slimes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_001_Slimes_GenerateItemInsideBody` (NPC.cs:62452).
+/// `NPC.AI_001_Slimes_GenerateItemInsideBody` (NPC.cs:62453).
 pub fn ai_001_slimes_generate_item_inside_body<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut is_ballooned: bool) -> i32 {
     let mut num: i32 = g.rand().next_i32(4i32);
     let mut flag: bool = is_ballooned;
@@ -38571,7 +38571,7 @@ pub fn ai_001_slimes_generate_item_inside_body<'a>(g: &'a Gen, this: &Ref<npc::O
     }
 }
 
-/// `NPC.AI_002_FloatingEye` (NPC.cs:52884).
+/// `NPC.AI_002_FloatingEye` (NPC.cs:52885).
 pub fn ai_002_floating_eye<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((((this.type_.get() == 170i32) || (this.type_.get() == 171i32)) || (this.type_.get() == 180i32)) && (g.rand().next_i32(1000i32) == 0i32)) {
         crate::effects::sound_of_near(g, 29i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 9i32, 1.0f32, 0.0f32);
@@ -39509,7 +39509,7 @@ pub fn ai_002_floating_eye<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_003_Fighters` (NPC.cs:56495).
+/// `NPC.AI_003_Fighters` (NPC.cs:56496).
 pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().position.get().y
         + (unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().height.get() as f32))
@@ -46486,7 +46486,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_003_Gnomes_ShouldTurnToStone` (NPC.cs:56482).
+/// `NPC.AI_003_Gnomes_ShouldTurnToStone` (NPC.cs:56483).
 #[inline]
 pub fn ai_003_gnomes_should_turn_to_stone<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if g.main.remix_world.get() {
@@ -46498,7 +46498,7 @@ pub fn ai_003_gnomes_should_turn_to_stone<'a>(g: &'a Gen, this: &Ref<npc::Object
     return false;
 }
 
-/// `NPC.AI_005_EaterOfSouls` (NPC.cs:50840).
+/// `NPC.AI_005_EaterOfSouls` (NPC.cs:50841).
 pub fn ai_005_eater_of_souls<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((this.type_.get() == 210i32) || (this.type_.get() == 211i32)) {
         npc_utils::target_closest_non_bees(g, this.clone(), true, Default::default());
@@ -47545,7 +47545,7 @@ pub fn ai_005_eater_of_souls<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_006_Worms` (NPC.cs:51568).
+/// `NPC.AI_006_Worms` (NPC.cs:51569).
 pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((this.type_.get() == 117i32) && (unsafe { this.local_ai.r() }.at((1i32) as usize).get() == 0.0f32)) {
         unsafe { this.local_ai.r() }.at((1i32) as usize).set(1.0f32);
@@ -49365,7 +49365,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_007_AttemptToPlayIdleAnimationsForPets` (NPC.cs:56389).
+/// `NPC.AI_007_AttemptToPlayIdleAnimationsForPets` (NPC.cs:56390).
 pub fn ai_007_attempt_to_play_idle_animations_for_pets<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut pet_idle_chance: i32) {
     if (((this.velocity.get().x == 0.0f32) && (g.main.net_mode.get() != 1i32)) && (g.rand().next_i32(pet_idle_chance) == 0i32)) {
         let mut num: i32 = 3i32;
@@ -49395,7 +49395,7 @@ pub fn ai_007_attempt_to_play_idle_animations_for_pets<'a>(g: &'a Gen, this: &Re
     }
 }
 
-/// `NPC.AI_007_FindGoodRestingSpot` (NPC.cs:53406).
+/// `NPC.AI_007_FindGoodRestingSpot` (NPC.cs:53407).
 pub fn ai_007_find_good_resting_spot<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut my_tile_x: i32, mut my_tile_y: i32, floor_x: &mut i32, floor_y: &mut i32) {
     (*floor_x) = this.home_tile_x.get();
     (*floor_y) = this.home_tile_y.get();
@@ -49485,7 +49485,7 @@ pub fn ai_007_find_good_resting_spot<'a>(g: &'a Gen, this: &Ref<npc::Object>, mu
     (*floor_y) = point2.y;
 }
 
-/// `NPC.AI_007_TownEntities` (NPC.cs:53577).
+/// `NPC.AI_007_TownEntities` (NPC.cs:53578).
 pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     g.npc.shimmered_town_np_cs.get().at((this.type_.get()) as usize).set(npc::get_is_shimmer_variant(g, this));
     if ((this.type_.get() == 441i32) && (npc::get_given_name2(g, this) == Str::new("Andrew"))) {
@@ -53178,13 +53178,13 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_007_TownEntities_CheckIfWillDrown` (NPC.cs:56384).
+/// `NPC.AI_007_TownEntities_CheckIfWillDrown` (NPC.cs:56385).
 #[inline]
 pub fn ai_007_town_entities_check_if_will_drown<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut currently_drowning: bool) -> bool {
     return currently_drowning;
 }
 
-/// `NPC.AI_007_TownEntities_GetWalkPrediction` (NPC.cs:56310).
+/// `NPC.AI_007_TownEntities_GetWalkPrediction` (NPC.cs:56311).
 pub fn ai_007_town_entities_get_walk_prediction<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -53279,7 +53279,7 @@ pub fn ai_007_town_entities_get_walk_prediction<'a>(
     }
 }
 
-/// `NPC.AI_007_TownEntities_IsInAGoodRestingSpot` (NPC.cs:53376).
+/// `NPC.AI_007_TownEntities_IsInAGoodRestingSpot` (NPC.cs:53377).
 #[inline]
 pub fn ai_007_town_entities_is_in_a_good_resting_spot<'a>(
     g: &'a Gen,
@@ -53304,7 +53304,7 @@ pub fn ai_007_town_entities_is_in_a_good_resting_spot<'a>(
     return false;
 }
 
-/// `NPC.AI_007_TownEntities_Shimmer_ScanForBestSpotToLandOn` (NPC.cs:56221).
+/// `NPC.AI_007_TownEntities_Shimmer_ScanForBestSpotToLandOn` (NPC.cs:56222).
 pub fn ai_007_town_entities_shimmer_scan_for_best_spot_to_land_on<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Option<Vector2> {
     let mut point: Point = utils::to_tile_coordinates_vector2(g, npc::entity_get_top(g, this));
     let mut num: i32 = 30i32;
@@ -53370,7 +53370,7 @@ pub fn ai_007_town_entities_shimmer_scan_for_best_spot_to_land_on<'a>(g: &'a Gen
     return result;
 }
 
-/// `NPC.AI_007_TownEntities_Shimmer_TeleportToLandingSpot` (NPC.cs:56199).
+/// `NPC.AI_007_TownEntities_Shimmer_TeleportToLandingSpot` (NPC.cs:56200).
 #[inline]
 pub fn ai_007_town_entities_shimmer_teleport_to_landing_spot<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut vector: Option<Vector2> = npc::ai_007_town_entities_shimmer_scan_for_best_spot_to_land_on(g, this);
@@ -53398,7 +53398,7 @@ pub fn ai_007_town_entities_shimmer_teleport_to_landing_spot<'a>(g: &'a Gen, thi
     }
 }
 
-/// `NPC.AI_007_TownEntities_TeleportToHome` (NPC.cs:56280).
+/// `NPC.AI_007_TownEntities_TeleportToHome` (NPC.cs:56281).
 pub fn ai_007_town_entities_teleport_to_home<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut home_floor_x: i32, mut home_floor_y: i32) {
     let mut flag: bool = false;
     {
@@ -53455,7 +53455,7 @@ pub fn ai_007_town_entities_teleport_to_home<'a>(g: &'a Gen, this: &Ref<npc::Obj
     }
 }
 
-/// `NPC.AI_007_TownEntities_UpdateSavedStates` (NPC.cs:53546).
+/// `NPC.AI_007_TownEntities_UpdateSavedStates` (NPC.cs:53547).
 pub fn ai_007_town_entities_update_saved_states<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     match this.type_.get() {
         588i32 => {
@@ -53486,7 +53486,7 @@ pub fn ai_007_town_entities_update_saved_states<'a>(g: &'a Gen, this: &Ref<npc::
     }
 }
 
-/// `NPC.AI_007_TryForcingSitting` (NPC.cs:53475).
+/// `NPC.AI_007_TryForcingSitting` (NPC.cs:53476).
 pub fn ai_007_try_forcing_sitting<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut home_floor_x: i32, mut home_floor_y: i32) {
     if !world_gen::in_world_i32_i32_i32(g, home_floor_x, home_floor_y, 0i32) {
         return;
@@ -53546,7 +53546,7 @@ pub fn ai_007_try_forcing_sitting<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut h
     }
 }
 
-/// `NPC.AI_015_KingSlime` (NPC.cs:43608).
+/// `NPC.AI_015_KingSlime` (NPC.cs:43609).
 pub fn ai_015_king_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: f32 = 1.0f32;
     let mut num2: f32 = 1.0f32;
@@ -54061,7 +54061,7 @@ pub fn ai_015_king_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_015_KingSlime_FindTeleportSpot` (NPC.cs:43574).
+/// `NPC.AI_015_KingSlime_FindTeleportSpot` (NPC.cs:43575).
 pub fn ai_015_king_slime_find_teleport_spot<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -54099,7 +54099,7 @@ pub fn ai_015_king_slime_find_teleport_spot<'a>(
     return false;
 }
 
-/// `NPC.AI_026_Unicorns` (NPC.cs:63111).
+/// `NPC.AI_026_Unicorns` (NPC.cs:63112).
 pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = 30i32;
     let mut num2: i32 = 10i32;
@@ -54981,7 +54981,7 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_037_Destroyer` (NPC.cs:50343).
+/// `NPC.AI_037_Destroyer` (NPC.cs:50344).
 pub fn ai_037_destroyer<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = 0i32;
     let mut num2: i32 = 10i32;
@@ -55708,7 +55708,7 @@ pub fn ai_037_destroyer<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_045_Golem` (NPC.cs:19551).
+/// `NPC.AI_045_Golem` (NPC.cs:19552).
 pub fn ai_045_golem<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     g.npc.golem_boss.set(this.who_am_i.get());
     let mut num: f32 = npc::get_my_balance(g, this);
@@ -56200,7 +56200,7 @@ pub fn ai_045_golem<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_047_GolemFist` (NPC.cs:19275).
+/// `NPC.AI_047_GolemFist` (NPC.cs:19276).
 pub fn ai_047_golem_fist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: f32 = npc::get_my_balance(g, this);
     if g.main.get_good_world.get() {
@@ -56574,7 +56574,7 @@ pub fn ai_047_golem_fist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_065_Butterflies` (NPC.cs:45415).
+/// `NPC.AI_065_Butterflies` (NPC.cs:45416).
 pub fn ai_065_butterflies<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: f32 = unsafe { this.ai.r() }.at((0i32) as usize).get();
     let mut num2: f32 = unsafe { this.ai.r() }.at((1i32) as usize).get();
@@ -56908,7 +56908,7 @@ pub fn ai_065_butterflies<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_069_DukeFishron` (NPC.cs:49357).
+/// `NPC.AI_069_DukeFishron` (NPC.cs:49358).
 pub fn ai_069_duke_fishron<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut expert_mode: bool = main::get_expert_mode(g);
     let mut num: f32 = (if expert_mode { 1.2f32 } else { 1.0f32 });
@@ -58335,7 +58335,7 @@ pub fn ai_069_duke_fishron<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.dont_take_damage.set(!flag7);
 }
 
-/// `NPC.AI_077_MoonLordCore` (NPC.cs:41619).
+/// `NPC.AI_077_MoonLordCore` (NPC.cs:41620).
 pub fn ai_077_moon_lord_core<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (((unsafe { this.ai.r() }.at((0i32) as usize).get() != (-1.0f32)) && (unsafe { this.ai.r() }.at((0i32) as usize).get() != 2.0f32))
         && (g.rand().next_i32(200i32) == 0i32))
@@ -58935,7 +58935,7 @@ pub fn ai_077_moon_lord_core<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_078_MoonLordHands` (NPC.cs:42040).
+/// `NPC.AI_078_MoonLordHands` (NPC.cs:42041).
 pub fn ai_078_moon_lord_hands<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (!unsafe { g.main.npc.r() }.at((i32_f64((unsafe { this.ai.r() }.at((3i32) as usize).get() as f64))) as usize).get().active.get()
         || (unsafe { g.main.npc.r() }.at((i32_f64((unsafe { this.ai.r() }.at((3i32) as usize).get() as f64))) as usize).get().type_.get() != 398i32))
@@ -59670,7 +59670,7 @@ pub fn ai_078_moon_lord_hands<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_079_MoonLordHead` (NPC.cs:42552).
+/// `NPC.AI_079_MoonLordHead` (NPC.cs:42553).
 pub fn ai_079_moon_lord_head<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (!unsafe { g.main.npc.r() }.at((i32_f64((unsafe { this.ai.r() }.at((3i32) as usize).get() as f64))) as usize).get().active.get()
         || (unsafe { g.main.npc.r() }.at((i32_f64((unsafe { this.ai.r() }.at((3i32) as usize).get() as f64))) as usize).get().type_.get() != 398i32))
@@ -60136,7 +60136,7 @@ pub fn ai_079_moon_lord_head<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_081_TrueEyeOfCthulhu` (NPC.cs:42932).
+/// `NPC.AI_081_TrueEyeOfCthulhu` (NPC.cs:42933).
 pub fn ai_081_true_eye_of_cthulhu<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (g.rand().next_i32(420i32) == 0i32) {
         crate::effects::sound_of_near(
@@ -60810,7 +60810,7 @@ pub fn ai_081_true_eye_of_cthulhu<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_084_LunaticCultist` (NPC.cs:65223).
+/// `NPC.AI_084_LunaticCultist` (NPC.cs:65224).
 pub fn ai_084_lunatic_cultist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((unsafe { this.ai.r() }.at((0i32) as usize).get() != (-1.0f32)) && (g.rand().next_i32(1000i32) == 0i32)) {
         crate::effects::sound_of_near(
@@ -62228,7 +62228,7 @@ pub fn ai_084_lunatic_cultist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.chaseable.set(!flag4);
 }
 
-/// `NPC.AI_107_ImprovedWalkers` (NPC.cs:63674).
+/// `NPC.AI_107_ImprovedWalkers` (NPC.cs:63675).
 pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut flag: bool = (((this.velocity.get().x == 0.0f32) && (this.velocity.get().y == 0.0f32)) && !this.just_hit.get());
     let mut flag2: bool = false;
@@ -64400,7 +64400,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_108_DivingFlyer` (NPC.cs:66211).
+/// `NPC.AI_108_DivingFlyer` (NPC.cs:66212).
 pub fn ai_108_diving_flyer<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.rotation.set(utils::to_rotation_vector2_(g, this.velocity.get()));
     let mut normal_knockback_mult: f32 = 0.4f32;
@@ -65098,7 +65098,7 @@ pub fn ai_108_diving_flyer<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_109_DarkMage` (NPC.cs:66644).
+/// `NPC.AI_109_DarkMage` (NPC.cs:66645).
 pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut flag: bool = false;
     let mut flag2: bool = false;
@@ -65727,7 +65727,7 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_110_Betsy` (NPC.cs:62568).
+/// `NPC.AI_110_Betsy` (NPC.cs:62569).
 pub fn ai_110_betsy<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc_utils::target_closest_betsy(g, this.clone(), false, Default::default());
     let mut target_data: npc_aimed_target::Struct = npc::get_target_data(g, this, true);
@@ -66421,7 +66421,7 @@ pub fn ai_110_betsy<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_111_DD2LightningBug` (NPC.cs:67045).
+/// `NPC.AI_111_DD2LightningBug` (NPC.cs:67046).
 pub fn ai_111_dd2_lightning_bug<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut flag: bool = true;
     let mut num: f32 = 7.0f32;
@@ -66713,7 +66713,7 @@ pub fn ai_111_dd2_lightning_bug<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_112_FairyCritter` (NPC.cs:48667).
+/// `NPC.AI_112_FairyCritter` (NPC.cs:48668).
 pub fn ai_112_fairy_critter<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut flag: bool = false;
     this.lava_immune.set(true);
@@ -67490,7 +67490,7 @@ pub fn ai_112_fairy_critter<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_113_WindyBalloon` (NPC.cs:48467).
+/// `NPC.AI_113_WindyBalloon` (NPC.cs:48468).
 pub fn ai_113_windy_balloon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((unsafe { this.local_ai.r() }.at((0i32) as usize).get() == 0.0f32) && (g.main.net_mode.get() != 1i32)) {
         npc::target_closest(g, this, true);
@@ -67798,7 +67798,7 @@ pub fn ai_113_windy_balloon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_113_WindyBalloon_GetSlaveNPC` (NPC.cs:48646).
+/// `NPC.AI_113_WindyBalloon_GetSlaveNPC` (NPC.cs:48647).
 #[inline]
 pub fn ai_113_windy_balloon_get_slave_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Ref<npc::Object> {
     let mut n_pc: Ref<npc::Object> = Default::default();
@@ -67816,7 +67816,7 @@ pub fn ai_113_windy_balloon_get_slave_npc<'a>(g: &'a Gen, this: &Ref<npc::Object
     return n_pc.clone();
 }
 
-/// `NPC.AI_114_Dragonflies` (NPC.cs:48294).
+/// `NPC.AI_114_Dragonflies` (NPC.cs:48295).
 pub fn ai_114_dragonflies<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((unsafe { this.local_ai.r() }.at((0i32) as usize).get() == 0.0f32) && (g.main.net_mode.get() != 1i32)) {
         unsafe { this.local_ai.r() }.at((0i32) as usize).set(1.0f32);
@@ -68072,7 +68072,7 @@ pub fn ai_114_dragonflies<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_115_LadyBugs` (NPC.cs:48158).
+/// `NPC.AI_115_LadyBugs` (NPC.cs:48159).
 pub fn ai_115_lady_bugs<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (g.main.net_mode.get() != 1i32) {
         if (unsafe { this.ai.r() }.at((1i32) as usize).get() == 0.0f32) {
@@ -68274,7 +68274,7 @@ pub fn ai_115_lady_bugs<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.direction.set((if (this.velocity.get().x > 0.0f32) { 1i32 } else { (-1i32) }));
 }
 
-/// `NPC.AI_116_WaterStriders` (NPC.cs:48096).
+/// `NPC.AI_116_WaterStriders` (NPC.cs:48097).
 pub fn ai_116_water_striders<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut flag: bool = false;
     let mut water_line_height: f32 = Default::default();
@@ -68382,7 +68382,7 @@ pub fn ai_116_water_striders<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_117_BloodNautilus` (NPC.cs:47702).
+/// `NPC.AI_117_BloodNautilus` (NPC.cs:47703).
 pub fn ai_117_blood_nautilus<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut move_speed: f32 = 0.15f32;
     let mut num: f32 = 7.5f32;
@@ -69053,7 +69053,7 @@ pub fn ai_117_blood_nautilus<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.reflects_projectiles.set(flag);
 }
 
-/// `NPC.AI_118_Seahorses` (NPC.cs:47646).
+/// `NPC.AI_118_Seahorses` (NPC.cs:47647).
 pub fn ai_118_seahorses<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.no_gravity.set(this.wet.get());
     let mut water_line_height: f32 = Default::default();
@@ -69125,7 +69125,7 @@ pub fn ai_118_seahorses<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_119_Dandelion` (NPC.cs:47558).
+/// `NPC.AI_119_Dandelion` (NPC.cs:47559).
 pub fn ai_119_dandelion<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (!main::get_is_it_a_happy_windy_day(g) && (this.time_left.get() > 10i32)) {
         this.time_left.set(10i32);
@@ -69220,7 +69220,7 @@ pub fn ai_119_dandelion<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_120_HallowBoss` (NPC.cs:46513).
+/// `NPC.AI_120_HallowBoss` (NPC.cs:46514).
 pub fn ai_120_hallow_boss<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut vector: Vector2 = Vector2::new_f32_f32((-150.0f32), (-250.0f32));
     let mut vector2: Vector2 = Vector2::new_f32_f32(150.0f32, (-250.0f32));
@@ -70793,7 +70793,7 @@ pub fn ai_120_hallow_boss<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     lighting::add_light_vector2_vector3(g, npc::entity_get_center(g, this), Vector3::op_multiply_vector3_f32(Vector3::one(), npc::get_opacity(g, this)));
 }
 
-/// `NPC.AI_120_HallowBoss_DashTo` (NPC.cs:47518).
+/// `NPC.AI_120_HallowBoss_DashTo` (NPC.cs:47519).
 #[inline]
 pub fn ai_120_hallow_boss_dash_to<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut target_position: Vector2) {
     npc::entity_direction_to(g, this, target_position);
@@ -70815,7 +70815,7 @@ pub fn ai_120_hallow_boss_dash_to<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut t
     ));
 }
 
-/// `NPC.AI_120_HallowBoss_DoMagicEffect` (NPC.cs:46392).
+/// `NPC.AI_120_HallowBoss_DoMagicEffect` (NPC.cs:46393).
 pub fn ai_120_hallow_boss_do_magic_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut spot: Vector2, mut effect_type: i32, mut progress: f32) {
     let mut num: f32 = 4.0f32;
     let mut num2: f32 = 1.0f32;
@@ -70931,7 +70931,7 @@ pub fn ai_120_hallow_boss_do_magic_effect<'a>(g: &'a Gen, this: &Ref<npc::Object
     }
 }
 
-/// `NPC.AI_120_HallowBoss_IsGenuinelyEnraged` (NPC.cs:46383).
+/// `NPC.AI_120_HallowBoss_IsGenuinelyEnraged` (NPC.cs:46384).
 #[inline]
 pub fn ai_120_hallow_boss_is_genuinely_enraged<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if (unsafe { this.ai.r() }.at((3i32) as usize).get() != 2.0f32) {
@@ -70940,7 +70940,7 @@ pub fn ai_120_hallow_boss_is_genuinely_enraged<'a>(g: &'a Gen, this: &Ref<npc::O
     return true;
 }
 
-/// `NPC.AI_120_HallowBoss_IsInPhase2` (NPC.cs:46374).
+/// `NPC.AI_120_HallowBoss_IsInPhase2` (NPC.cs:46375).
 #[inline]
 pub fn ai_120_hallow_boss_is_in_phase2<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if (unsafe { this.ai.r() }.at((3i32) as usize).get() != 1.0f32) {
@@ -70949,7 +70949,7 @@ pub fn ai_120_hallow_boss_is_in_phase2<'a>(g: &'a Gen, this: &Ref<npc::Object>) 
     return true;
 }
 
-/// `NPC.AI_121_QueenSlime` (NPC.cs:45757).
+/// `NPC.AI_121_QueenSlime` (NPC.cs:45758).
 pub fn ai_121_queen_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = 30i32;
     let mut num2: i32 = 40i32;
@@ -71911,7 +71911,7 @@ pub fn ai_121_queen_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_121_QueenSlime_FlyMovement` (NPC.cs:45681).
+/// `NPC.AI_121_QueenSlime_FlyMovement` (NPC.cs:45682).
 pub fn ai_121_queen_slime_fly_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.no_tile_collide.set(true);
     this.no_gravity.set(true);
@@ -71987,7 +71987,7 @@ pub fn ai_121_queen_slime_fly_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>) 
     }
 }
 
-/// `NPC.AI_121_QueenSlime_GetDustColor` (NPC.cs:45674).
+/// `NPC.AI_121_QueenSlime_GetDustColor` (NPC.cs:45675).
 #[inline]
 pub fn ai_121_queen_slime_get_dust_color<'a>(g: &'a Gen) -> Color {
     let mut value: Color = Color::new_i32_i32_i32(0i32, 160i32, 255i32);
@@ -72000,7 +72000,7 @@ pub fn ai_121_queen_slime_get_dust_color<'a>(g: &'a Gen) -> Color {
     return Color::lerp(value, value2, utils::next_float_unified_random(g, g.rand().clone()));
 }
 
-/// `NPC.AI_122_PirateGhost` (NPC.cs:45361).
+/// `NPC.AI_122_PirateGhost` (NPC.cs:45362).
 pub fn ai_122_pirate_ghost<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (unsafe { this.local_ai.r() }.at((0i32) as usize).get() == 0.0f32) {
         unsafe { this.local_ai.r() }.at((0i32) as usize).set(1.0f32);
@@ -72054,7 +72054,7 @@ pub fn ai_122_pirate_ghost<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_123_Deerclops` (NPC.cs:44510).
+/// `NPC.AI_123_Deerclops` (NPC.cs:44511).
 pub fn ai_123_deerclops<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     g.npc.deerclops_boss.set(this.who_am_i.get());
     let mut num: i32 = 15i32;
@@ -72569,7 +72569,7 @@ pub fn ai_123_deerclops<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc::ai_123_deerclops_movement(g, this, halt_movement, go_home);
 }
 
-/// `NPC.AI_123_Deerclops_MakeSpikesBothSides` (NPC.cs:45003).
+/// `NPC.AI_123_Deerclops_MakeSpikesBothSides` (NPC.cs:45004).
 pub fn ai_123_deerclops_make_spikes_both_sides<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -72611,7 +72611,7 @@ pub fn ai_123_deerclops_make_spikes_both_sides<'a>(
     }
 }
 
-/// `NPC.AI_123_Deerclops_MakeSpikesForward` (NPC.cs:44968).
+/// `NPC.AI_123_Deerclops_MakeSpikesForward` (NPC.cs:44969).
 pub fn ai_123_deerclops_make_spikes_forward<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut aislot_phase_counter: i32, mut target_data: npc_aimed_target::Struct) {
     let mut num: i32 = 4i32;
     let mut num2: i32 = (9i32 * num);
@@ -72649,7 +72649,7 @@ pub fn ai_123_deerclops_make_spikes_forward<'a>(g: &'a Gen, this: &Ref<npc::Obje
     }
 }
 
-/// `NPC.AI_123_Deerclops_Movement` (NPC.cs:45148).
+/// `NPC.AI_123_Deerclops_Movement` (NPC.cs:45149).
 pub fn ai_123_deerclops_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut halt_movement: bool, mut go_home: bool) {
     let mut num: f32 = ((this.life.get() as f32) / (this.life_max.get() as f32));
     let mut num2: f32 = (1.0f32 - num);
@@ -72785,7 +72785,7 @@ pub fn ai_123_deerclops_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut ha
     }
 }
 
-/// `NPC.AI_123_Deerclops_ShootRubbleUp` (NPC.cs:44946).
+/// `NPC.AI_123_Deerclops_ShootRubbleUp` (NPC.cs:44947).
 #[inline]
 pub fn ai_123_deerclops_shoot_rubble_up<'a>(
     g: &'a Gen,
@@ -72844,7 +72844,7 @@ pub fn ai_123_deerclops_shoot_rubble_up<'a>(
     }
 }
 
-/// `NPC.AI_123_Deerclops_TryMakingSpike` (NPC.cs:45078).
+/// `NPC.AI_123_Deerclops_TryMakingSpike` (NPC.cs:45079).
 #[inline]
 pub fn ai_123_deerclops_try_making_spike<'a>(
     g: &'a Gen,
@@ -72883,7 +72883,7 @@ pub fn ai_123_deerclops_try_making_spike<'a>(
     }
 }
 
-/// `NPC.AI_123_Deerclops_TryMakingSpike_FindBestY` (NPC.cs:45091).
+/// `NPC.AI_123_Deerclops_TryMakingSpike_FindBestY` (NPC.cs:45092).
 pub fn ai_123_deerclops_try_making_spike_find_best_y<'a>(g: &'a Gen, this: &Ref<npc::Object>, source_tile_coords: &mut Point, mut x: i32) -> i32 {
     let mut num: i32 = (*source_tile_coords).y;
     let mut target_data: npc_aimed_target::Struct = npc::get_target_data(g, this, true);
@@ -72942,7 +72942,7 @@ pub fn ai_123_deerclops_try_making_spike_find_best_y<'a>(g: &'a Gen, this: &Ref<
     return num;
 }
 
-/// `NPC.AI_124_ElderSlimeChest` (NPC.cs:44176).
+/// `NPC.AI_124_ElderSlimeChest` (NPC.cs:44177).
 #[inline]
 pub fn ai_124_elder_slime_chest<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     {
@@ -72954,7 +72954,7 @@ pub fn ai_124_elder_slime_chest<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_125_ClumsySlimeBalloon` (NPC.cs:44181).
+/// `NPC.AI_125_ClumsySlimeBalloon` (NPC.cs:44182).
 pub fn ai_125_clumsy_slime_balloon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((unsafe { this.local_ai.r() }.at((0i32) as usize).get() == 0.0f32) && (g.main.net_mode.get() != 1i32)) {
         npc::target_closest(g, this, true);
@@ -73176,7 +73176,7 @@ pub fn ai_125_clumsy_slime_balloon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_126_StatueMimic` (NPC.cs:43932).
+/// `NPC.AI_126_StatueMimic` (NPC.cs:43933).
 pub fn ai_126_statue_mimic<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if this.no_tile_collide.get() {
         this.wet.set(false);
@@ -73522,7 +73522,7 @@ pub fn ai_126_statue_mimic<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_127_Pal` (NPC.cs:43411).
+/// `NPC.AI_127_Pal` (NPC.cs:43412).
 pub fn ai_127_pal<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc::target_closest(g, this, true);
     this.sprite_direction.set((-this.direction.get()));
@@ -73639,7 +73639,7 @@ pub fn ai_127_pal<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.AI_127_Pal_GiveRewerd` (NPC.cs:43513).
+/// `NPC.AI_127_Pal_GiveRewerd` (NPC.cs:43514).
 #[inline]
 pub fn ai_127_pal_give_rewerd<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i16 = 5663i16;
@@ -73660,7 +73660,7 @@ pub fn ai_127_pal_give_rewerd<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     );
 }
 
-/// `NPC.AI_127_Pal_TryUnpackNPC` (NPC.cs:43528).
+/// `NPC.AI_127_Pal_TryUnpackNPC` (NPC.cs:43529).
 #[inline]
 pub fn ai_127_pal_try_unpack_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut ai_value: f32) -> Ref<npc::Object> {
     let mut num: i32 = (i32_f64((ai_value as f64)) - 1i32);
@@ -73674,7 +73674,7 @@ pub fn ai_127_pal_try_unpack_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut ai
     return n_pc.clone();
 }
 
-/// `NPC.AI_87_BigMimic_FireStuffCannonBurst` (NPC.cs:45333).
+/// `NPC.AI_87_BigMimic_FireStuffCannonBurst` (NPC.cs:45334).
 #[inline]
 pub fn ai_87_big_mimic_fire_stuff_cannon_burst<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = 10i32;
@@ -73689,7 +73689,7 @@ pub fn ai_87_big_mimic_fire_stuff_cannon_burst<'a>(g: &'a Gen, this: &Ref<npc::O
     }
 }
 
-/// `NPC.AI_87_BigMimic_ShootItem` (NPC.cs:45343).
+/// `NPC.AI_87_BigMimic_ShootItem` (NPC.cs:45344).
 #[inline]
 pub fn ai_87_big_mimic_shoot_item<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut item_id: i32) {
     let mut num: f32 = (g.rand().next_i32_i32(10i32, 26i32) as f32);
@@ -73726,7 +73726,7 @@ pub fn ai_87_big_mimic_shoot_item<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i
     );
 }
 
-/// `NPC.AI_AttemptToFindTeleportSpot` (NPC.cs:18980).
+/// `NPC.AI_AttemptToFindTeleportSpot` (NPC.cs:18981).
 pub fn ai_attempt_to_find_teleport_spot<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -73832,7 +73832,7 @@ pub fn ai_attempt_to_find_teleport_spot<'a>(
     return flag;
 }
 
-/// `NPC.AI_AttemptToFindTeleportSpotNearBooks` (NPC.cs:19052).
+/// `NPC.AI_AttemptToFindTeleportSpotNearBooks` (NPC.cs:19053).
 pub fn ai_attempt_to_find_teleport_spot_near_books<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -73912,7 +73912,7 @@ pub fn ai_attempt_to_find_teleport_spot_near_books<'a>(
     return false;
 }
 
-/// `NPC.AI_AttemptToFindTeleportSpotNearBooks_SearchWall` (NPC.cs:19130).
+/// `NPC.AI_AttemptToFindTeleportSpotNearBooks_SearchWall` (NPC.cs:19131).
 pub fn ai_attempt_to_find_teleport_spot_near_books_search_wall<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -73977,7 +73977,7 @@ pub fn ai_attempt_to_find_teleport_spot_near_books_search_wall<'a>(
     return false;
 }
 
-/// `NPC.AI_FindNearbyBook` (NPC.cs:63053).
+/// `NPC.AI_FindNearbyBook` (NPC.cs:63054).
 pub fn ai_find_nearby_book<'a>(
     g: &'a Gen,
     mut search_position: Point,
@@ -74052,7 +74052,7 @@ pub fn ai_find_nearby_book<'a>(
     return true;
 }
 
-/// `NPC.AI_GlobalFiringDistanceCheck` (NPC.cs:56474).
+/// `NPC.AI_GlobalFiringDistanceCheck` (NPC.cs:56475).
 #[inline]
 pub fn ai_global_firing_distance_check<'a>(g: &'a Gen, mut shoot_pos: Vector2, mut target_pos: Vector2) -> bool {
     let mut num: i32 = (-50i32);
@@ -74061,7 +74061,7 @@ pub fn ai_global_firing_distance_check<'a>(g: &'a Gen, mut shoot_pos: Vector2, m
     return rectangle.contains_point(utils::to_point_vector2(g, shoot_pos));
 }
 
-/// `NPC.AnyDanger` (NPC.cs:81228).
+/// `NPC.AnyDanger` (NPC.cs:81229).
 pub fn any_danger<'a>(g: &'a Gen, mut quick_boss_npc_check: bool, mut ignore_pillars_and_moonlord_countdown: bool, mut ignore_invasions: bool) -> bool {
     let mut flag: bool = false;
     if (!ignore_pillars_and_moonlord_countdown && (g.npc.moon_lord_countdown.get() > 0i32)) {
@@ -74107,7 +74107,7 @@ pub fn any_danger<'a>(g: &'a Gen, mut quick_boss_npc_check: bool, mut ignore_pil
     return flag;
 }
 
-/// `NPC.AnyHelpfulFairies` (NPC.cs:91119).
+/// `NPC.AnyHelpfulFairies` (NPC.cs:91120).
 #[inline]
 pub fn any_helpful_fairies<'a>(g: &'a Gen) -> bool {
     {
@@ -74127,7 +74127,7 @@ pub fn any_helpful_fairies<'a>(g: &'a Gen) -> bool {
     return false;
 }
 
-/// `NPC.AnyInteractions` (NPC.cs:79686).
+/// `NPC.AnyInteractions` (NPC.cs:79687).
 #[inline]
 pub fn any_interactions<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if (g.main.net_mode.get() == 0i32) {
@@ -74148,7 +74148,7 @@ pub fn any_interactions<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return false;
 }
 
-/// `NPC.AnyLifeCrystalSlimes` (NPC.cs:91131).
+/// `NPC.AnyLifeCrystalSlimes` (NPC.cs:91132).
 #[inline]
 pub fn any_life_crystal_slimes<'a>(g: &'a Gen) -> bool {
     {
@@ -74165,7 +74165,7 @@ pub fn any_life_crystal_slimes<'a>(g: &'a Gen) -> bool {
     return false;
 }
 
-/// `NPC.AnyNPCs` (NPC.cs:91143).
+/// `NPC.AnyNPCs` (NPC.cs:91144).
 #[inline]
 pub fn any_np_cs<'a>(g: &'a Gen, mut type_: i32) -> bool {
     {
@@ -74180,7 +74180,7 @@ pub fn any_np_cs<'a>(g: &'a Gen, mut type_: i32) -> bool {
     return false;
 }
 
-/// `NPC.AnyoneNearCultists` (NPC.cs:81275).
+/// `NPC.AnyoneNearCultists` (NPC.cs:81276).
 #[inline]
 pub fn anyone_near_cultists<'a>(g: &'a Gen) -> bool {
     let mut num: i32 = npc::find_first_npc(g, 437i32);
@@ -74210,7 +74210,7 @@ pub fn anyone_near_cultists<'a>(g: &'a Gen) -> bool {
     return false;
 }
 
-/// `NPC.AppearsFriendlyToHunterPotion` (NPC.cs:92307).
+/// `NPC.AppearsFriendlyToHunterPotion` (NPC.cs:92308).
 #[inline]
 pub fn appears_friendly_to_hunter_potion<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     let mut result: bool = ((this.friendly.get() || ((this.catch_item.get() as i32) > 0i32)) || ((this.damage.get() == 0i32) && (this.life_max.get() == 5i32)));
@@ -74221,7 +74221,7 @@ pub fn appears_friendly_to_hunter_potion<'a>(g: &'a Gen, this: &Ref<npc::Object>
     return result;
 }
 
-/// `NPC.ApplyInteraction` (NPC.cs:80930).
+/// `NPC.ApplyInteraction` (NPC.cs:80931).
 pub fn apply_interaction<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: i32, mut local_only: bool) {
     if (((this.type_.get() == 13i32) || (this.type_.get() == 14i32)) || (this.type_.get() == 15i32)) {
         {
@@ -74359,7 +74359,7 @@ pub fn apply_interaction<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: i3
     npc::apply_interaction_inner(g, this, player, local_only);
 }
 
-/// `NPC.ApplyInteraction_Inner` (NPC.cs:81017).
+/// `NPC.ApplyInteraction_Inner` (NPC.cs:81018).
 #[inline]
 pub fn apply_interaction_inner<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: i32, mut local_only: bool) {
     if local_only {
@@ -74384,7 +74384,7 @@ pub fn apply_interaction_inner<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut play
     }
 }
 
-/// `NPC.ApplyTileCollision` (NPC.cs:93934).
+/// `NPC.ApplyTileCollision` (NPC.cs:93935).
 #[inline]
 pub fn apply_tile_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut fall: bool, mut c_position: Vector2, mut c_width: i32, mut c_height: i32) {
     if (this.type_.get() == 72i32) {
@@ -74400,7 +74400,7 @@ pub fn apply_tile_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut fall: b
     }
 }
 
-/// `NPC.AttemptToConvertNPCToEvil` (NPC.cs:93231).
+/// `NPC.AttemptToConvertNPCToEvil` (NPC.cs:93232).
 #[inline]
 pub fn attempt_to_convert_npc_to_evil<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut crimson: bool) {
     if (((((this.type_.get() == 46i32) || (this.type_.get() == 303i32)) || (this.type_.get() == 337i32)) || (this.type_.get() == 443i32))
@@ -74441,7 +74441,7 @@ pub fn banner_id_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
     return this.type_.get();
 }
 
-/// `NPC.BeHurtByOtherNPC` (NPC.cs:93769).
+/// `NPC.BeHurtByOtherNPC` (NPC.cs:93770).
 pub fn be_hurt_by_other_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut npc_index: i32, mut that_npc: Ref<npc::Object>) {
     let mut num: i32 = 30i32;
     if (this.type_.get() == 548i32) {
@@ -74471,7 +74471,7 @@ pub fn be_hurt_by_other_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut npc_ind
     }
 }
 
-/// `NPC.BigMimicSpawnSmoke` (NPC.cs:78446).
+/// `NPC.BigMimicSpawnSmoke` (NPC.cs:78447).
 pub fn big_mimic_spawn_smoke<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (g.main.net_mode.get() == 2i32) {
         net_message::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 4.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
@@ -74532,7 +74532,7 @@ pub fn big_mimic_spawn_smoke<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.BigMimicSummonCheck` (NPC.cs:78469).
+/// `NPC.BigMimicSummonCheck` (NPC.cs:78470).
 pub fn big_mimic_summon_check<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut user: Ref<player::Object>) -> bool {
     if ((g.main.net_mode.get() == 1i32) || !g.main.hard_mode.get()) {
         return false;
@@ -74634,7 +74634,7 @@ pub fn big_mimic_summon_check<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut user: 
     return false;
 }
 
-/// `NPC.BloodNautilus_CallForHelp` (NPC.cs:48052).
+/// `NPC.BloodNautilus_CallForHelp` (NPC.cs:48053).
 pub fn blood_nautilus_call_for_help<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (((((g.main.net_mode.get() == 1i32) || !unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().active.get())
         || unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().dead.get())
@@ -74703,7 +74703,7 @@ pub fn blood_nautilus_call_for_help<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.BloodNautilus_GetMouthPositionAndRotation` (NPC.cs:67277).
+/// `NPC.BloodNautilus_GetMouthPositionAndRotation` (NPC.cs:67278).
 #[inline]
 pub fn blood_nautilus_get_mouth_position_and_rotation<'a>(g: &'a Gen, this: &Ref<npc::Object>, mouth_position: &mut Vector2, mouth_direction: &mut Vector2) {
     let mut num: f32 = (this.rotation.get() + (0.47123894f32 * (this.sprite_direction.get() as f32)));
@@ -74714,7 +74714,7 @@ pub fn blood_nautilus_get_mouth_position_and_rotation<'a>(g: &'a Gen, this: &Ref
     (*mouth_position) = Vector2::op_addition(npc::entity_get_center(g, this), Vector2::op_multiply_vector2_f32((*mouth_direction), 50.0f32));
 }
 
-/// `NPC.Boss_CanShootExtraAt` (NPC.cs:47536).
+/// `NPC.Boss_CanShootExtraAt` (NPC.cs:47537).
 #[inline]
 pub fn boss_can_shoot_extra_at<'a>(
     g: &'a Gen,
@@ -74741,7 +74741,7 @@ pub fn boss_can_shoot_extra_at<'a>(
     return true;
 }
 
-/// `NPC.BuildKingSlimeTeleportCache` (NPC.cs:43564).
+/// `NPC.BuildKingSlimeTeleportCache` (NPC.cs:43565).
 #[inline]
 pub fn build_king_slime_teleport_cache<'a>(
     g: &'a Gen,
@@ -74799,7 +74799,7 @@ pub fn busy_with_any_invasion_of_sorts<'a>(g: &'a Gen) -> bool {
     return true;
 }
 
-/// `NPC.CanAnyPlayerSeeThisTile` (NPC.cs:43909).
+/// `NPC.CanAnyPlayerSeeThisTile` (NPC.cs:43910).
 #[inline]
 pub fn can_any_player_see_this_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     let mut num: i32 = 32i32;
@@ -74823,13 +74823,13 @@ pub fn can_any_player_see_this_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> b
     return false;
 }
 
-/// `NPC.CanApplyHunterPotionEffects` (NPC.cs:92318).
+/// `NPC.CanApplyHunterPotionEffects` (NPC.cs:92319).
 #[inline]
 pub fn can_apply_hunter_potion_effects<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return main::get_scene_metrics(g).perspective_player.get().detect_creature.get();
 }
 
-/// `NPC.CanBeChasedBy` (NPC.cs:91304).
+/// `NPC.CanBeChasedBy` (NPC.cs:91305).
 #[inline]
 pub fn can_be_chased_by<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut attacker: Any, mut ignore_dont_take_damage: bool) -> bool {
     if ((((this.active.get() && this.chaseable.get()) && (this.life_max.get() > 5i32)) && (!this.dont_take_damage.get() | ignore_dont_take_damage))
@@ -74842,7 +74842,7 @@ pub fn can_be_chased_by<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut attacker: A
     return false;
 }
 
-/// `NPC.CanReflectProjectile` (NPC.cs:67266).
+/// `NPC.CanReflectProjectile` (NPC.cs:67267).
 #[inline]
 pub fn can_reflect_projectile<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut proj: Ref<projectile::Object>) -> bool {
     let mut result: bool = projectile::entity_get_hitbox(g, &proj).intersects_rectangle(npc::entity_get_hitbox(g, this));
@@ -74853,7 +74853,7 @@ pub fn can_reflect_projectile<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut proj:
     return result;
 }
 
-/// `NPC.CanReleaseNPCs` (NPC.cs:81052).
+/// `NPC.CanReleaseNPCs` (NPC.cs:81053).
 pub fn can_release_np_cs<'a>(g: &'a Gen, mut who: i32) -> bool {
     let mut num: f32 = 0.7f32;
     if (g.main.net_mode.get() != 1i32) {
@@ -74890,7 +74890,7 @@ pub fn can_release_np_cs<'a>(g: &'a Gen, mut who: i32) -> bool {
     return false;
 }
 
-/// `NPC.CanShowHomelessText` (NPC.cs:96456).
+/// `NPC.CanShowHomelessText` (NPC.cs:96457).
 #[inline]
 pub fn can_show_homeless_text<'a>(g: &'a Gen, mut npc_index: i32) -> bool {
     let _ = main::get_local_player(g);
@@ -74904,7 +74904,7 @@ pub fn can_show_homeless_text<'a>(g: &'a Gen, mut npc_index: i32) -> bool {
     return false;
 }
 
-/// `NPC.CatchNPC` (NPC.cs:80873).
+/// `NPC.CatchNPC` (NPC.cs:80874).
 pub fn catch_npc<'a>(g: &'a Gen, mut i: i32, mut who: i32) {
     if (!unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() || ((unsafe { g.main.npc.r() }.at((i) as usize).get().catch_item.get() as i32) <= 0i32))
     {
@@ -74951,7 +74951,7 @@ pub fn catch_npc<'a>(g: &'a Gen, mut i: i32, mut who: i32) {
     }
 }
 
-/// `NPC.CheckActive` (NPC.cs:78849).
+/// `NPC.CheckActive` (NPC.cs:78850).
 pub fn check_active<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (this.active.get() && !crate::mods::may_leave(g, this.clone())) {
         return;
@@ -75065,7 +75065,7 @@ pub fn check_active<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.CheckActive_WormSegments` (NPC.cs:78963).
+/// `NPC.CheckActive_WormSegments` (NPC.cs:78964).
 #[inline]
 pub fn check_active_worm_segments<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (this.ai_style.get() != 6i32) {
@@ -75086,7 +75086,7 @@ pub fn check_active_worm_segments<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.checkArmorPenetration` (NPC.cs:82137).
+/// `NPC.checkArmorPenetration` (NPC.cs:82138).
 #[inline]
 pub fn check_armor_penetration<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut armor_penetration: i32, mut armor_penetration_percent: f32) -> i32 {
     if this.ichor.get() {
@@ -75108,7 +75108,7 @@ pub fn check_armor_penetration<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut armo
     return (armor_penetration / 2i32);
 }
 
-/// `NPC.checkDead` (NPC.cs:78995).
+/// `NPC.checkDead` (NPC.cs:78996).
 pub fn check_dead<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (((this.active.get() && (this.life.get() <= 0i32)) && ((this.real_life.get() < 0i32) || (this.real_life.get() == this.who_am_i.get())))
         && !crate::mods::may_die(g, this.clone()))
@@ -75401,7 +75401,7 @@ pub fn check_dead<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.CheckDialogue` (NPC.cs:91799).
+/// `NPC.CheckDialogue` (NPC.cs:91800).
 #[inline]
 pub fn check_dialogue<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (g.main.net_mode.get() != 2i32) {
@@ -75419,7 +75419,7 @@ pub fn check_dialogue<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.CheckDrowning` (NPC.cs:96553).
+/// `NPC.CheckDrowning` (NPC.cs:96554).
 pub fn check_drowning<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut flag: bool = collision::drown_collision(g, this.position.get(), this.width.get(), this.height.get(), 1.0f32, false);
     if (g.main.net_mode.get() != 1i32) {
@@ -75476,7 +75476,7 @@ pub fn check_drowning<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.CheckLifeRegen` (NPC.cs:93803).
+/// `NPC.CheckLifeRegen` (NPC.cs:93804).
 #[inline]
 pub fn check_life_regen<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (this.life.get() < this.life_max.get()) {
@@ -75502,7 +75502,7 @@ pub fn check_life_regen<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.CheckProgressFrostMoon` (NPC.cs:79409).
+/// `NPC.CheckProgressFrostMoon` (NPC.cs:79410).
 pub fn check_progress_frost_moon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if !g.main.snow_moon.get() {
         return;
@@ -75648,7 +75648,7 @@ pub fn check_progress_frost_moon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.CheckProgressPumpkinMoon` (NPC.cs:79552).
+/// `NPC.CheckProgressPumpkinMoon` (NPC.cs:79553).
 pub fn check_progress_pumpkin_moon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if !g.main.pumpkin_moon.get() {
         return;
@@ -75977,13 +75977,13 @@ pub fn clear_found_active_np_cs<'a>(g: &'a Gen) {
     }
 }
 
-/// `NPC.ClearTarget` (NPC.cs:43406).
+/// `NPC.ClearTarget` (NPC.cs:43407).
 #[inline]
 pub fn clear_target<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.target.set(255i32);
 }
 
-/// `NPC.Collision_DecideFallThroughPlatforms` (NPC.cs:94241).
+/// `NPC.Collision_DecideFallThroughPlatforms` (NPC.cs:94242).
 pub fn collision_decide_fall_through_platforms<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     let mut result: bool = false;
     if ((((((((((this.type_.get() == 2i32) || (this.type_.get() == (-43i32))) || (this.type_.get() == 190i32)) || (this.type_.get() == 191i32))
@@ -76109,7 +76109,7 @@ pub fn collision_decide_fall_through_platforms<'a>(g: &'a Gen, this: &Ref<npc::O
     return result;
 }
 
-/// `NPC.Collision_LavaCollision` (NPC.cs:94639).
+/// `NPC.Collision_LavaCollision` (NPC.cs:94640).
 #[inline]
 pub fn collision_lava_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     let mut flag: bool = collision::lava_collision(g, this.position.get(), this.width.get(), this.height.get());
@@ -76133,7 +76133,7 @@ pub fn collision_lava_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool
     return flag;
 }
 
-/// `NPC.Collision_MoveBlazingWheel` (NPC.cs:94099).
+/// `NPC.Collision_MoveBlazingWheel` (NPC.cs:94100).
 #[inline]
 pub fn collision_move_blazing_wheel<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut vector: Vector2 =
@@ -76145,13 +76145,13 @@ pub fn collision_move_blazing_wheel<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.velocity.set(collision::no_slope_collision(g, vector, this.velocity.get(), num, num2, true, true));
 }
 
-/// `NPC.Collision_MoveNormal` (NPC.cs:94047).
+/// `NPC.Collision_MoveNormal` (NPC.cs:94048).
 #[inline]
 pub fn collision_move_normal<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut fall: bool, mut c_position: Vector2, mut c_width: i32, mut c_height: i32) {
     this.velocity.set(collision::tile_collision(g, c_position, this.velocity.get(), c_width, c_height, fall, fall, 1i32, false, false, true));
 }
 
-/// `NPC.Collision_MoveSandshark` (NPC.cs:94052).
+/// `NPC.Collision_MoveSandshark` (NPC.cs:94053).
 #[inline]
 pub fn collision_move_sandshark<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut fall: bool, mut c_position: Vector2, mut c_width: i32, mut c_height: i32) {
     if !g.main.remix_world.get() {
@@ -76169,7 +76169,7 @@ pub fn collision_move_sandshark<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut fal
     }
 }
 
-/// `NPC.Collision_MoveSlopesAndStairFall` (NPC.cs:93958).
+/// `NPC.Collision_MoveSlopesAndStairFall` (NPC.cs:93959).
 pub fn collision_move_slopes_and_stair_fall<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut fall: bool) {
     if fall {
         this.stair_fall.set(true);
@@ -76252,7 +76252,7 @@ pub fn collision_move_slopes_and_stair_fall<'a>(g: &'a Gen, this: &Ref<npc::Obje
     this.position.set(Vector2::op_addition(this.position.get(), vector));
 }
 
-/// `NPC.Collision_MoveSnailOnSlopes` (NPC.cs:94028).
+/// `NPC.Collision_MoveSnailOnSlopes` (NPC.cs:94029).
 pub fn collision_move_snail_on_slopes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut vector: Vector4 =
         collision::slope_collision(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get(), g.npc.gravity.get(), false, false);
@@ -76297,7 +76297,7 @@ pub fn collision_move_snail_on_slopes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.Collision_MoveSolarSroller` (NPC.cs:94060).
+/// `NPC.Collision_MoveSolarSroller` (NPC.cs:94061).
 pub fn collision_move_solar_sroller<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut fall: bool, mut c_position: Vector2, mut c_width: i32, mut c_height: i32) {
     this.velocity.set(collision::tile_collision(g, c_position, this.velocity.get(), c_width, c_height, fall, fall, 1i32, false, false, true));
     if ((unsafe { this.ai.r() }.at((0i32) as usize).get() != 6.0f32) || !Vector2::op_inequality(this.velocity.get(), this.old_velocity.get())) {
@@ -76333,7 +76333,7 @@ pub fn collision_move_solar_sroller<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut
     }
 }
 
-/// `NPC.Collision_MoveStardustCell` (NPC.cs:94083).
+/// `NPC.Collision_MoveStardustCell` (NPC.cs:94084).
 #[inline]
 pub fn collision_move_stardust_cell<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut fall: bool, mut c_position: Vector2, mut c_width: i32, mut c_height: i32) {
     this.velocity.set(collision::tile_collision(g, c_position, this.velocity.get(), c_width, c_height, fall, fall, 1i32, false, false, true));
@@ -76359,7 +76359,7 @@ pub fn collision_move_stardust_cell<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut
     }
 }
 
-/// `NPC.Collision_MoveWhileDry` (NPC.cs:93915).
+/// `NPC.Collision_MoveWhileDry` (NPC.cs:93916).
 #[inline]
 pub fn collision_move_while_dry<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if g.collision.up.get() {
@@ -76382,7 +76382,7 @@ pub fn collision_move_while_dry<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
 }
 
-/// `NPC.Collision_MoveWhileWet` (NPC.cs:94109).
+/// `NPC.Collision_MoveWhileWet` (NPC.cs:94110).
 #[inline]
 pub fn collision_move_while_wet<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut old_dry_velocity: Vector2, mut slowdown: f32) {
     if g.collision.up.get() {
@@ -76408,7 +76408,7 @@ pub fn collision_move_while_wet<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut old
     this.position.set(Vector2::op_addition(this.position.get(), vector));
 }
 
-/// `NPC.Collision_WalkDownSlopes` (NPC.cs:94666).
+/// `NPC.Collision_WalkDownSlopes` (NPC.cs:94667).
 pub fn collision_walk_down_slopes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let _ = this.velocity.get();
     let mut vector: Vector4 = collision::walk_down_slope(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get(), g.npc.gravity.get());
@@ -76442,7 +76442,7 @@ pub fn collision_walk_down_slopes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.Collision_WaterCollision` (NPC.cs:94376).
+/// `NPC.Collision_WaterCollision` (NPC.cs:94377).
 pub fn collision_water_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut lava: bool) -> bool {
     let mut flag: bool = false;
     if (((((((((this.type_.get() == 690i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32)) || (this.type_.get() == 72i32))
@@ -77040,7 +77040,7 @@ pub fn collision_water_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut la
     return lava;
 }
 
-/// `NPC.ConveyorBeltCollision` (NPC.cs:93906).
+/// `NPC.ConveyorBeltCollision` (NPC.cs:93907).
 #[inline]
 pub fn conveyor_belt_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if ((this.town_npc.get() || ((this.life_max.get() == 5i32) && (this.damage.get() == 0i32)))
@@ -77051,7 +77051,7 @@ pub fn conveyor_belt_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool 
     return false;
 }
 
-/// `NPC.CopyInteractions` (NPC.cs:51522).
+/// `NPC.CopyInteractions` (NPC.cs:51523).
 #[inline]
 pub fn copy_interactions<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut npc: Ref<npc::Object>) {
     {
@@ -77065,7 +77065,7 @@ pub fn copy_interactions<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut npc: Ref<n
     this.interacted_with_player_locally.set(npc.interacted_with_player_locally.get());
 }
 
-/// `NPC.CountKillForAchievements` (NPC.cs:80815).
+/// `NPC.CountKillForAchievements` (NPC.cs:80816).
 #[inline]
 pub fn count_kill_for_achievements<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     match this.type_.get() {
@@ -77090,7 +77090,7 @@ pub fn count_kill_for_achievements<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.CountKillForBannersAndDropThem` (NPC.cs:80792).
+/// `NPC.CountKillForBannersAndDropThem` (NPC.cs:80793).
 #[inline]
 pub fn count_kill_for_banners_and_drop_them<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if !npc::excluded_from_death_tally(g, this) {
@@ -77102,7 +77102,7 @@ pub fn count_kill_for_banners_and_drop_them<'a>(g: &'a Gen, this: &Ref<npc::Obje
     }
 }
 
-/// `NPC.CountNPCS` (NPC.cs:91106).
+/// `NPC.CountNPCS` (NPC.cs:91107).
 #[inline]
 pub fn count_npcs<'a>(g: &'a Gen, mut type_: i32) -> i32 {
     let mut num: i32 = 0i32;
@@ -77118,7 +77118,7 @@ pub fn count_npcs<'a>(g: &'a Gen, mut type_: i32) -> i32 {
     return num;
 }
 
-/// `NPC.CreateBrickBoxForWallOfFlesh` (NPC.cs:80003).
+/// `NPC.CreateBrickBoxForWallOfFlesh` (NPC.cs:80004).
 pub fn create_brick_box_for_wall_of_flesh<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32);
     let mut num2: i32 = (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32);
@@ -77148,7 +77148,7 @@ pub fn create_brick_box_for_wall_of_flesh<'a>(g: &'a Gen, this: &Ref<npc::Object
     }
 }
 
-/// `NPC.CurrentlyShimmerTransparent` (NPC.cs:92294).
+/// `NPC.CurrentlyShimmerTransparent` (NPC.cs:92295).
 #[inline]
 pub fn currently_shimmer_transparent<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if (this.shimmer_transparency.get() > 0.0f32) {
@@ -77160,7 +77160,7 @@ pub fn currently_shimmer_transparent<'a>(g: &'a Gen, this: &Ref<npc::Object>) ->
     return false;
 }
 
-/// `NPC.DelBuff` (NPC.cs:91276).
+/// `NPC.DelBuff` (NPC.cs:91277).
 #[inline]
 pub fn del_buff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut buff_index: i32, mut quiet: bool) {
     unsafe { this.buff_time.r() }.at((buff_index) as usize).set(0i32);
@@ -77188,7 +77188,7 @@ pub fn del_buff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut buff_index: i32, mu
     }
 }
 
-/// `NPC.DespawnEncouragement_AIStyle2_FloatingEye_IsDiscouraged` (NPC.cs:53363).
+/// `NPC.DespawnEncouragement_AIStyle2_FloatingEye_IsDiscouraged` (NPC.cs:53364).
 #[inline]
 pub fn despawn_encouragement_ai_style2_floating_eye_is_discouraged<'a>(g: &'a Gen, mut npc_id: i32, mut npc_position: Vector2, mut target: i32) -> bool {
     if ((!player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((target) as usize).get()) && main::is_it_day(g))
@@ -77205,7 +77205,7 @@ pub fn despawn_encouragement_ai_style2_floating_eye_is_discouraged<'a>(g: &'a Ge
     return false;
 }
 
-/// `NPC.DespawnEncouragement_AIStyle3_Fighters_CanBeBusyWithAction` (NPC.cs:61026).
+/// `NPC.DespawnEncouragement_AIStyle3_Fighters_CanBeBusyWithAction` (NPC.cs:61027).
 #[inline]
 pub fn despawn_encouragement_ai_style3_fighters_can_be_busy_with_action<'a>(g: &'a Gen, mut npc_id: i32) -> bool {
     if ((((((((((((((((((((((((((((npc_id != 110i32) && (npc_id != 111i32)) && (npc_id != 206i32)) && (npc_id != 216i32))
@@ -77239,7 +77239,7 @@ pub fn despawn_encouragement_ai_style3_fighters_can_be_busy_with_action<'a>(g: &
     return true;
 }
 
-/// `NPC.DespawnEncouragement_AIStyle3_Fighters_NotDiscouraged` (NPC.cs:60994).
+/// `NPC.DespawnEncouragement_AIStyle3_Fighters_NotDiscouraged` (NPC.cs:60995).
 #[inline]
 pub fn despawn_encouragement_ai_style3_fighters_not_discouraged<'a>(
     g: &'a Gen,
@@ -77332,7 +77332,7 @@ pub fn discourage_despawn<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut despawn_t
     this.despawn_encouraged.set(false);
 }
 
-/// `NPC.DoDeathEvents` (NPC.cs:80164).
+/// `NPC.DoDeathEvents` (NPC.cs:80165).
 pub fn do_death_events<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_player: Ref<player::Object>) {
     npc::do_death_events_advance_slime_rain(g, this, closest_player.clone());
     npc::do_death_events_summon_dungeon_spirit(g, this, closest_player.clone());
@@ -77801,7 +77801,7 @@ pub fn do_death_events<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_play
     }
 }
 
-/// `NPC.DoDeathEvents_AdvanceSlimeRain` (NPC.cs:80047).
+/// `NPC.DoDeathEvents_AdvanceSlimeRain` (NPC.cs:80048).
 #[inline]
 pub fn do_death_events_advance_slime_rain<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_player: Ref<player::Object>) {
     if ((g.main.slime_rain.get() && unsafe { g.main.slime_rain_npc.r() }.at((this.type_.get()) as usize).get()) && !npc::any_np_cs(g, 50i32)) {
@@ -77817,7 +77817,7 @@ pub fn do_death_events_advance_slime_rain<'a>(g: &'a Gen, this: &Ref<npc::Object
     }
 }
 
-/// `NPC.DoDeathEvents_BeforeLoot` (NPC.cs:79882).
+/// `NPC.DoDeathEvents_BeforeLoot` (NPC.cs:79883).
 #[inline]
 pub fn do_death_events_before_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_player: Ref<player::Object>) {
     let mut num: i32 = this.type_.get();
@@ -77827,7 +77827,7 @@ pub fn do_death_events_before_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut 
     }
 }
 
-/// `NPC.DoDeathEvents_CelebrateBossDeath` (NPC.cs:79985).
+/// `NPC.DoDeathEvents_CelebrateBossDeath` (NPC.cs:79986).
 #[inline]
 pub fn do_death_events_celebrate_boss_death<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc_damage_tracker::boss_killed(g, this.clone());
@@ -77856,7 +77856,7 @@ pub fn do_death_events_celebrate_boss_death<'a>(g: &'a Gen, this: &Ref<npc::Obje
     }
 }
 
-/// `NPC.DoDeathEvents_DropBossPotionsAndHearts` (NPC.cs:79912).
+/// `NPC.DoDeathEvents_DropBossPotionsAndHearts` (NPC.cs:79913).
 pub fn do_death_events_drop_boss_potions_and_hearts<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut stack: i32 = g.rand().next_i32_i32(5i32, 16i32);
     let mut num: i32 = 28i32;
@@ -77947,7 +77947,7 @@ pub fn do_death_events_drop_boss_potions_and_hearts<'a>(g: &'a Gen, this: &Ref<n
     }
 }
 
-/// `NPC.DoDeathEvents_SummonDungeonSpirit` (NPC.cs:80031).
+/// `NPC.DoDeathEvents_SummonDungeonSpirit` (NPC.cs:80032).
 #[inline]
 pub fn do_death_events_summon_dungeon_spirit<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_player: Ref<player::Object>) {
     if (((((((this.life_max.get() > 100i32) && (this.type_.get() != 288i32)) && (this.value.get() > 0.0f32)) && npc::get_has_player_target(g, this))
@@ -77987,7 +77987,7 @@ pub fn do_death_events_summon_dungeon_spirit<'a>(g: &'a Gen, this: &Ref<npc::Obj
     }
 }
 
-/// `NPC.DoesntDespawnToInactivity` (NPC.cs:78743).
+/// `NPC.DoesntDespawnToInactivity` (NPC.cs:78744).
 #[inline]
 pub fn doesnt_despawn_to_inactivity<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     match this.type_.get() {
@@ -78013,13 +78013,13 @@ pub fn doesnt_despawn_to_inactivity<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> 
     return false;
 }
 
-/// `NPC.DoesntDespawnToInactivityAndCountsNPCSlots` (NPC.cs:78738).
+/// `NPC.DoesntDespawnToInactivityAndCountsNPCSlots` (NPC.cs:78739).
 #[inline]
 pub fn doesnt_despawn_to_inactivity_and_counts_npc_slots<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return (this.type_.get() == 668i32);
 }
 
-/// `NPC.DropEoWLoot` (NPC.cs:79378).
+/// `NPC.DropEoWLoot` (NPC.cs:79379).
 #[inline]
 pub fn drop_eo_w_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut from_check_dead: bool) {
     let mut flag: bool = true;
@@ -78043,7 +78043,7 @@ pub fn drop_eo_w_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut from_check_de
     npc::npc_loot(g, this);
 }
 
-/// `NPC.DropTombstoneTownNPC` (NPC.cs:79233).
+/// `NPC.DropTombstoneTownNPC` (NPC.cs:79234).
 #[inline]
 pub fn drop_tombstone_town_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut death_text: Str) {
     if (g.main.net_mode.get() != 1i32) {
@@ -78212,7 +78212,7 @@ pub fn entity_set_size<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut value: Vecto
     this.height().set(i32_f64((value.y as f64)));
 }
 
-/// `NPC.ExcludedFromDeathTally` (NPC.cs:80775).
+/// `NPC.ExcludedFromDeathTally` (NPC.cs:80776).
 #[inline]
 pub fn excluded_from_death_tally<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if (this.net_id.get() < 0i32) {
@@ -78227,14 +78227,14 @@ pub fn excluded_from_death_tally<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> boo
     return true;
 }
 
-/// `NPC.FaceTarget` (NPC.cs:78598).
+/// `NPC.FaceTarget` (NPC.cs:78599).
 #[inline]
 pub fn face_target<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.direction.set((if !((this.target_rect.get().center().x as f32) < npc::entity_get_center(g, this).x) { 1i32 } else { (-1i32) }));
     this.direction_y.set((if !((this.target_rect.get().center().y as f32) < npc::entity_get_center(g, this).y) { 1i32 } else { (-1i32) }));
 }
 
-/// `NPC.FairyEffects` (NPC.cs:49235).
+/// `NPC.FairyEffects` (NPC.cs:49236).
 pub fn fairy_effects<'a>(g: &'a Gen, mut position: Vector2, mut type_: i32) {
     let mut value: Color = Color::hot_pink();
     let mut value2: Color = Color::light_pink();
@@ -78276,7 +78276,7 @@ pub fn fairy_effects<'a>(g: &'a Gen, mut position: Vector2, mut type_: i32) {
     crate::effects::sound_near(g, &g.sound_id.item4.get(), i32_f64((position.x as f64)), i32_f64((position.y as f64)), 0.0f32, 1.0f32);
 }
 
-/// `NPC.FindBuffIndex` (NPC.cs:91184).
+/// `NPC.FindBuffIndex` (NPC.cs:91185).
 #[inline]
 pub fn find_buff_index<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32) -> i32 {
     if unsafe { this.buff_immune.r() }.at((type_) as usize).get() {
@@ -78294,7 +78294,7 @@ pub fn find_buff_index<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32) 
     return (-1i32);
 }
 
-/// `NPC.FindCattailTop` (NPC.cs:81165).
+/// `NPC.FindCattailTop` (NPC.cs:81166).
 pub fn find_cattail_top<'a>(g: &'a Gen, mut land_x: i32, mut land_y: i32, cattail_x: &mut i32, cattail_y: &mut i32) -> bool {
     (*cattail_x) = land_x;
     (*cattail_y) = land_y;
@@ -78328,14 +78328,14 @@ pub fn find_cattail_top<'a>(g: &'a Gen, mut land_x: i32, mut land_y: i32, cattai
     return false;
 }
 
-/// `NPC.FindClosestPlayer` (NPC.cs:78402).
+/// `NPC.FindClosestPlayer` (NPC.cs:78403).
 #[inline]
 pub fn find_closest_player<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
     let mut distance_to_player: f32 = Default::default();
     return npc::find_closest_player_ref_f32(g, this, &mut distance_to_player);
 }
 
-/// `NPC.FindClosestPlayer` (NPC.cs:78408).
+/// `NPC.FindClosestPlayer` (NPC.cs:78409).
 pub fn find_closest_player_ref_f32<'a>(g: &'a Gen, this: &Ref<npc::Object>, distance_to_player: &mut f32) -> i32 {
     let mut center: Vector2 = npc::entity_get_center(g, this);
     let mut num: f32 = 3.4028235e38f32;
@@ -78374,7 +78374,7 @@ pub fn find_closest_player_ref_f32<'a>(g: &'a Gen, this: &Ref<npc::Object>, dist
     return num2;
 }
 
-/// `NPC.FindFirstNPC` (NPC.cs:91155).
+/// `NPC.FindFirstNPC` (NPC.cs:91156).
 #[inline]
 pub fn find_first_npc<'a>(g: &'a Gen, mut type_: i32) -> i32 {
     {
@@ -78389,7 +78389,7 @@ pub fn find_first_npc<'a>(g: &'a Gen, mut type_: i32) -> i32 {
     return (-1i32);
 }
 
-/// `NPC.FindFrame` (NPC.cs:67547).
+/// `NPC.FindFrame` (NPC.cs:67548).
 pub fn find_frame<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let _mark = crate::tell::frame(g, this);
     {
@@ -93642,25 +93642,25 @@ pub fn find_frame<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.FindFrame_Deerclops_GetAttack1Frame` (NPC.cs:78334).
+/// `NPC.FindFrame_Deerclops_GetAttack1Frame` (NPC.cs:78335).
 #[inline]
 pub fn find_frame_deerclops_get_attack1_frame<'a>(g: &'a Gen, mut sequence_frame: i32) -> i32 {
     return npc::find_frame_from_sequence(g, sequence_frame, g.npc.deerclops_attack1_frames.get());
 }
 
-/// `NPC.FindFrame_Deerclops_GetAttack2Frame` (NPC.cs:78339).
+/// `NPC.FindFrame_Deerclops_GetAttack2Frame` (NPC.cs:78340).
 #[inline]
 pub fn find_frame_deerclops_get_attack2_frame<'a>(g: &'a Gen, mut sequence_frame: i32) -> i32 {
     return npc::find_frame_from_sequence(g, sequence_frame, g.npc.deerclops_attack2_frames.get());
 }
 
-/// `NPC.FindFrame_Deerclops_GetAttack3Frame` (NPC.cs:78344).
+/// `NPC.FindFrame_Deerclops_GetAttack3Frame` (NPC.cs:78345).
 #[inline]
 pub fn find_frame_deerclops_get_attack3_frame<'a>(g: &'a Gen, mut sequence_frame: i32) -> i32 {
     return npc::find_frame_from_sequence(g, sequence_frame, g.npc.deerclops_attack3_frames.get());
 }
 
-/// `NPC.FindFrame_FromSequence` (NPC.cs:78324).
+/// `NPC.FindFrame_FromSequence` (NPC.cs:78325).
 #[inline]
 pub fn find_frame_from_sequence<'a>(g: &'a Gen, mut sequence_frame: i32, mut frames: Arr<i32>) -> i32 {
     let mut num: i32 = sequence_frame;
@@ -93670,7 +93670,7 @@ pub fn find_frame_from_sequence<'a>(g: &'a Gen, mut sequence_frame: i32, mut fra
     return frames.at((num) as usize).get();
 }
 
-/// `NPC.FishTransformationDuringRain` (NPC.cs:94207).
+/// `NPC.FishTransformationDuringRain` (NPC.cs:94208).
 pub fn fish_transformation_during_rain<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (g.main.net_mode.get() == 1i32) {
         return;
@@ -93718,7 +93718,7 @@ pub fn fish_transformation_during_rain<'a>(g: &'a Gen, this: &Ref<npc::Object>) 
     }
 }
 
-/// `NPC.GetActivePlayerCount` (NPC.cs:18535).
+/// `NPC.GetActivePlayerCount` (NPC.cs:18536).
 #[inline]
 pub fn get_active_player_count<'a>(g: &'a Gen) -> i32 {
     if (g.main.net_mode.get() == 0i32) {
@@ -93817,7 +93817,7 @@ pub fn get_attack_damage_scaled_by_difficulty<'a>(g: &'a Gen, this: &Ref<npc::Ob
     );
 }
 
-/// `NPC.GetAvailableAmountOfNPCsToSpawnUpToSlot` (NPC.cs:81624).
+/// `NPC.GetAvailableAmountOfNPCsToSpawnUpToSlot` (NPC.cs:81625).
 #[inline]
 pub fn get_available_amount_of_np_cs_to_spawn_up_to_slot<'a>(g: &'a Gen, mut amount_we_want: i32, mut highest_npc_slot_index_we_will_pick: i32) -> i32 {
     if (amount_we_want <= 0i32) {
@@ -93839,7 +93839,7 @@ pub fn get_available_amount_of_np_cs_to_spawn_up_to_slot<'a>(g: &'a Gen, mut amo
     return num;
 }
 
-/// `NPC.GetAvailableNPCSlot` (NPC.cs:81786).
+/// `NPC.GetAvailableNPCSlot` (NPC.cs:81787).
 pub fn get_available_npc_slot<'a>(g: &'a Gen, mut type_: i32, mut start_index: i32) -> i32 {
     type_ = npcid::from_net_id(g, type_);
     let mut b: bool = unsafe { g.npcid_sets.search_spawn_slots_in_reverse.r() }.at((type_) as usize).get();
@@ -93879,7 +93879,7 @@ pub fn get_available_npc_slot<'a>(g: &'a Gen, mut type_: i32, mut start_index: i
     return (-1i32);
 }
 
-/// `NPC.GetBalance` (NPC.cs:18519).
+/// `NPC.GetBalance` (NPC.cs:18520).
 #[inline]
 pub fn get_balance<'a>(g: &'a Gen) -> f32 {
     let mut balance: f32 = Default::default();
@@ -93887,13 +93887,13 @@ pub fn get_balance<'a>(g: &'a Gen) -> f32 {
     return balance;
 }
 
-/// `NPC.GetBestiaryCreditId` (NPC.cs:96795).
+/// `NPC.GetBestiaryCreditId` (NPC.cs:96796).
 #[inline]
 pub fn get_bestiary_credit_id<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
     return g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&this.net_id.get());
 }
 
-/// `NPC.GetBirdFlightRecommendation` (NPC.cs:49268).
+/// `NPC.GetBirdFlightRecommendation` (NPC.cs:49269).
 #[inline]
 pub fn get_bird_flight_recommendation<'a>(
     g: &'a Gen,
@@ -94007,13 +94007,13 @@ pub fn get_boss_head_texture_index<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i
     return result;
 }
 
-/// `NPC.GetBossSpawnSource` (NPC.cs:81645).
+/// `NPC.GetBossSpawnSource` (NPC.cs:81646).
 #[inline]
 pub fn get_boss_spawn_source<'a>(g: &'a Gen, mut target_player_index: i32) -> Ref<i_entity_source::Object> {
     return entity_source_boss_spawn::new(g, Entity::from(unsafe { g.main.player.r() }.at((target_player_index) as usize).get()));
 }
 
-/// `NPC.GetBrainOfCthuluCreepersCount` (NPC.cs:51541).
+/// `NPC.GetBrainOfCthuluCreepersCount` (NPC.cs:51542).
 #[inline]
 pub fn get_brain_of_cthulu_creepers_count<'a>(g: &'a Gen) -> i32 {
     if g.main.get_good_world.get() {
@@ -94040,7 +94040,7 @@ pub fn get_can_talk<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return false;
 }
 
-/// `NPC.GetChat` (NPC.cs:95093).
+/// `NPC.GetChat` (NPC.cs:95094).
 #[inline]
 pub fn get_chat<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
     let mut own: Str = crate::mods::chat(g, this.clone());
@@ -94053,7 +94053,7 @@ pub fn get_chat<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
     return own.clone();
 }
 
-/// `NPC.GetChatOfVanilla` (NPC.cs:95093).
+/// `NPC.GetChatOfVanilla` (NPC.cs:95094).
 pub fn get_chat_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
     if !this.next_dialogue.get().is_null() {
         return conditional_dialogue::v_get_chat_and_clear_condition(g, &this.next_dialogue.get(), this.clone());
@@ -95094,7 +95094,7 @@ pub fn get_counts_as_a_critter<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool 
     return false;
 }
 
-/// `NPC.GetDestroyerSegmentsCount` (NPC.cs:51550).
+/// `NPC.GetDestroyerSegmentsCount` (NPC.cs:51551).
 #[inline]
 pub fn get_destroyer_segments_count<'a>(g: &'a Gen) -> i32 {
     if g.main.get_good_world.get() {
@@ -95115,7 +95115,7 @@ pub fn get_downed_any_pre_hardmode_boss<'a>(g: &'a Gen) -> bool {
     return true;
 }
 
-/// `NPC.GetDryadsBaneDamagePerSecond` (NPC.cs:93079).
+/// `NPC.GetDryadsBaneDamagePerSecond` (NPC.cs:93080).
 pub fn get_dryads_bane_damage_per_second<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
     let mut num: i32 = 4i32;
     let mut num2: f32 = 1.0f32;
@@ -95167,7 +95167,7 @@ pub fn get_dryads_bane_damage_per_second<'a>(g: &'a Gen, this: &Ref<npc::Object>
     return npc::get_attack_damage_for_town_npc(g, this, ((num as f32) * num2));
 }
 
-/// `NPC.GetEaterOfWorldsSegmentsCount` (NPC.cs:51532).
+/// `NPC.GetEaterOfWorldsSegmentsCount` (NPC.cs:51533).
 #[inline]
 pub fn get_eater_of_worlds_segments_count<'a>(g: &'a Gen) -> i32 {
     if !main::get_expert_mode(g) {
@@ -95176,7 +95176,7 @@ pub fn get_eater_of_worlds_segments_count<'a>(g: &'a Gen) -> i32 {
     return 70i32;
 }
 
-/// `NPC.GetFairyCircleOffset` (NPC.cs:49293).
+/// `NPC.GetFairyCircleOffset` (NPC.cs:49294).
 #[inline]
 pub fn get_fairy_circle_offset<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut elapsed_time: f32, mut circle_rotation: f32, mut circle_height: f32) -> Vector2 {
     return utils::rotated_by_vector2_f64_vector2(
@@ -95190,7 +95190,7 @@ pub fn get_fairy_circle_offset<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut elap
     );
 }
 
-/// `NPC.GetFairyTreasureCoords` (NPC.cs:49298).
+/// `NPC.GetFairyTreasureCoords` (NPC.cs:49299).
 pub fn get_fairy_treasure_coords<'a>(g: &'a Gen, this: &Ref<npc::Object>, treasure_coords: &mut Point) -> bool {
     (*treasure_coords) = Default::default();
     let mut point: Point = utils::to_tile_coordinates_vector2(g, npc::entity_get_center(g, this));
@@ -95339,7 +95339,7 @@ pub fn get_given_or_type_net_name<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> St
     return npc::get_given_net_name(g, this);
 }
 
-/// `NPC.getGoodAdjustments` (NPC.cs:17978).
+/// `NPC.getGoodAdjustments` (NPC.cs:17979).
 pub fn get_good_adjustments<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: f32 = this.scale.get();
     if (this.type_.get() == 13i32) {
@@ -95473,7 +95473,7 @@ pub fn get_has_valid_target<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return true;
 }
 
-/// `NPC.GetHurtByDebuff` (NPC.cs:93167).
+/// `NPC.GetHurtByDebuff` (NPC.cs:93168).
 #[inline]
 pub fn get_hurt_by_debuff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut amount: i32) {
     if (g.main.net_mode.get() != 1i32) {
@@ -95502,7 +95502,7 @@ pub fn get_hurt_by_debuff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut amount: i
     }
 }
 
-/// `NPC.GetHurtByOtherNPCs` (NPC.cs:93736).
+/// `NPC.GetHurtByOtherNPCs` (NPC.cs:93737).
 pub fn get_hurt_by_other_np_cs<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut acceptable_npci_ds: Arr<bool>) {
     if (((this.dont_take_damage.get() || this.dont_take_damage_from_hostiles.get()) || this.immortal.get())
         || (unsafe { g.npcid_sets.critter_that_can_turn_on_players.r() }.at((this.type_.get()) as usize).get() && (this.ai_style.get() == 3i32)))
@@ -95543,7 +95543,7 @@ pub fn get_hurt_by_other_np_cs<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut acce
     }
 }
 
-/// `NPC.GetImmuneTime` (NPC.cs:93831).
+/// `NPC.GetImmuneTime` (NPC.cs:93832).
 #[inline]
 pub fn get_immune_time<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut from_who: i32, mut time: i32) {
     if (from_who == (-1i32)) {
@@ -95592,13 +95592,13 @@ pub fn get_is_shimmer_variant<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return false;
 }
 
-/// `NPC.GetItemSource_Loot` (NPC.cs:92071).
+/// `NPC.GetItemSource_Loot` (NPC.cs:92072).
 #[inline]
 pub fn get_item_source_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_loot::new(g, Entity::from(this.clone()));
 }
 
-/// `NPC.GetItemSource_Misc` (NPC.cs:92026).
+/// `NPC.GetItemSource_Misc` (NPC.cs:92027).
 #[inline]
 pub fn get_item_source_misc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut item_source_id: i32) -> Ref<i_entity_source::Object> {
     return entity_source_by_item_source_id::new(g, Entity::from(this.clone()), item_source_id);
@@ -95631,7 +95631,7 @@ pub fn get_life_stats<'a>(g: &'a Gen, this: &Ref<npc::Object>, stat_life: &mut i
     }
 }
 
-/// `NPC.GetMagicAuraColor` (NPC.cs:53528).
+/// `NPC.GetMagicAuraColor` (NPC.cs:53529).
 #[inline]
 pub fn get_magic_aura_color<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Color {
     let mut result: Color = unsafe { g.npcid_sets.magic_aura_color.r() }.at((this.type_.get()) as usize).get();
@@ -95647,7 +95647,7 @@ pub fn get_magic_aura_color<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Color {
     return result;
 }
 
-/// `NPC.GetMechQueenCenter` (NPC.cs:51559).
+/// `NPC.GetMechQueenCenter` (NPC.cs:51560).
 #[inline]
 pub fn get_mech_queen_center<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Vector2 {
     if (npc::get_is_mech_queen_up(g) && (this.type_.get() == 127i32)) {
@@ -95656,7 +95656,7 @@ pub fn get_mech_queen_center<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Vector2
     return npc::entity_get_center(g, this);
 }
 
-/// `NPC.GetMeleeCollisionData` (NPC.cs:96608).
+/// `NPC.GetMeleeCollisionData` (NPC.cs:96609).
 pub fn get_melee_collision_data<'a>(
     g: &'a Gen,
     mut victim_hitbox: Rectangle,
@@ -95816,7 +95816,7 @@ pub fn get_melee_collision_data<'a>(
     }
 }
 
-/// `NPC.GetMoonEventPointScalar` (NPC.cs:79396).
+/// `NPC.GetMoonEventPointScalar` (NPC.cs:79397).
 #[inline]
 pub fn get_moon_event_point_scalar<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> f32 {
     if main::get_master_mode(g) {
@@ -95828,7 +95828,7 @@ pub fn get_moon_event_point_scalar<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> f
     return 1.0f32;
 }
 
-/// `NPC.GetMyBalance` (NPC.cs:18525).
+/// `NPC.GetMyBalance` (NPC.cs:18526).
 #[inline]
 pub fn get_my_balance<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> f32 {
     if (this.stats_are_scaled_for_this_many_players.get() <= 1i32) {
@@ -95899,7 +95899,7 @@ pub fn get_new_npc_name_inner<'a>(g: &'a Gen, mut npc_type: i32) -> Str {
     });
 }
 
-/// `NPC.GetNPCInvasionGroup` (NPC.cs:79261).
+/// `NPC.GetNPCInvasionGroup` (NPC.cs:79262).
 pub fn get_npc_invasion_group<'a>(g: &'a Gen, mut npc_id: i32) -> i32 {
     let mut result: i32 = 0i32;
     match npc_id {
@@ -95936,7 +95936,7 @@ pub fn get_opacity<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> f32 {
     return (1.0f32 - ((this.alpha.get() as f32) / 255.0f32));
 }
 
-/// `NPC.GetPartyHatColor` (NPC.cs:67498).
+/// `NPC.GetPartyHatColor` (NPC.cs:67499).
 #[inline]
 pub fn get_party_hat_color<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
     if (!npc::uses_party_hat(g, this) || npc::get_given_or_type_name(g, this).is_null_or_empty()) {
@@ -95960,7 +95960,7 @@ pub fn get_party_hat_color<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
     return num;
 }
 
-/// `NPC.GetPendingDamage` (NPC.cs:92012).
+/// `NPC.GetPendingDamage` (NPC.cs:92013).
 #[inline]
 pub fn get_pending_damage<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, damage: &mut i32, phase_change: &mut bool) {
     (*damage) = 0i32;
@@ -95977,7 +95977,7 @@ pub fn get_pending_damage<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, damage: &mu
     }
 }
 
-/// `NPC.GetPettingInfo` (NPC.cs:81847).
+/// `NPC.GetPettingInfo` (NPC.cs:81848).
 pub fn get_petting_info<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: Ref<player::Object>) -> player_petting_info::Struct {
     let mut num: i32 = (if (npc::entity_get_center(g, this).x > player::entity_get_center(g, &player).x) { 1i32 } else { (-1i32) });
     let mut num2: i32 = 36i32;
@@ -96008,7 +96008,7 @@ pub fn get_petting_info<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: Ref
     return player_petting_info::new_npc_vector2_bool(g, this.clone(), Vector2::new_f32_f32((((-num) * num2) as f32), 0.0f32), is_pet_small);
 }
 
-/// `NPC.getRect` (NPC.cs:91299).
+/// `NPC.getRect` (NPC.cs:91300).
 #[inline]
 pub fn get_rect<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Rectangle {
     return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
@@ -96036,7 +96036,7 @@ pub fn get_shield_strength_tower_max<'a>(g: &'a Gen) -> i32 {
     return num;
 }
 
-/// `NPC.GetShimmered` (NPC.cs:92849).
+/// `NPC.GetShimmered` (NPC.cs:92850).
 pub fn get_shimmered<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if this.spawned_from_statue.get() {
         world_item::shimmer_effect(g, npc::entity_get_center(g, this));
@@ -96088,7 +96088,7 @@ pub fn get_shimmered<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.GetShootingFrame` (NPC.cs:67313).
+/// `NPC.GetShootingFrame` (NPC.cs:67314).
 #[inline]
 pub fn get_shooting_frame<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut circle_y: f32) -> i32 {
     let mut num: i32 = (-4i32);
@@ -96126,7 +96126,7 @@ pub fn get_show_life<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return true;
 }
 
-/// `NPC.GetSpawnSourceForNaturalSpawn` (NPC.cs:92056).
+/// `NPC.GetSpawnSourceForNaturalSpawn` (NPC.cs:92057).
 #[inline]
 pub fn get_spawn_source_for_natural_spawn<'a>(g: &'a Gen) -> Ref<i_entity_source::Object> {
     return {
@@ -96136,25 +96136,25 @@ pub fn get_spawn_source_for_natural_spawn<'a>(g: &'a Gen) -> Ref<i_entity_source
     };
 }
 
-/// `NPC.GetSpawnSourceForNPCFromNPCAI` (NPC.cs:92066).
+/// `NPC.GetSpawnSourceForNPCFromNPCAI` (NPC.cs:92067).
 #[inline]
 pub fn get_spawn_source_for_npc_from_npcai<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_parent::new(g, Entity::from(this.clone()));
 }
 
-/// `NPC.GetSpawnSource_ForProjectile` (NPC.cs:92046).
+/// `NPC.GetSpawnSource_ForProjectile` (NPC.cs:92047).
 #[inline]
 pub fn get_spawn_source_for_projectile<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_parent::new(g, Entity::from(this.clone()));
 }
 
-/// `NPC.GetSpawnSourceForProjectileNPC` (NPC.cs:92051).
+/// `NPC.GetSpawnSourceForProjectileNPC` (NPC.cs:92052).
 #[inline]
 pub fn get_spawn_source_for_projectile_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_parent::new(g, Entity::from(this.clone()));
 }
 
-/// `NPC.GetSpawnSourceForTownSpawn` (NPC.cs:92061).
+/// `NPC.GetSpawnSourceForTownSpawn` (NPC.cs:92062).
 #[inline]
 pub fn get_spawn_source_for_town_spawn<'a>(g: &'a Gen) -> Ref<i_entity_source::Object> {
     return {
@@ -96164,25 +96164,25 @@ pub fn get_spawn_source_for_town_spawn<'a>(g: &'a Gen) -> Ref<i_entity_source::O
     };
 }
 
-/// `NPC.GetSpawnSource_NPCCatch` (NPC.cs:92036).
+/// `NPC.GetSpawnSource_NPCCatch` (NPC.cs:92037).
 #[inline]
 pub fn get_spawn_source_npc_catch<'a>(g: &'a Gen, mut who_catched_it: i32) -> Ref<i_entity_source::Object> {
     return entity_source_parent::new(g, Entity::from(unsafe { g.main.player.r() }.at((who_catched_it) as usize).get()));
 }
 
-/// `NPC.GetSpawnSource_NPCHurt` (NPC.cs:92041).
+/// `NPC.GetSpawnSource_NPCHurt` (NPC.cs:92042).
 #[inline]
 pub fn get_spawn_source_npc_hurt<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_parent::new(g, Entity::from(this.clone()));
 }
 
-/// `NPC.GetSpawnSource_NPCRelease` (NPC.cs:92031).
+/// `NPC.GetSpawnSource_NPCRelease` (NPC.cs:92032).
 #[inline]
 pub fn get_spawn_source_npc_release<'a>(g: &'a Gen, mut who_released_it: i32) -> Ref<i_entity_source::Object> {
     return entity_source_parent::new(g, Entity::from(unsafe { g.main.player.r() }.at((who_released_it) as usize).get()));
 }
 
-/// `NPC.GetSpecialEventTextIfNotEmpty` (NPC.cs:96542).
+/// `NPC.GetSpecialEventTextIfNotEmpty` (NPC.cs:96543).
 #[inline]
 pub fn get_special_event_text_if_not_empty<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut special_text_key: Str, special_event_text: &mut Str) -> bool {
     let mut localized_text: Str = crate::given::select_text(g, &special_text_key.clone(), true);
@@ -96193,7 +96193,7 @@ pub fn get_special_event_text_if_not_empty<'a>(g: &'a Gen, this: &Ref<npc::Objec
     return false;
 }
 
-/// `NPC.GetStatScalingFactors` (NPC.cs:18764).
+/// `NPC.GetStatScalingFactors` (NPC.cs:18765).
 #[inline]
 pub fn get_stat_scaling_factors<'a>(g: &'a Gen, mut num_players: i32, balance: &mut f32, boost: &mut f32) {
     (*balance) = 1.0f32;
@@ -96220,7 +96220,7 @@ pub fn get_supports_npc_targets<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool
     return unsafe { g.npcid_sets.uses_new_targeting.r() }.at((this.type_.get()) as usize).get();
 }
 
-/// `NPC.GetSwingStats` (NPC.cs:67346).
+/// `NPC.GetSwingStats` (NPC.cs:67347).
 pub fn get_swing_stats<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -96319,7 +96319,7 @@ pub fn get_target_data<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut ignore_playe
     return npc_aimed_target::new_player_bool(g, unsafe { g.main.player.r() }.at((this.target.get()) as usize).get(), ignore_player_tank_pets);
 }
 
-/// `NPC.getTenthAnniversaryAdjustments` (NPC.cs:17899).
+/// `NPC.getTenthAnniversaryAdjustments` (NPC.cs:17900).
 pub fn get_tenth_anniversary_adjustments<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: f32 = this.scale.get();
     let mut num2: f32 = 0.5f32;
@@ -96370,7 +96370,7 @@ pub fn get_tenth_anniversary_adjustments<'a>(g: &'a Gen, this: &Ref<npc::Object>
     this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
 }
 
-/// `NPC.GetTileCollisionParameters` (NPC.cs:94131).
+/// `NPC.GetTileCollisionParameters` (NPC.cs:94132).
 pub fn get_tile_collision_parameters<'a>(g: &'a Gen, this: &Ref<npc::Object>, c_position: &mut Vector2, c_width: &mut i32, c_height: &mut i32) {
     (*c_position) = this.position.get();
     (*c_width) = this.width.get();
@@ -96479,7 +96479,7 @@ pub fn get_type_net_name<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
     return crate::given::npc_name(g, this.net_id.get());
 }
 
-/// `NPC.GetWereThereAnyInteractions` (NPC.cs:80805).
+/// `NPC.GetWereThereAnyInteractions` (NPC.cs:80806).
 #[inline]
 pub fn get_were_there_any_interactions<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     let mut flag: bool = false;
@@ -96495,7 +96495,7 @@ pub fn get_who_am_i_to_targeting_index<'a>(g: &'a Gen, this: &Ref<npc::Object>) 
     return (this.who_am_i.get() + 300i32);
 }
 
-/// `NPC.getZenithSeedAdjustmentsBeforeEverything` (NPC.cs:17969).
+/// `NPC.getZenithSeedAdjustmentsBeforeEverything` (NPC.cs:17970).
 #[inline]
 pub fn get_zenith_seed_adjustments_before_everything<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = this.type_.get();
@@ -96504,7 +96504,7 @@ pub fn get_zenith_seed_adjustments_before_everything<'a>(g: &'a Gen, this: &Ref<
     }
 }
 
-/// `NPC.HasLuckTextForWizard` (NPC.cs:96471).
+/// `NPC.HasLuckTextForWizard` (NPC.cs:96472).
 pub fn has_luck_text_for_wizard<'a>(g: &'a Gen, this: &Ref<npc::Object>, special_event_text: &mut Str) -> bool {
     (*special_event_text) = Default::default();
     if (g.rand().next_i32(3i32) == 0i32) {
@@ -96534,7 +96534,7 @@ pub fn has_luck_text_for_wizard<'a>(g: &'a Gen, this: &Ref<npc::Object>, special
     return false;
 }
 
-/// `NPC.HasSpecialEventText` (NPC.cs:96516).
+/// `NPC.HasSpecialEventText` (NPC.cs:96517).
 #[inline]
 pub fn has_special_event_text<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut special_text_category_key: Str, special_event_text: &mut Str) -> bool {
     (*special_event_text) = Default::default();
@@ -96592,7 +96592,7 @@ pub fn has_special_event_text<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut speci
     return false;
 }
 
-/// `NPC.HaveDryadDoStardewAnimation` (NPC.cs:19227).
+/// `NPC.HaveDryadDoStardewAnimation` (NPC.cs:19228).
 pub fn have_dryad_do_stardew_animation<'a>(g: &'a Gen) {
     {
         let mut i: i32 = 0i32;
@@ -96661,7 +96661,7 @@ pub fn have_dryad_do_stardew_animation<'a>(g: &'a Gen) {
     }
 }
 
-/// `NPC.HealEffect` (NPC.cs:78385).
+/// `NPC.HealEffect` (NPC.cs:78386).
 #[inline]
 pub fn heal_effect_i32_bool<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut heal_amount: i32, mut broadcast: bool) {
     npc::heal_effect_rectangle_i32_bool(
@@ -96672,7 +96672,7 @@ pub fn heal_effect_i32_bool<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut heal_am
     );
 }
 
-/// `NPC.HealEffect` (NPC.cs:78390).
+/// `NPC.HealEffect` (NPC.cs:78391).
 #[inline]
 pub fn heal_effect_rectangle_i32_bool<'a>(g: &'a Gen, mut r: Rectangle, mut heal_amount: i32, mut broadcast: bool) {
     if (broadcast && (g.main.net_mode.get() == 2i32)) {
@@ -96695,7 +96695,7 @@ pub fn heal_effect_rectangle_i32_bool<'a>(g: &'a Gen, mut r: Rectangle, mut heal
     }
 }
 
-/// `NPC.HitEffect` (NPC.cs:82657).
+/// `NPC.HitEffect` (NPC.cs:82658).
 #[inline]
 pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i32, mut dmg: f64) {
     crate::mods::enter_npc(g, this.clone(), true);
@@ -96704,7 +96704,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
     crate::mods::npc_hit(g, this.clone(), hit_direction, dmg);
 }
 
-/// `NPC.HitEffectOfVanilla` (NPC.cs:82657).
+/// `NPC.HitEffectOfVanilla` (NPC.cs:82658).
 pub fn hit_effect_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i32, mut dmg: f64) {
     if !this.active.get() {
         return;
@@ -120106,7 +120106,7 @@ pub fn hit_effect_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_di
     }
 }
 
-/// `NPC.HittableForOnHitRewards` (NPC.cs:91317).
+/// `NPC.HittableForOnHitRewards` (NPC.cs:91318).
 #[inline]
 pub fn hittable_for_on_hit_rewards<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if (npc::get_counts_as_a_critter(g, this) || this.immortal.get()) {
@@ -120115,7 +120115,7 @@ pub fn hittable_for_on_hit_rewards<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> b
     return true;
 }
 
-/// `NPC.IdleSounds` (NPC.cs:91349).
+/// `NPC.IdleSounds` (NPC.cs:91350).
 pub fn idle_sounds<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if !(this.shimmer_transparency.get() > 0.0f32) {
         if (((this.type_.get() == 239i32) || (this.type_.get() == 240i32)) && (g.rand().next_i32(900i32) == 0i32)) {
@@ -120490,7 +120490,7 @@ pub fn initialize_moon_lord_attacks2<'a>(g: &'a Gen) -> Arr2<i32> {
     return array.clone();
 }
 
-/// `NPC.IsCritterThatIsHostileToPlayers` (NPC.cs:19856).
+/// `NPC.IsCritterThatIsHostileToPlayers` (NPC.cs:19857).
 #[inline]
 pub fn is_critter_that_is_hostile_to_players<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if ((this.type_.get() >= 0i32) && unsafe { g.npcid_sets.critter_that_can_turn_on_players.r() }.at((this.type_.get()) as usize).get()) {
@@ -120499,7 +120499,7 @@ pub fn is_critter_that_is_hostile_to_players<'a>(g: &'a Gen, this: &Ref<npc::Obj
     return false;
 }
 
-/// `NPC.IsDamageDodgeable` (NPC.cs:79708).
+/// `NPC.IsDamageDodgeable` (NPC.cs:79709).
 #[inline]
 pub fn is_damage_dodgeable<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     match this.type_.get() {
@@ -120515,7 +120515,7 @@ pub fn is_damage_dodgeable<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     }
 }
 
-/// `NPC.IsDeerclopsHostile` (NPC.cs:44486).
+/// `NPC.IsDeerclopsHostile` (NPC.cs:44487).
 #[inline]
 pub fn is_deerclops_hostile<'a>(g: &'a Gen) -> bool {
     if (g.npc.deerclops_boss.get() == (-1i32)) {
@@ -120541,7 +120541,7 @@ pub fn is_deerclops_hostile<'a>(g: &'a Gen) -> bool {
     return true;
 }
 
-/// `NPC.IsNPCValidForBestiaryKillCredit` (NPC.cs:79867).
+/// `NPC.IsNPCValidForBestiaryKillCredit` (NPC.cs:79868).
 #[inline]
 pub fn is_npc_valid_for_bestiary_kill_credit<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     match this.type_.get() {
@@ -120557,7 +120557,7 @@ pub fn is_npc_valid_for_bestiary_kill_credit<'a>(g: &'a Gen, this: &Ref<npc::Obj
     }
 }
 
-/// `NPC.IsSpawnSlotInUse` (NPC.cs:81819).
+/// `NPC.IsSpawnSlotInUse` (NPC.cs:81820).
 #[inline]
 pub fn is_spawn_slot_in_use<'a>(g: &'a Gen, mut slot: i32) -> bool {
     if !unsafe { g.main.npc.r() }.at((slot) as usize).get().active.get() {
@@ -120566,7 +120566,7 @@ pub fn is_spawn_slot_in_use<'a>(g: &'a Gen, mut slot: i32) -> bool {
     return true;
 }
 
-/// `NPC.IsThisAGoodPlaceForAStatueMimic` (NPC.cs:43923).
+/// `NPC.IsThisAGoodPlaceForAStatueMimic` (NPC.cs:43924).
 #[inline]
 pub fn is_this_a_good_place_for_a_statue_mimic<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if (((((((world_gen::solid_tile2_i32_i32(g, x, y) && world_gen::solid_tile2_i32_i32(g, (x + 1i32), y)) && !tile::active(g, g.grid.at(x, (y - 1i32))))
@@ -120581,7 +120581,7 @@ pub fn is_this_a_good_place_for_a_statue_mimic<'a>(g: &'a Gen, mut x: i32, mut y
     return false;
 }
 
-/// `NPC.KeyBrandStrike` (NPC.cs:82163).
+/// `NPC.KeyBrandStrike` (NPC.cs:82164).
 #[inline]
 pub fn key_brand_strike<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut plr: i32, mut dmg: i32, mut best_sword_spot: Vector2) -> i32 {
     let mut t: f32 = ((this.life.get() as f32) / (this.life_max.get() as f32));
@@ -120603,7 +120603,7 @@ pub fn key_brand_strike<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut plr: i32, m
     return dmg;
 }
 
-/// `NPC.LadyBugKilled` (NPC.cs:82568).
+/// `NPC.LadyBugKilled` (NPC.cs:82569).
 pub fn lady_bug_killed<'a>(g: &'a Gen, mut position: Vector2, mut gold_lady_bug: bool) {
     g.main.lady_bug_rain_boost.set((g.main.lady_bug_rain_boost.get() + g.npc.lady_bug_rain_time.get()));
     if (g.main.lady_bug_rain_boost.get() > g.npc.maximum_amount_of_times_lady_bug_rain_can_stack.get()) {
@@ -120631,7 +120631,7 @@ pub fn lady_bug_killed<'a>(g: &'a Gen, mut position: Vector2, mut gold_lady_bug:
     }
 }
 
-/// `NPC.LadyBugLuck` (NPC.cs:82602).
+/// `NPC.LadyBugLuck` (NPC.cs:82603).
 #[inline]
 pub fn lady_bug_luck<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut plr: i32, mut gold_lady_bug: bool) {
     if (((this.release_owner.get() as i32) != 255i32) || (unsafe { g.main.player.r() }.at((plr) as usize).get().lady_bug_luck_time_left.get() < 0i32)) {
@@ -120657,7 +120657,7 @@ pub fn lady_bug_luck<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut plr: i32, mut 
     }
 }
 
-/// `NPC.LazySetLiquidMovementDD2` (NPC.cs:18133).
+/// `NPC.LazySetLiquidMovementDD2` (NPC.cs:18134).
 #[inline]
 pub fn lazy_set_liquid_movement_dd2<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.water_movement_speed.set(1.0f32);
@@ -120666,7 +120666,7 @@ pub fn lazy_set_liquid_movement_dd2<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.shimmer_movement_speed.set(1.0f32);
 }
 
-/// `NPC.LocalPlayerInteraction` (NPC.cs:80911).
+/// `NPC.LocalPlayerInteraction` (NPC.cs:80912).
 #[inline]
 pub fn local_player_interaction<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let _ = this.who_am_i.get();
@@ -120676,7 +120676,7 @@ pub fn local_player_interaction<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc::apply_interaction(g, this, g.main.my_player.get(), true);
 }
 
-/// `NPC.MakeTransitionEffectsForTextureChanges` (NPC.cs:91510).
+/// `NPC.MakeTransitionEffectsForTextureChanges` (NPC.cs:91511).
 pub fn make_transition_effects_for_texture_changes<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut old_alt_texture: i32, mut current_alt_texture: i32) {
     if ((old_alt_texture == 0i32) && (current_alt_texture == 1i32)) {
         {
@@ -120816,7 +120816,7 @@ pub fn mech_spawn<'a>(g: &'a Gen, mut x: f32, mut y: f32, mut type_: i32) -> boo
     return true;
 }
 
-/// `NPC.moneyPing` (NPC.cs:91326).
+/// `NPC.moneyPing` (NPC.cs:91327).
 #[inline]
 pub fn money_ping<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut pos: Vector2) {
     crate::effects::sound_of_at(g, 38i32, pos, 1i32, 0.0f32);
@@ -120854,7 +120854,7 @@ pub fn money_ping<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut pos: Vector2) {
     }
 }
 
-/// `NPC.MoonLord_SpawnTrueEyeOfCthulhu` (NPC.cs:41594).
+/// `NPC.MoonLord_SpawnTrueEyeOfCthulhu` (NPC.cs:41595).
 #[inline]
 pub fn moon_lord_spawn_true_eye_of_cthulhu<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = npc::count_npcs(g, 400i32);
@@ -120889,7 +120889,7 @@ pub fn moon_lord_spawn_true_eye_of_cthulhu<'a>(g: &'a Gen, this: &Ref<npc::Objec
     );
 }
 
-/// `NPC.NearSpikeBall` (NPC.cs:91167).
+/// `NPC.NearSpikeBall` (NPC.cs:91168).
 #[inline]
 pub fn near_spike_ball<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     let mut rectangle: Rectangle = Rectangle::new(((x * 16i32) - 300i32), ((y * 16i32) - 300i32), 600i32, 600i32);
@@ -120913,7 +120913,7 @@ pub fn near_spike_ball<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     return false;
 }
 
-/// `NPC.NetUpdateIgnoreSpamLimit` (NPC.cs:91848).
+/// `NPC.NetUpdateIgnoreSpamLimit` (NPC.cs:91849).
 #[inline]
 pub fn net_update_ignore_spam_limit<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = (if this.boss.get() { this.net_spam_ticks_per_packet_for_bosses.get() } else { this.net_spam_ticks_per_packet.get() });
@@ -120923,7 +120923,7 @@ pub fn net_update_ignore_spam_limit<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.net_update.set(true);
 }
 
-/// `NPC.NetUpdateLowPriority` (NPC.cs:91858).
+/// `NPC.NetUpdateLowPriority` (NPC.cs:91859).
 #[inline]
 pub fn net_update_low_priority<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.net_update_pending_full_spam_cooldown.set(true);
@@ -120982,7 +120982,7 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc::Object> {
     this_.clone()
 }
 
-/// `NPC.NewNPC` (NPC.cs:81739).
+/// `NPC.NewNPC` (NPC.cs:81740).
 pub fn new_npc<'a>(
     g: &'a Gen,
     mut source: Ref<i_entity_source::Object>,
@@ -121039,7 +121039,7 @@ pub fn new_npc<'a>(
     return g.main.max_np_cs.get();
 }
 
-/// `NPC.NewNPCInstanceInSlot` (NPC.cs:81713).
+/// `NPC.NewNPCInstanceInSlot` (NPC.cs:81714).
 #[inline]
 pub fn new_npc_instance_in_slot<'a>(g: &'a Gen, mut slot: i32, mut generation: u8) -> Ref<npc::Object> {
     if ((g.main.net_mode.get() == 2i32) && unsafe { g.main.npc.r() }.at((slot) as usize).get().spawn_needs_syncing.get()) {
@@ -121060,7 +121060,7 @@ pub fn new_npc_instance_in_slot<'a>(g: &'a Gen, mut slot: i32, mut generation: u
     return n_pc.clone();
 }
 
-/// `NPC.NPCCanStickToWalls` (NPC.cs:56426).
+/// `NPC.NPCCanStickToWalls` (NPC.cs:56427).
 #[inline]
 pub fn npc_can_stick_to_walls_i32<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut transform_id: i32) -> bool {
     let mut vector: Vector2 = this.position.get();
@@ -121084,7 +121084,7 @@ pub fn npc_can_stick_to_walls_i32<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut t
     return npc::npc_can_stick_to_walls_vector2(g, this, npc::entity_get_center(g, this));
 }
 
-/// `NPC.NPCCanStickToWalls` (NPC.cs:56451).
+/// `NPC.NPCCanStickToWalls` (NPC.cs:56452).
 #[inline]
 pub fn npc_can_stick_to_walls_vector2<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut center_pos: Vector2) -> bool {
     let mut num: i32 = (i32_f64((center_pos.x as f64)) / 16i32);
@@ -121115,7 +121115,7 @@ pub fn npc_can_stick_to_walls_vector2<'a>(g: &'a Gen, this: &Ref<npc::Object>, m
     return false;
 }
 
-/// `NPC.NPCLoot` (NPC.cs:79794).
+/// `NPC.NPCLoot` (NPC.cs:79795).
 #[inline]
 pub fn npc_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     crate::mods::enter_npc(g, this.clone(), false);
@@ -121125,7 +121125,7 @@ pub fn npc_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     crate::mods::leave_npc(g, this.clone());
 }
 
-/// `NPC.NPCLoot_DropAltar` (NPC.cs:80582).
+/// `NPC.NPCLoot_DropAltar` (NPC.cs:80583).
 #[inline]
 pub fn npc_loot_drop_altar<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     g.world_gen_skyblock.no_altars.set(false);
@@ -121164,7 +121164,7 @@ pub fn npc_loot_drop_altar<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.NPCLoot_DropCommonLifeAndMana` (NPC.cs:80498).
+/// `NPC.NPCLoot_DropCommonLifeAndMana` (NPC.cs:80499).
 #[inline]
 pub fn npc_loot_drop_common_life_and_mana<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_player: Ref<player::Object>) {
     let mut num: i32 = Default::default();
@@ -121229,7 +121229,7 @@ pub fn npc_loot_drop_common_life_and_mana<'a>(g: &'a Gen, this: &Ref<npc::Object
     }
 }
 
-/// `NPC.NPCLoot_DropDungeonStuff` (NPC.cs:80526).
+/// `NPC.NPCLoot_DropDungeonStuff` (NPC.cs:80527).
 #[inline]
 pub fn npc_loot_drop_dungeon_stuff<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     g.world_gen_skyblock.no_dungeon.set(false);
@@ -121423,7 +121423,7 @@ pub fn npc_loot_drop_dungeon_stuff<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.NPCLoot_DropHeals` (NPC.cs:80065).
+/// `NPC.NPCLoot_DropHeals` (NPC.cs:80066).
 pub fn npc_loot_drop_heals<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_player: Ref<player::Object>) {
     npc::npc_loot_drop_common_life_and_mana(g, this, closest_player.clone());
     match this.type_.get() {
@@ -121648,7 +121648,7 @@ pub fn npc_loot_drop_heals<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_
     }
 }
 
-/// `NPC.NPCLoot_DropHellforge` (NPC.cs:80595).
+/// `NPC.NPCLoot_DropHellforge` (NPC.cs:80596).
 #[inline]
 pub fn npc_loot_drop_hellforge<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     g.world_gen_skyblock.no_hellforge.set(false);
@@ -121669,7 +121669,7 @@ pub fn npc_loot_drop_hellforge<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     );
 }
 
-/// `NPC.NPCLoot_DropItems` (NPC.cs:79892).
+/// `NPC.NPCLoot_DropItems` (NPC.cs:79893).
 #[inline]
 pub fn npc_loot_drop_items<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_player: Ref<player::Object>) {
     let mut info: drop_attempt_info::Struct = {
@@ -121685,7 +121685,7 @@ pub fn npc_loot_drop_items<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_
     item_drop_resolver::try_dropping(g, &g.main.item_drop_solver.get(), info.clone());
 }
 
-/// `NPC.NPCLoot_DropLihzahrdStuff` (NPC.cs:80573).
+/// `NPC.NPCLoot_DropLihzahrdStuff` (NPC.cs:80574).
 #[inline]
 pub fn npc_loot_drop_lihzahrd_stuff<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     g.world_gen_skyblock.no_temple.set(false);
@@ -121751,7 +121751,7 @@ pub fn npc_loot_drop_lihzahrd_stuff<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     );
 }
 
-/// `NPC.NPCLoot_DropMoney` (NPC.cs:80601).
+/// `NPC.NPCLoot_DropMoney` (NPC.cs:80602).
 pub fn npc_loot_drop_money<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_player: Ref<player::Object>) {
     let mut num: f32 = 0.0f32;
     let mut luck: f32 = closest_player.luck.get();
@@ -121924,7 +121924,7 @@ pub fn npc_loot_drop_money<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_
     }
 }
 
-/// `NPC.NPCLoot_DropTempleTraps` (NPC.cs:80552).
+/// `NPC.NPCLoot_DropTempleTraps` (NPC.cs:80553).
 #[inline]
 pub fn npc_loot_drop_temple_traps<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = g.rand().next_i32(4i32);
@@ -121954,7 +121954,7 @@ pub fn npc_loot_drop_temple_traps<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     );
 }
 
-/// `NPC.NPCLootOfVanilla` (NPC.cs:79794).
+/// `NPC.NPCLootOfVanilla` (NPC.cs:79795).
 pub fn npc_loot_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((((g.main.net_mode.get() == 1i32) || (this.type_.get() >= (g.npcid.count.get() as i32)))
         || ((((g.main.get_good_world.get() || !main::get_is_there_a_world_surface(g)) && !g.npc.downed_boss3.get())
@@ -122031,7 +122031,7 @@ pub fn npc_loot_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc::npc_loot_drop_heals(g, this, closest_player.clone());
 }
 
-/// `NPC.NPCLuck` (NPC.cs:82631).
+/// `NPC.NPCLuck` (NPC.cs:82632).
 #[inline]
 pub fn npc_luck<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut my_player: i32 = g.main.my_player.get();
@@ -122057,7 +122057,7 @@ pub fn npc_luck<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.OnGameEventClearedForTheFirstTime` (NPC.cs:79733).
+/// `NPC.OnGameEventClearedForTheFirstTime` (NPC.cs:79734).
 pub fn on_game_event_cleared_for_the_first_time<'a>(g: &'a Gen, mut game_event_id: i32) {
     match game_event_id {
         10i32 => {
@@ -122120,7 +122120,7 @@ pub fn on_spawn<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut source: Ref<i_entit
     }
 }
 
-/// `NPC.PlayerInteraction` (NPC.cs:80921).
+/// `NPC.PlayerInteraction` (NPC.cs:80922).
 #[inline]
 pub fn player_interaction<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: i32) {
     let mut flag: bool = false;
@@ -122133,7 +122133,7 @@ pub fn player_interaction<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: i
     }
 }
 
-/// `NPC.PopAllAttachedProjectilesAndTakeDamageForThem` (NPC.cs:18967).
+/// `NPC.PopAllAttachedProjectilesAndTakeDamageForThem` (NPC.cs:18968).
 #[inline]
 pub fn pop_all_attached_projectiles_and_take_damage_for_them<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut is_an_npc_attached_explosive: Arr<bool> = g.projectile_id_sets.is_an_npc_attached_explosive.get();
@@ -122152,7 +122152,7 @@ pub fn pop_all_attached_projectiles_and_take_damage_for_them<'a>(g: &'a Gen, thi
     }
 }
 
-/// `NPC.PrepareForDeathAnimation` (NPC.cs:78987).
+/// `NPC.PrepareForDeathAnimation` (NPC.cs:78988).
 #[inline]
 pub fn prepare_for_death_animation<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.life.set(this.life_max.get());
@@ -122161,7 +122161,7 @@ pub fn prepare_for_death_animation<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc::set_strike_phase_change(g, this.clone());
 }
 
-/// `NPC.PushPendingDamage` (NPC.cs:91969).
+/// `NPC.PushPendingDamage` (NPC.cs:91970).
 #[inline]
 pub fn push_pending_damage<'a>(g: &'a Gen, mut struck: Ref<npc::Object>) -> Ref<npc_pending_damage::Object> {
     if ((struck.real_life.get() >= 0i32) && (struck.real_life.get() != struck.who_am_i.get())) {
@@ -122177,7 +122177,7 @@ pub fn push_pending_damage<'a>(g: &'a Gen, mut struck: Ref<npc::Object>) -> Ref<
     return pending_damage.clone();
 }
 
-/// `NPC.RecheckSectionsForSkippedUpdates` (NPC.cs:91957).
+/// `NPC.RecheckSectionsForSkippedUpdates` (NPC.cs:91958).
 #[inline]
 pub fn recheck_sections_for_skipped_updates<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut array: Arr<npc_player_net_sync_state::Struct> = this.player_net_sync_state.get();
@@ -122194,7 +122194,7 @@ pub fn recheck_sections_for_skipped_updates<'a>(g: &'a Gen, this: &Ref<npc::Obje
     }
 }
 
-/// `NPC.RedHatSkeletron` (NPC.cs:81381).
+/// `NPC.RedHatSkeletron` (NPC.cs:81382).
 #[inline]
 pub fn red_hat_skeletron<'a>(g: &'a Gen, mut on_who: i32) {
     if ((g.main.net_mode.get() == 1i32) || main::is_it_day(g)) {
@@ -122223,7 +122223,7 @@ pub fn red_hat_skeletron<'a>(g: &'a Gen, mut on_who: i32) {
     }
 }
 
-/// `NPC.RedHatSkeletronAdjustmentsEnabled` (NPC.cs:67534).
+/// `NPC.RedHatSkeletronAdjustmentsEnabled` (NPC.cs:67535).
 #[inline]
 pub fn red_hat_skeletron_adjustments_enabled<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if ((((this.type_.get() != 35i32) || (unsafe { this.ai.r() }.at((3i32) as usize).get() != 1.0f32))
@@ -122238,7 +122238,7 @@ pub fn red_hat_skeletron_adjustments_enabled<'a>(g: &'a Gen, this: &Ref<npc::Obj
     return true;
 }
 
-/// `NPC.ReflectProjectile` (NPC.cs:67288).
+/// `NPC.ReflectProjectile` (NPC.cs:67289).
 pub fn reflect_projectile<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut proj: Ref<projectile::Object>) {
     crate::effects::sound_at(g, &g.sound_id.item150.get(), proj.position.get(), 0.0f32, 1.0f32);
     {
@@ -122295,7 +122295,7 @@ pub fn reflect_projectile<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut proj: Ref
     proj.penetrate.set(1i32);
 }
 
-/// `NPC.ReflectProjectiles` (NPC.cs:67255).
+/// `NPC.ReflectProjectiles` (NPC.cs:67256).
 #[inline]
 pub fn reflect_projectiles<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut my_rect: Rectangle) {
     {
@@ -122312,7 +122312,7 @@ pub fn reflect_projectiles<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut my_rect:
     }
 }
 
-/// `NPC.ReleaseNPC` (NPC.cs:81088).
+/// `NPC.ReleaseNPC` (NPC.cs:81089).
 pub fn release_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut who: i32) -> i32 {
     let mut num: i32 = (-1i32);
     if (g.main.net_mode.get() == 1i32) {
@@ -122368,7 +122368,7 @@ pub fn release_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut s
     return num;
 }
 
-/// `NPC.RequestBuffRemoval` (NPC.cs:91259).
+/// `NPC.RequestBuffRemoval` (NPC.cs:91260).
 #[inline]
 pub fn request_buff_removal<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut buff_type_to_remove: i32) {
     if (((buff_type_to_remove < 0i32) || (buff_type_to_remove >= g.buff_id.count.get()))
@@ -122398,7 +122398,7 @@ pub fn request_buff_removal<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut buff_ty
     }
 }
 
-/// `NPC.RerollVariation` (NPC.cs:81922).
+/// `NPC.RerollVariation` (NPC.cs:81923).
 pub fn reroll_variation<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     let mut profile: Ref<i_town_npc_profile::Object> = Default::default();
     if !town_npc_profiles::get_profile(g, &g.town_npc_profiles.instance.get(), this.type_.get(), &mut profile) {
@@ -122433,7 +122433,7 @@ pub fn reroll_variation<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return true;
 }
 
-/// `NPC.RerollVariationForNPCType` (NPC.cs:81909).
+/// `NPC.RerollVariationForNPCType` (NPC.cs:81910).
 #[inline]
 pub fn reroll_variation_for_npc_type<'a>(g: &'a Gen, mut npc_type: i32) -> bool {
     {
@@ -122449,14 +122449,14 @@ pub fn reroll_variation_for_npc_type<'a>(g: &'a Gen, mut npc_type: i32) -> bool 
     return false;
 }
 
-/// `NPC.ResetBadgerHatTime` (NPC.cs:79906).
+/// `NPC.ResetBadgerHatTime` (NPC.cs:79907).
 #[inline]
 pub fn reset_badger_hat_time<'a>(g: &'a Gen) {
     g.npc.eo_c_killed_today.set(false);
     g.npc.wo_f_killed_today.set(false);
 }
 
-/// `NPC.ResetNetOffsets` (NPC.cs:91539).
+/// `NPC.ResetNetOffsets` (NPC.cs:91540).
 #[inline]
 pub fn reset_net_offsets<'a>(g: &'a Gen) {
     g.npc.off_set_delay_time.set(180i32);
@@ -122498,7 +122498,7 @@ pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
     }
 }
 
-/// `NPC.ScaleStats` (NPC.cs:18185).
+/// `NPC.ScaleStats` (NPC.cs:18186).
 #[inline]
 pub fn scale_stats<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut active_players_count: Option<i32>, mut strength_override: Option<f32>) {
     if (unsafe { g.npcid_sets.needs_expert_scaling.r() }.at((this.type_.get()) as usize).get()
@@ -122526,7 +122526,7 @@ pub fn scale_stats<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut active_players_c
     }
 }
 
-/// `NPC.ScaleStats_ByDifficulty` (NPC.cs:18210).
+/// `NPC.ScaleStats_ByDifficulty` (NPC.cs:18211).
 #[inline]
 pub fn scale_stats_by_difficulty<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((this.type_.get() < 0i32) || !unsafe { g.npcid_sets.projectile_npc.r() }.at((this.type_.get()) as usize).get()) {
@@ -122548,7 +122548,7 @@ pub fn scale_stats_by_difficulty<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc::scale_stats_by_difficulty_tweaks(g, this);
 }
 
-/// `NPC.ScaleStats_ByDifficulty_Tweaks` (NPC.cs:18222).
+/// `NPC.ScaleStats_ByDifficulty_Tweaks` (NPC.cs:18223).
 pub fn scale_stats_by_difficulty_tweaks<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: f64 = 1.0f64;
     let mut num2: f64 = 1.0f64;
@@ -122791,7 +122791,7 @@ pub fn scale_stats_by_difficulty_tweaks<'a>(g: &'a Gen, this: &Ref<npc::Object>)
     this.damage.set(i32_f64(math::round((((this.damage.get() as f32) * num5) as f64))));
 }
 
-/// `NPC.ScaleStats_ByPlayerCount` (NPC.cs:18602).
+/// `NPC.ScaleStats_ByPlayerCount` (NPC.cs:18603).
 pub fn scale_stats_by_player_count<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut num_players: i32) {
     this.stats_are_scaled_for_this_many_players.set(num_players);
     let mut balance: f32 = Default::default();
@@ -122911,7 +122911,7 @@ pub fn scale_stats_by_player_count<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut 
     this.life_max.set(i32_f64(math::round(((this.life_max.get() as f64) * num))));
 }
 
-/// `NPC.ScaleStats_ForExpertHardmode` (NPC.cs:18552).
+/// `NPC.ScaleStats_ForExpertHardmode` (NPC.cs:18553).
 pub fn scale_stats_for_expert_hardmode<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut flag: bool = ((this.type_.get() >= 0i32) && unsafe { g.npcid_sets.projectile_npc.r() }.at((this.type_.get()) as usize).get());
     let mut flag2: bool = !unsafe { g.npcid_sets.dont_do_hardmode_scaling.r() }.at((this.type_.get()) as usize).get();
@@ -131174,6 +131174,7 @@ pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut
         this.catchable_npc_temp_immunity_counter.set(90i32);
         this.friendly.set(true);
     }
+    crate::mods::npc_born(g, this.clone(), mod_kind);
     npc::scale_stats(g, this, spawnparams.player_count_for_multiplayer_difficulty_override, spawnparams.difficulty_override);
     this.life.set(this.life_max.get());
     crate::mods::npc_made(g, this.clone(), mod_kind);
@@ -131867,7 +131868,7 @@ pub fn set_defaults_from_net_id<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut id:
     }
 }
 
-/// `NPC.SetEventFlagCleared` (NPC.cs:79723).
+/// `NPC.SetEventFlagCleared` (NPC.cs:79724).
 #[inline]
 pub fn set_event_flag_cleared<'a>(g: &'a Gen, event_flag: &mut bool, mut game_event_id: i32) {
     let mut flag: bool = (*event_flag);
@@ -131877,7 +131878,7 @@ pub fn set_event_flag_cleared<'a>(g: &'a Gen, event_flag: &mut bool, mut game_ev
     }
 }
 
-/// `NPC.setFireFlyChance` (NPC.cs:94676).
+/// `NPC.setFireFlyChance` (NPC.cs:94677).
 pub fn set_fire_fly_chance<'a>(g: &'a Gen) {
     if (g.rand().next_i32(9i32) == 0i32) {
         g.npc.fire_fly_chance.set(g.rand().next_i32_i32(5i32, 10i32));
@@ -131959,7 +131960,7 @@ pub fn set_opacity<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut value: f32) {
     this.alpha.set(i32_f64((math_helper::clamp(((1.0f32 - value) * 255.0f32), 0.0f32, 255.0f32) as f64)));
 }
 
-/// `NPC.SetStrikePhaseChange` (NPC.cs:91992).
+/// `NPC.SetStrikePhaseChange` (NPC.cs:91993).
 #[inline]
 pub fn set_strike_phase_change<'a>(g: &'a Gen, mut target: Ref<npc::Object>) {
     if (((g.main.net_mode.get() == 1i32) && !g.npc.current_strike_pending_damage.get().is_null())
@@ -131969,7 +131970,7 @@ pub fn set_strike_phase_change<'a>(g: &'a Gen, mut target: Ref<npc::Object>) {
     }
 }
 
-/// `NPC.SetTargetTrackingValues` (NPC.cs:78666).
+/// `NPC.SetTargetTrackingValues` (NPC.cs:78667).
 pub fn set_target_tracking_values<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut face_target: bool, mut real_dist: f32, mut tank_target: i32) {
     if (tank_target >= 0i32) {
         this.target_rect.set(Rectangle::new(
@@ -132049,7 +132050,7 @@ pub fn set_target_tracking_values<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut f
     this.target_set_frame.set(g.main.ever_lasting_ticker.get());
 }
 
-/// `NPC.SetWorldSpecificMonstersByWorldID` (NPC.cs:18141).
+/// `NPC.SetWorldSpecificMonstersByWorldID` (NPC.cs:18142).
 pub fn set_world_specific_monsters_by_world_id<'a>(g: &'a Gen) {
     let mut unified_random: Ref<Rand> = Ref::new(Rand::new(main::get_world_id(g)));
     let mut num: i32 = unified_random.next_i32(3i32);
@@ -132086,7 +132087,7 @@ pub fn set_world_specific_monsters_by_world_id<'a>(g: &'a Gen) {
     }
 }
 
-/// `NPC.ShouldBestiaryGirlBeLycantrope` (NPC.cs:95080).
+/// `NPC.ShouldBestiaryGirlBeLycantrope` (NPC.cs:95081).
 #[inline]
 pub fn should_bestiary_girl_be_lycantrope<'a>(g: &'a Gen) -> bool {
     if (!g.main.blood_moon.get() || g.main.day_time.get()) {
@@ -132098,7 +132099,7 @@ pub fn should_bestiary_girl_be_lycantrope<'a>(g: &'a Gen) -> bool {
     return true;
 }
 
-/// `NPC.ShouldEmpressBeEnraged` (NPC.cs:46485).
+/// `NPC.ShouldEmpressBeEnraged` (NPC.cs:46486).
 #[inline]
 pub fn should_empress_be_enraged<'a>(g: &'a Gen) -> bool {
     if g.main.remix_world.get() {
@@ -132128,7 +132129,7 @@ pub fn should_empress_be_enraged<'a>(g: &'a Gen) -> bool {
     return g.main.day_time.get();
 }
 
-/// `NPC.ShouldFaceTarget` (NPC.cs:78559).
+/// `NPC.ShouldFaceTarget` (NPC.cs:78560).
 pub fn should_face_target<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -132174,7 +132175,7 @@ pub fn should_face_target<'a>(
     return false;
 }
 
-/// `NPC.ShouldRunAway` (NPC.cs:44904).
+/// `NPC.ShouldRunAway` (NPC.cs:44905).
 #[inline]
 pub fn should_run_away<'a>(g: &'a Gen, this: &Ref<npc::Object>, target_data: &mut npc_aimed_target::Struct, mut is_chasing: bool) -> bool {
     if ((*target_data).type_ == 1i32) {
@@ -132191,7 +132192,7 @@ pub fn should_run_away<'a>(g: &'a Gen, this: &Ref<npc::Object>, target_data: &mu
     return false;
 }
 
-/// `NPC.SimpleFlyMovement` (NPC.cs:78349).
+/// `NPC.SimpleFlyMovement` (NPC.cs:78350).
 pub fn simple_fly_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut desired_velocity: Vector2, mut move_speed: f32) {
     if (this.velocity.get().x < desired_velocity.x) {
         {
@@ -132265,7 +132266,7 @@ pub fn simple_fly_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut desired_
     }
 }
 
-/// `NPC.SolidOrSlopedTileOrPlatform` (NPC.cs:53397).
+/// `NPC.SolidOrSlopedTileOrPlatform` (NPC.cs:53398).
 #[inline]
 pub fn solid_or_sloped_tile_or_platform<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut tile: TileRef<'a>) -> bool {
     if ((!tile.is_null() && tile::active(g, tile))
@@ -132460,7 +132461,7 @@ pub fn spawn_allowed_nurse<'a>(g: &'a Gen) -> bool {
     return false;
 }
 
-/// `NPC.SpawnBoss` (NPC.cs:81650).
+/// `NPC.SpawnBoss` (NPC.cs:81651).
 pub fn spawn_boss<'a>(
     g: &'a Gen,
     mut spawn_position_x: i32,
@@ -132546,7 +132547,7 @@ pub fn spawn_boss<'a>(
     }
 }
 
-/// `NPC.SpawnMechQueen` (NPC.cs:19828).
+/// `NPC.SpawnMechQueen` (NPC.cs:19829).
 #[inline]
 pub fn spawn_mech_queen<'a>(g: &'a Gen, mut on_which_player: i32) -> bool {
     if (((npc::any_np_cs(g, 127i32) || npc::any_np_cs(g, 134i32)) || npc::any_np_cs(g, 125i32)) || npc::any_np_cs(g, 126i32)) {
@@ -132630,7 +132631,7 @@ pub fn spawn_mech_queen<'a>(g: &'a Gen, mut on_which_player: i32) -> bool {
     return true;
 }
 
-/// `NPC.SpawnNPC` (NPC.cs:81154).
+/// `NPC.SpawnNPC` (NPC.cs:81155).
 #[inline]
 pub fn spawn_npc<'a>(g: &'a Gen) {
     if g.npc.no_spawn_cycle.get() {
@@ -132643,7 +132644,7 @@ pub fn spawn_npc<'a>(g: &'a Gen) {
     }
 }
 
-/// `NPC.SpawnOnPlayer` (NPC.cs:81461).
+/// `NPC.SpawnOnPlayer` (NPC.cs:81462).
 pub fn spawn_on_player<'a>(g: &'a Gen, mut plr: i32, mut npc_type: i32, mut ai0: f32, mut ai1: f32, mut ai2: f32, mut ai3: f32) {
     if ((g.main.net_mode.get() == 1i32) || ((npc_type == 262i32) && npc::any_np_cs(g, 262i32))) {
         return;
@@ -132908,7 +132909,7 @@ pub fn spawn_on_player<'a>(g: &'a Gen, mut plr: i32, mut npc_type: i32, mut ai0:
     }
 }
 
-/// `NPC.SpawnPassiveShadowHands` (NPC.cs:44922).
+/// `NPC.SpawnPassiveShadowHands` (NPC.cs:44923).
 pub fn spawn_passive_shadow_hands<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut life_percent: f32, mut shadow_hand_damage: i32) {
     let mut num: i32 = i32_f64((utils::remap_f32_f32_f32_f32_f32_bool(g, life_percent, 1.0f32, 0.0f32, 80.0f32, 40.0f32, true) as f64));
     {
@@ -132962,7 +132963,7 @@ pub fn spawn_passive_shadow_hands<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut l
     }
 }
 
-/// `NPC.SpawnSkeletron` (NPC.cs:81408).
+/// `NPC.SpawnSkeletron` (NPC.cs:81409).
 pub fn spawn_skeletron<'a>(g: &'a Gen, mut on_who: i32, mut red_hat_mode: bool) {
     let mut flag: bool = true;
     let mut flag2: bool = false;
@@ -133032,7 +133033,7 @@ pub fn spawn_skeletron<'a>(g: &'a Gen, mut on_who: i32, mut red_hat_mode: bool) 
     }
 }
 
-/// `NPC.SpawnStardustMark_StardustTower` (NPC.cs:44314).
+/// `NPC.SpawnStardustMark_StardustTower` (NPC.cs:44315).
 pub fn spawn_stardust_mark_stardust_tower<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut list: List<i32> = List::<i32>::new();
     if ((npc::count_npcs(g, 405i32) + npc::count_npcs(g, 406i32)) < 2i32) {
@@ -133140,7 +133141,7 @@ pub fn spawn_stardust_mark_stardust_tower<'a>(g: &'a Gen, this: &Ref<npc::Object
     }
 }
 
-/// `NPC.SpawnStardustMark_StardustWorm` (NPC.cs:44402).
+/// `NPC.SpawnStardustMark_StardustWorm` (NPC.cs:44403).
 pub fn spawn_stardust_mark_stardust_worm<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut list: List<i32> = List::<i32>::new();
     if ((npc::count_npcs(g, 405i32) + npc::count_npcs(g, 406i32)) < 2i32) {
@@ -133238,7 +133239,7 @@ pub fn spawn_stardust_mark_stardust_worm<'a>(g: &'a Gen, this: &Ref<npc::Object>
     unsafe { unsafe { g.main.projectile.r() }.at((num4) as usize).get().local_ai.r() }.at((0i32) as usize).set((num as f32));
 }
 
-/// `NPC.SpawnWOF` (NPC.cs:81300).
+/// `NPC.SpawnWOF` (NPC.cs:81301).
 pub fn spawn_wof<'a>(g: &'a Gen, mut pos: Vector2) {
     if (((((pos.y / 16.0f32) < ((g.main.max_tiles_y.get() - 205i32) as f32)) || (g.main.wof_npc_index.get() >= 0i32)) || (g.main.net_mode.get() == 1i32))
         || npc::any_np_cs(g, 113i32))
@@ -133330,7 +133331,7 @@ pub fn spawn_wof<'a>(g: &'a Gen, mut pos: Vector2) {
     );
 }
 
-/// `NPC.StingerExplosion` (NPC.cs:53343).
+/// `NPC.StingerExplosion` (NPC.cs:53344).
 #[inline]
 pub fn stinger_explosion<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = g.rand().next_i32_i32(4i32, 9i32);
@@ -133371,7 +133372,7 @@ pub fn stinger_explosion<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.StreamUpdatesToNearbyPlayers` (NPC.cs:91914).
+/// `NPC.StreamUpdatesToNearbyPlayers` (NPC.cs:91915).
 pub fn stream_updates_to_nearby_players<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((((g.main.npc_stream_speed.get() <= 0i32) || this.town_npc.get())
         || !unsafe { g.npcid_sets.uses_multiplayer_proximity_syncing.r() }.at((this.type_.get()) as usize).get())
@@ -133419,7 +133420,7 @@ pub fn stream_updates_to_nearby_players<'a>(g: &'a Gen, this: &Ref<npc::Object>)
     }
 }
 
-/// `NPC.StrikeNPC` (NPC.cs:82182).
+/// `NPC.StrikeNPC` (NPC.cs:82183).
 pub fn strike_npc<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -133430,6 +133431,10 @@ pub fn strike_npc<'a>(
     mut from_net: bool,
     mut owner: i32,
 ) -> i32 {
+    damage = crate::mods::modify_strike(g, this.clone(), damage, knock_back, hit_direction, crit, from_net, owner);
+    knock_back = crate::mods::hit_knock_back(g);
+    hit_direction = crate::mods::hit_direction(g);
+    crit = crate::mods::hit_crit(g);
     if (owner < 0i32) {
         owner = g.main.my_player.get();
     }
@@ -133476,7 +133481,7 @@ pub fn strike_npc<'a>(
     }
 }
 
-/// `NPC.StrikeNPC_Inner` (NPC.cs:82228).
+/// `NPC.StrikeNPC_Inner` (NPC.cs:82229).
 pub fn strike_npc_inner<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -133844,13 +133849,13 @@ pub fn strike_npc_inner<'a>(
     return num;
 }
 
-/// `NPC.StrikeNPCNoInteraction` (NPC.cs:82177).
+/// `NPC.StrikeNPCNoInteraction` (NPC.cs:82178).
 #[inline]
 pub fn strike_npc_no_interaction<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut damage: i32, mut knock_back: f32, mut hit_direction: i32) -> i32 {
     return npc::strike_npc(g, this, damage, knock_back, hit_direction, false, false, 255i32);
 }
 
-/// `NPC.SubAI_HandleTemporaryCatchableNPCPlayerInvulnerability` (NPC.cs:91814).
+/// `NPC.SubAI_HandleTemporaryCatchableNPCPlayerInvulnerability` (NPC.cs:91815).
 #[inline]
 pub fn sub_ai_handle_temporary_catchable_npc_player_invulnerability<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (((this.type_.get() >= 0i32) && (this.type_.get() < (g.npcid.count.get() as i32)))
@@ -133872,7 +133877,7 @@ pub fn sub_ai_handle_temporary_catchable_npc_player_invulnerability<'a>(g: &'a G
     }
 }
 
-/// `NPC.TargetClosest` (NPC.cs:78604).
+/// `NPC.TargetClosest` (NPC.cs:78605).
 #[inline]
 pub fn target_closest<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut face_target: bool) {
     let mut distance: f32 = 0.0f32;
@@ -133893,7 +133898,7 @@ pub fn target_closest<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut face_target: 
     npc::set_target_tracking_values(g, this, face_target, real_dist, tank_target);
 }
 
-/// `NPC.TargetClosest_WOF` (NPC.cs:78620).
+/// `NPC.TargetClosest_WOF` (NPC.cs:78621).
 #[inline]
 pub fn target_closest_wof<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut face_target: bool) {
     let mut distance: f32 = 0.0f32;
@@ -133915,7 +133920,7 @@ pub fn target_closest_wof<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut face_targ
     npc::set_target_tracking_values(g, this, face_target, real_dist, tank_target);
 }
 
-/// `NPC.Teleport` (NPC.cs:82025).
+/// `NPC.Teleport` (NPC.cs:82026).
 #[inline]
 pub fn teleport<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut new_pos: Vector2, mut style: i32, mut extra_info: i32) {
     let mut extra_info2: i32 = 0i32;
@@ -133938,7 +133943,7 @@ pub fn teleport<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut new_pos: Vector2, m
     }
 }
 
-/// `NPC.Transform` (NPC.cs:82074).
+/// `NPC.Transform` (NPC.cs:82075).
 pub fn transform<'a>(
     g: &'a Gen,
     this: &Ref<npc::Object>,
@@ -134011,7 +134016,7 @@ pub fn transform<'a>(
     }
 }
 
-/// `NPC.TransformCopperSlime` (NPC.cs:19203).
+/// `NPC.TransformCopperSlime` (NPC.cs:19204).
 #[inline]
 pub fn transform_copper_slime<'a>(g: &'a Gen, mut npc_index: i32) {
     if (g.main.net_mode.get() == 1i32) {
@@ -134044,7 +134049,7 @@ pub fn transform_copper_slime<'a>(g: &'a Gen, mut npc_index: i32) {
     }
 }
 
-/// `NPC.TransformElderSlime` (NPC.cs:19179).
+/// `NPC.TransformElderSlime` (NPC.cs:19180).
 #[inline]
 pub fn transform_elder_slime<'a>(g: &'a Gen, mut npc_index: i32) {
     if (g.main.net_mode.get() == 1i32) {
@@ -134075,7 +134080,7 @@ pub fn transform_elder_slime<'a>(g: &'a Gen, mut npc_index: i32) {
     }
 }
 
-/// `NPC.TransformVisuals` (NPC.cs:81953).
+/// `NPC.TransformVisuals` (NPC.cs:81954).
 pub fn transform_visuals<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut old_type: i32, mut new_type: i32) {
     this.position.set(Vector2::op_addition(this.position.get(), this.net_offset.get()));
     if (((old_type == 158i32) && (new_type == 159i32)) || ((old_type == 159i32) && (new_type == 158i32))) {
@@ -134251,7 +134256,7 @@ pub fn transform_visuals<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut old_type: 
     this.position.set(Vector2::op_subtraction(this.position.get(), this.net_offset.get()));
 }
 
-/// `NPC.TryAddingRepeatedBuff` (NPC.cs:94627).
+/// `NPC.TryAddingRepeatedBuff` (NPC.cs:94628).
 #[inline]
 pub fn try_adding_repeated_buff<'a>(
     g: &'a Gen,
@@ -134268,7 +134273,7 @@ pub fn try_adding_repeated_buff<'a>(
     }
 }
 
-/// `NPC.TryGetAdjustedHitboxFromTransformation` (NPC.cs:82050).
+/// `NPC.TryGetAdjustedHitboxFromTransformation` (NPC.cs:82051).
 #[inline]
 pub fn try_get_adjusted_hitbox_from_transformation<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut target_type: i32) -> Option<Rectangle> {
     let mut n_pc: Ref<npc::Object> = Default::default();
@@ -134282,7 +134287,7 @@ pub fn try_get_adjusted_hitbox_from_transformation<'a>(g: &'a Gen, this: &Ref<np
     return Some(changed_hitbox);
 }
 
-/// `NPC.TryMoveToTransformableSpaceInto` (NPC.cs:82063).
+/// `NPC.TryMoveToTransformableSpaceInto` (NPC.cs:82064).
 #[inline]
 pub fn try_move_to_transformable_space_into<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut target_type: i32) -> bool {
     let mut rectangle: Option<Rectangle> = npc::try_get_adjusted_hitbox_from_transformation(g, this, target_type);
@@ -134293,7 +134298,7 @@ pub fn try_move_to_transformable_space_into<'a>(g: &'a Gen, this: &Ref<npc::Obje
     return true;
 }
 
-/// `NPC.TryPortalJumping` (NPC.cs:96600).
+/// `NPC.TryPortalJumping` (NPC.cs:96601).
 #[inline]
 pub fn try_portal_jumping<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (this.town_npc.get() && (g.main.net_mode.get() != 1i32)) {
@@ -134301,7 +134306,7 @@ pub fn try_portal_jumping<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.TryRemovingWaterPerishableEffects` (NPC.cs:94601).
+/// `NPC.TryRemovingWaterPerishableEffects` (NPC.cs:94602).
 pub fn try_removing_water_perishable_effects<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut is_in_lava: bool) {
     if (((this.on_fire.get() || this.on_fire3.get()) && !is_in_lava) && (g.main.net_mode.get() != 1i32)) {
         {
@@ -134329,7 +134334,7 @@ pub fn try_removing_water_perishable_effects<'a>(g: &'a Gen, this: &Ref<npc::Obj
     }
 }
 
-/// `NPC.TrySyncingUniqueTownNPCData` (NPC.cs:91839).
+/// `NPC.TrySyncingUniqueTownNPCData` (NPC.cs:91840).
 #[inline]
 pub fn try_syncing_unique_town_npc_data<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut npc_index: i32) {
     if (((g.main.net_mode.get() == 1i32) && this.needs_unique_info_update.get()) && npc::get_is_like_a_town_npc(g, this)) {
@@ -134338,7 +134343,7 @@ pub fn try_syncing_unique_town_npc_data<'a>(g: &'a Gen, this: &Ref<npc::Object>,
     }
 }
 
-/// `NPC.TryTeleportingCaughtMysticFrog` (NPC.cs:80846).
+/// `NPC.TryTeleportingCaughtMysticFrog` (NPC.cs:80847).
 #[inline]
 pub fn try_teleporting_caught_mystic_frog<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if (g.main.net_mode.get() == 1i32) {
@@ -134364,7 +134369,7 @@ pub fn try_teleporting_caught_mystic_frog<'a>(g: &'a Gen, this: &Ref<npc::Object
     return false;
 }
 
-/// `NPC.TryTrackingTarget` (NPC.cs:78636).
+/// `NPC.TryTrackingTarget` (NPC.cs:78637).
 #[inline]
 pub fn try_tracking_target<'a>(g: &'a Gen, this: &Ref<npc::Object>, distance: &mut f32, real_dist: &mut f32, t: &mut bool, tank_target: &mut i32, mut j: i32) {
     let mut center: Vector2 = player::entity_get_center(g, &unsafe { g.main.player.r() }.at((j) as usize).get());
@@ -134405,7 +134410,7 @@ pub fn try_tracking_target<'a>(g: &'a Gen, this: &Ref<npc::Object>, distance: &m
     }
 }
 
-/// `NPC.TweakSwingStats` (NPC.cs:67449).
+/// `NPC.TweakSwingStats` (NPC.cs:67450).
 #[inline]
 pub fn tweak_swing_stats<'a>(
     g: &'a Gen,
@@ -134483,7 +134488,7 @@ pub fn type_to_default_head_index<'a>(g: &'a Gen, mut type_: i32) -> i32 {
     });
 }
 
-/// `NPC.UnlockOrExchangePet` (NPC.cs:81883).
+/// `NPC.UnlockOrExchangePet` (NPC.cs:81884).
 #[inline]
 pub fn unlock_or_exchange_pet<'a>(g: &'a Gen, pet_bought_flag: &mut bool, mut npc_type: i32, mut text_key_for_license: Str, mut net_message_data: i32) {
     let mut world: Color = g.chat_colors.world.get();
@@ -134515,7 +134520,7 @@ pub fn unlock_or_exchange_pet<'a>(g: &'a Gen, pet_bought_flag: &mut bool, mut np
     }
 }
 
-/// `NPC.UpdateAltTexture` (NPC.cs:91484).
+/// `NPC.UpdateAltTexture` (NPC.cs:91485).
 #[inline]
 pub fn update_alt_texture<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if this.town_npc.get() {
@@ -134537,7 +134542,7 @@ pub fn update_alt_texture<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.UpdateCollision` (NPC.cs:93846).
+/// `NPC.UpdateCollision` (NPC.cs:93847).
 pub fn update_collision<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     npc::collision_walk_down_slopes(g, this);
     let mut lava: bool = npc::collision_lava_collision(g, this);
@@ -134602,7 +134607,7 @@ pub fn update_found_active_np_cs<'a>(g: &'a Gen) {
     }
 }
 
-/// `NPC.UpdateHomeTileState` (NPC.cs:53515).
+/// `NPC.UpdateHomeTileState` (NPC.cs:53516).
 #[inline]
 pub fn update_home_tile_state<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut homeless: bool, mut x: i32, mut y: i32) {
     let mut num: bool = (((x != this.home_tile_x.get()) || (y != this.home_tile_y.get())) || (this.homeless.get() != homeless));
@@ -134640,7 +134645,7 @@ pub fn update_home_tile_state<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut homel
     }
 }
 
-/// `NPC.UpdateNetworkCode` (NPC.cs:91863).
+/// `NPC.UpdateNetworkCode` (NPC.cs:91864).
 pub fn update_network_code<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) {
     this.who_am_i.set(i);
     if !this.active.get() {
@@ -134697,7 +134702,7 @@ pub fn update_network_code<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) 
     }
 }
 
-/// `NPC.UpdateNPC` (NPC.cs:91548).
+/// `NPC.UpdateNPC` (NPC.cs:91549).
 #[inline]
 pub fn update_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) {
     crate::mods::enter_npc(g, this.clone(), true);
@@ -134705,7 +134710,7 @@ pub fn update_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) {
     crate::mods::leave_npc(g, this.clone());
 }
 
-/// `NPC.UpdateNPC_BloodMoonTransformations` (NPC.cs:93214).
+/// `NPC.UpdateNPC_BloodMoonTransformations` (NPC.cs:93215).
 #[inline]
 pub fn update_npc_blood_moon_transformations<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((g.main.net_mode.get() != 1i32) && g.main.blood_moon.get()) {
@@ -134720,7 +134725,7 @@ pub fn update_npc_blood_moon_transformations<'a>(g: &'a Gen, this: &Ref<npc::Obj
     }
 }
 
-/// `NPC.UpdateNPC_BuffApplyDOTs` (NPC.cs:92895).
+/// `NPC.UpdateNPC_BuffApplyDOTs` (NPC.cs:92896).
 pub fn update_npc_buff_apply_do_ts<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if !this.dont_take_damage.get() {
         let mut none: npc_dot_tally::Struct = npc_dot_tally::get_none(g);
@@ -134880,7 +134885,7 @@ pub fn update_npc_buff_apply_do_ts<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.UpdateNPC_BuffApplyVFX` (NPC.cs:92444).
+/// `NPC.UpdateNPC_BuffApplyVFX` (NPC.cs:92445).
 pub fn update_npc_buff_apply_vfx<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if !this.can_display_buffs.get() {
         return;
@@ -135599,7 +135604,7 @@ pub fn update_npc_buff_apply_vfx<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.position.set(Vector2::op_subtraction(this.position.get(), this.net_offset.get()));
 }
 
-/// `NPC.UpdateNPC_BuffClearExpiredBuffs` (NPC.cs:93193).
+/// `NPC.UpdateNPC_BuffClearExpiredBuffs` (NPC.cs:93194).
 #[inline]
 pub fn update_npc_buff_clear_expired_buffs<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (g.main.net_mode.get() == 1i32) {
@@ -135621,7 +135626,7 @@ pub fn update_npc_buff_clear_expired_buffs<'a>(g: &'a Gen, this: &Ref<npc::Objec
     }
 }
 
-/// `NPC.UpdateNPC_BuffFlagsReset` (NPC.cs:93454).
+/// `NPC.UpdateNPC_BuffFlagsReset` (NPC.cs:93455).
 pub fn update_npc_buff_flags_reset<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.life_regen.set(0i32);
     this.soul_drain.set(false);
@@ -135664,7 +135669,7 @@ pub fn update_npc_buff_flags_reset<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.shimmering.set(false);
 }
 
-/// `NPC.UpdateNPC_BuffSetFlags` (NPC.cs:93268).
+/// `NPC.UpdateNPC_BuffSetFlags` (NPC.cs:93269).
 pub fn update_npc_buff_set_flags<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut lower_buff_time: bool) {
     {
         let mut i: i32 = 0i32;
@@ -135815,7 +135820,7 @@ pub fn update_npc_buff_set_flags<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut lo
     }
 }
 
-/// `NPC.UpdateNPC_CastLights` (NPC.cs:93651).
+/// `NPC.UpdateNPC_CastLights` (NPC.cs:93652).
 pub fn update_npc_cast_lights<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if ((this.type_.get() >= 0i32) && unsafe { g.npcid_sets.is_gold_critter.r() }.at((this.type_.get()) as usize).get()) {
         this.position.set(Vector2::op_addition(this.position.get(), this.net_offset.get()));
@@ -135936,7 +135941,7 @@ pub fn update_npc_cast_lights<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.UpdateNPC_CritterSounds` (NPC.cs:93546).
+/// `NPC.UpdateNPC_CritterSounds` (NPC.cs:93547).
 pub fn update_npc_critter_sounds<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (g.main.net_mode.get() == 2i32) {
         return;
@@ -136094,7 +136099,7 @@ pub fn update_npc_critter_sounds<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.UpdateNPCOfVanilla` (NPC.cs:91548).
+/// `NPC.UpdateNPCOfVanilla` (NPC.cs:91549).
 pub fn update_npc_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) {
     this.who_am_i.set(i);
     if !this.active.get() {
@@ -136390,7 +136395,7 @@ pub fn update_npc_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32
     this.just_hit.set(false);
 }
 
-/// `NPC.UpdateNPC_SoulDrainDebuff` (NPC.cs:92255).
+/// `NPC.UpdateNPC_SoulDrainDebuff` (NPC.cs:92256).
 pub fn update_npc_soul_drain_debuff<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if !this.soul_drain.get() {
         return;
@@ -136442,7 +136447,7 @@ pub fn update_npc_soul_drain_debuff<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.UpdateNPC_TeleportVisuals` (NPC.cs:93497).
+/// `NPC.UpdateNPC_TeleportVisuals` (NPC.cs:93498).
 pub fn update_npc_teleport_visuals<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if !(this.teleport_time.get() > 0.0f32) {
         return;
@@ -136530,7 +136535,7 @@ pub fn update_npc_teleport_visuals<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     this.teleport_time.set(math::max_f32(0.0f32, (this.teleport_time.get() - 0.005f32)));
 }
 
-/// `NPC.UpdateNPC_UpdateGravity` (NPC.cs:92175).
+/// `NPC.UpdateNPC_UpdateGravity` (NPC.cs:92176).
 pub fn update_npc_update_gravity<'a>(g: &'a Gen, this: &Ref<npc::Object>, max_fall_speed: &mut f32) {
     (*max_fall_speed) = 10.0f32;
     g.npc.gravity.set(0.3f32);
@@ -136611,7 +136616,7 @@ pub fn update_npc_update_gravity<'a>(g: &'a Gen, this: &Ref<npc::Object>, max_fa
     }
 }
 
-/// `NPC.UpdateNPC_UpdateTrails` (NPC.cs:92076).
+/// `NPC.UpdateNPC_UpdateTrails` (NPC.cs:92077).
 pub fn update_npc_update_trails<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = unsafe { g.npcid_sets.trailing_mode.r() }.at((this.type_.get()) as usize).get();
     if (num == 0i32) {
@@ -136735,7 +136740,7 @@ pub fn update_npc_update_trails<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
 }
 
-/// `NPC.UpdateProtectedSpawnSlots` (NPC.cs:81705).
+/// `NPC.UpdateProtectedSpawnSlots` (NPC.cs:81706).
 #[inline]
 pub fn update_protected_spawn_slots<'a>(g: &'a Gen) {
     {
@@ -136754,7 +136759,7 @@ pub fn update_protected_spawn_slots<'a>(g: &'a Gen) {
     }
 }
 
-/// `NPC.UsesPartyHat` (NPC.cs:67473).
+/// `NPC.UsesPartyHat` (NPC.cs:67474).
 #[inline]
 pub fn uses_party_hat<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     if (((this.type_.get() == 441i32) || (this.type_.get() == 37i32)) || (this.type_.get() == 633i32)) {
@@ -136775,7 +136780,7 @@ pub fn uses_party_hat<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return false;
 }
 
-/// `NPC.ViolentlySpawnNerdySlime` (NPC.cs:80483).
+/// `NPC.ViolentlySpawnNerdySlime` (NPC.cs:80484).
 #[inline]
 pub fn violently_spawn_nerdy_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut num: i32 = npc::new_npc(

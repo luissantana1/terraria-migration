@@ -72,6 +72,10 @@ pub trait Hooks {
     }
     /// About once a second for each player: the tiles around him are counted (`biomes::tiles_around`); it says in which of its biomes he is.
     fn player_around(&self, g: &Game, p: &Player) {}
+    /// Whether what a drop with `when = "asks:n"` waits for is so now (`world_holds`).
+    fn world_holds(&self, g: &Game, n: i32) -> bool {
+        false
+    }
     /// Whether a thing with `asks = n` in `shops.toml` is sold now.
     fn sells(&self, g: &Game, npc: i32, n: i32) -> bool {
         true
@@ -151,6 +155,10 @@ pub trait Hooks {
     fn player_natural_regen(&self, g: &Game, p: &Player, regen: f32) -> f32 {
         regen
     }
+    /// Whether it hurts what it touches although it stands among the pets.
+    fn contact(&self, g: &Game, p: &Projectile) -> bool {
+        false
+    }
     fn can_damage(&self, g: &Game, p: &Projectile) -> bool {
         true
     }
@@ -215,6 +223,61 @@ pub trait Hooks {
     fn player_hurt(&self, g: &Game, p: &Player, damage: i32, direction: i32) -> i32 {
         damage
     }
+    /// A creature is about to be struck, by a projectile or a player (-1: neither), when what stands for the projectile's kind has had its say: the damage
+    /// before its defense; the rest of the hit is in `g.mods.hit`.
+    fn struck(&self, g: &Game, n: &Npc, projectile: i32, player: i32, damage: i32) -> i32 {
+        damage
+    }
+    /// The one who plays here is about to be hurt by a creature or a projectile (-1: something else), before vanilla lets him dodge: the damage before
+    /// defense; `None`: it does not touch him.
+    fn hurts(&self, g: &Game, p: &Player, npc: i32, projectile: i32, damage: i32, direction: i32, cooldown: i32, dodgeable: bool) -> Option<i32> {
+        Some(damage)
+    }
+    /// Whether he spends something to dodge it, after vanilla's belt and brain.
+    fn dodges(&self, g: &Game, p: &Player, damage: i32, direction: i32) -> bool {
+        false
+    }
+    /// He loses so much life now; `after`: he has, and vanilla is done with it.
+    fn was_hurt(&self, g: &Game, p: &Player, damage: i32, direction: i32, cooldown: i32, after: bool) {}
+    fn player_died(&self, g: &Game, p: &Player) {}
+    /// What multiplies the damage of a weapon, and its critical chance. `at`: its place in what he carries, -1 none.
+    fn weapon_damage(&self, g: &Game, p: &Player, at: i32, damage: f32) -> f32 {
+        damage
+    }
+    fn weapon_crit(&self, g: &Game, p: &Player, at: i32, crit: f32) -> f32 {
+        crit
+    }
+    /// Whether a shot takes one of the ammunition; how many times as fast it is used; each tick its place in the hand is set; and what its blade leaves in the air.
+    fn uses_ammo(&self, g: &Game, p: &Player) -> bool {
+        true
+    }
+    fn use_speed(&self, g: &Game, p: &Player) -> f32 {
+        1.0
+    }
+    fn use_style(&self, g: &Game, p: &Player, hold: bool) {}
+    fn blade(&self, g: &Game, p: &Player, at: [i32; 4]) {}
+    /// Whether what is swung may hit it.
+    fn may_strike(&self, g: &Game, p: &Player, n: &Npc) -> bool {
+        true
+    }
+    /// The right button on it in the bag, and whether one of it is gone then.
+    fn can_open(&self, g: &Game, p: &Player, at: i32) -> bool {
+        false
+    }
+    fn open(&self, g: &Game, p: &Player, at: i32) -> bool {
+        true
+    }
+    /// A wire at the tile is lit. `None`: it has nothing to say to that.
+    fn tile_wire(&self, g: &Game, x: i32, y: i32) -> Option<()> {
+        None
+    }
+    fn tile_explodes(&self, g: &Game, x: i32, y: i32) -> bool {
+        true
+    }
+    /// Its numbers are set, before those of a harder world.
+    fn npc_born(&self, g: &Game, n: &Npc) {}
+    /// A harder world, or more players, have been counted into its numbers.
+    fn npc_scaled(&self, g: &Game, n: &Npc, players: i32, balance: f32, boost: f32) {}
     /// False: does not die.
     fn player_dies(&self, g: &Game, p: &Player) -> bool {
         true
@@ -370,6 +433,9 @@ pub fn projectile_like(g: &Game, p: Projectile, kind: i32) -> i32 {
     g.mods.loaded.projectile(kind).map_or(kind, |m| m.like)
 }
 #[inline]
+pub(super) fn shot_at_hand(g: &Game) -> Option<i32> {
+    g.mods.wearing.0.borrow().last().map(|w| if w.own != 0 { w.own } else { w.who.type_.get() })
+}
 pub fn enter_projectile(g: &Game, p: Projectile) {
     if !g.mods.loaded.projectiles.is_empty() {
         let own = p.type_.get();
@@ -453,6 +519,10 @@ pub fn moves(g: &Game, p: Projectile) -> bool {
     own(g, &p, true, |all| ask(all, |m| m.moves(g, &p)))
 }
 #[inline]
+pub fn contact(g: &Game, p: Projectile) -> bool {
+    own(g, &p, false, |all| all.iter().any(|m| m.contact(g, &p)))
+}
+#[inline]
 pub fn can_damage(g: &Game, p: Projectile) -> bool {
     own(g, &p, true, |all| ask(all, |m| m.can_damage(g, &p)))
 }
@@ -470,11 +540,14 @@ pub struct Hit {
     pub knock_back: f32,
     pub direction: i32,
     pub crit: bool,
+    /// The mods have been asked already: the strike that follows does not ask again.
+    pub settled: bool,
 }
 #[inline]
 pub fn modify_hit(g: &Game, p: Projectile, n: Npc, damage: i32, knock_back: f32, direction: i32, crit: bool) -> i32 {
-    g.mods.hit.set(Hit { knock_back, direction, crit });
-    own(g, &p, damage, |all| all.iter().fold(damage, |d, m| m.damages(g, &p, &n, d)))
+    g.mods.hit.set(Hit { knock_back, direction, crit, settled: false });
+    let damage = own(g, &p, damage, |all| all.iter().fold(damage, |d, m| m.damages(g, &p, &n, d)));
+    super::blows::settle(g, &n, p.who_am_i.get(), if p.owner.get() < 255 { p.owner.get() } else { -1 }, damage)
 }
 pub fn hit_knock_back(g: &Game) -> f32 {
     g.mods.hit.get().knock_back

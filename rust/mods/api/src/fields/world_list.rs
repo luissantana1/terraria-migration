@@ -177,3 +177,4 @@ pub const WATER_STRIDER_CAGE_FRAME: i32 = 174; // water_strider_cage_frame
 pub const WATER_STRIDER_CAGE_FRAME_COUNTER: i32 = 175; // water_strider_cage_frame_counter
 pub const WORM_CAGE_FRAME: i32 = 176; // worm_cage_frame
 pub const WORM_CAGE_FRAME_COUNTER: i32 = 177; // worm_cage_frame_counter
+pub const ID_NPC_IMMUNITY: i32 = 178; // read only: until when an NPC is not hit again by a kind of projectile; the place is the kind * 256 + the NPC

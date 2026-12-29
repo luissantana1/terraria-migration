@@ -146,6 +146,9 @@ pub const ITEM_ANIMATION_IDS: [i32; 16] = [3581, 3580, 75, 575, 547, 520, 548, 5
 
 /// `Main.itemAnimations[t] != null`, the hotbar's `Animated` (ItemSlot.cs `DrawItem`): the literal registrations and the food loop.
 pub fn item_animated(t: i32) -> bool {
+    if terraria_rs::item::modded::item_frames(t).is_some() {
+        return true;
+    }
     let t = terraria_rs::item::modded::look(t);
     ITEM_ANIMATION_IDS.contains(&t) || IS_FOOD.get(t) != 0
 }

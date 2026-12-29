@@ -24,6 +24,8 @@ pub fn picture_key(name: &str) -> String {
 #[derive(Default)]
 pub struct ModShow {
     now: Arc<Show>,
+    /// Creatures and projectiles whose own picture is left out.
+    pub without: [Vec<i32>; 2],
     /// By file: the pass and whether it is behind the world. `None`: it does not work.
     shaders: HashMap<String, Option<u16>>,
     /// The keys: their names and places, for the mods with this number.
@@ -42,6 +44,8 @@ impl ModShow {
     /// Once a frame.
     pub fn frame(&mut self) {
         self.now = modded::show();
+        let all = |of: &str| self.now.hidden.iter().filter_map(|h| h.strip_prefix("Vanilla: ")?.strip_prefix(of)?.trim().parse().ok()).collect();
+        self.without = [all("Npc "), all("Projectile ")];
     }
     pub fn hides(&self, layer: &str) -> bool {
         self.now.hidden.iter().any(|h| h == layer)
@@ -99,6 +103,11 @@ impl ModShow {
 
     /// The boxes and pictures at `BEHIND` or `WORLD`. `tl`: the upper left corner of the window in the world.
     pub fn world(&self, at: i32, v: &WorldView, px: (u32, u32), content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(trs_render::TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
+        if at == place::BEHIND && !modded::all().1.pictures.is_empty() {
+            if let Some(l) = v.env.light.clone() {
+                modded::set_light(Box::new(move |x, y| l.color(x, y)));
+            }
+        }
         if self.now.drawn.is_empty() {
             return;
         }
@@ -106,7 +115,14 @@ impl ModShow {
         for d in self.now.drawn.iter().filter(|d| d.place == at) {
             let p = [0, 1].map(|k| (d.at[k] - tl[k]) * zoom);
             match &d.what {
-                DrawnWhat::Text(_) | DrawnWhat::Sprite { .. } => {}
+                DrawnWhat::Text(_) => {}
+                DrawnWhat::Sprite { picture, part, turn, origin, flip } => {
+                    let Some(id) = content.texture(&picture_key(picture), renderer) else { continue };
+                    let (part, s) = (part.map(|v| v as f32), d.size.map(|s| s * zoom));
+                    let dst = [p[0] - origin[0] * s[0], p[1] - origin[1] * s[1], part[2] * s[0], part[3] * s[1]];
+                    // The color is multiplied with its alpha already.
+                    out.push(Sprite { rot: *turn, origin: *origin, flip_x: flip & 1 != 0, flip_y: flip & 2 != 0, ..Sprite::plain(id, part, dst, d.color.map(|c| c as f32 / 255.0)) });
+                }
                 DrawnWhat::Box => out.push(Sprite::plain(trs_render::TextureId::WHITE, [0.0, 0.0, 1.0, 1.0], [p[0], p[1], d.size[0] * zoom, d.size[1] * zoom], color(d.color))),
                 DrawnWhat::Picture(name) => {
                     let Some((id, (w, h))) = content.texture(&picture_key(name), renderer).and_then(|t| Some((t, size_of(t)?))) else { continue };
@@ -119,7 +135,7 @@ impl ModShow {
 
     /// The texts in the world, in the batch that is open: it has the window's own pixels.
     pub fn world_texts(&self, batch: &mut UiBatch, fonts: &TextFonts, screen: &HudScreen) -> Result<(), UiError> {
-        for d in self.now.drawn.iter().filter(|d| d.place <= place::WORLD) {
+        for d in self.now.drawn.iter().filter(|d| place::in_world(d.place)) {
             if let DrawnWhat::Text(t) = &d.what {
                 let p = [0, 1].map(|k| (d.at[k] - screen.camera[k]) * screen.zoom);
                 text(batch, fonts, t, p, d.color, d.size[0] * screen.zoom)?;
@@ -131,12 +147,12 @@ impl ModShow {
     /// What is on the window. Gives what the pointer is on, the topmost that can be clicked: the frame of the click, and whether it is one.
     pub fn window(&self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, screen: &HudScreen) -> Result<Option<(i32, i32)>, UiError> {
         let mut on = None;
-        if !self.now.drawn.iter().any(|d| d.place > place::WORLD) {
+        if !self.now.drawn.iter().any(|d| !place::in_world(d.place)) {
             return Ok(on);
         }
         batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::scale(screen.ui_scale)))?;
         let (w, h) = (screen.width as f32, screen.height as f32);
-        for d in self.now.drawn.iter().filter(|d| d.place > place::WORLD) {
+        for d in self.now.drawn.iter().filter(|d| !place::in_world(d.place)) {
             let from = match d.place {
                 place::TOP_RIGHT => [w, 0.0],
                 place::BOTTOM_LEFT => [0.0, h],

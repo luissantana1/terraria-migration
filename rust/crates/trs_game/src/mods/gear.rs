@@ -674,11 +674,11 @@ pub fn bonuses(g: &Game) -> Vec<(f32, i32)> {
 }
 #[inline]
 pub fn class_crit(g: &Game, p: Player, i: Item, crit: i32) -> i32 {
-    crit + class_of(g, &p, i.type_.get()).1
+    super::blows::weapon_crit(g, &p, &i, crit + class_of(g, &p, i.type_.get()).1)
 }
 #[inline]
 pub fn class_damage(g: &Game, p: Player, i: Item, damage: f32) -> f32 {
-    damage + class_of(g, &p, i.type_.get()).0
+    super::blows::weapon_damage(g, &p, &i, damage + class_of(g, &p, i.type_.get()).0)
 }
 /// As vanilla's shots have the chance of what is in the hand when they hit.
 pub fn projectile_crit(g: &Game, s: Projectile) -> i32 {

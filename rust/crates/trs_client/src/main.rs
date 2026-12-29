@@ -1811,7 +1811,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             stages.lap("tiles draw"); stages.world();
             furniture.draw_leashed(v, (dw, dh), entity_alpha, &mut sprites);
             if let Some(n) = &mut npcs {
+                n.without.clone_from(&mod_show.without[0]);
+                mod_show.world(terraria_rs::item::modded::place::UNDER_NPCS, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
                 n.draw(v, (dw, dh), entity_alpha, looks, npcs::Part::Usual, &mut sprites);
+                mod_show.world(terraria_rs::item::modded::place::OVER_NPCS, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
                 // Plan 69, L4: the Eternia crystal's win flash and end, into the screen filters (before their draws below).
                 let events = n.take_crystal_events();
                 // Plan 69, L4 part 4: the pillars' force fields (misc quads) and their filter inputs, in the same draw.
@@ -1840,10 +1843,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             stages.lap("map heads");
             if let Some(p) = &mut projs {
+                p.without.clone_from(&mod_show.without[1]);
+                mod_show.world(terraria_rs::item::modded::place::UNDER_PROJECTILES, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
                 for part in [trs_client::projectiles::Part::Behind, trs_client::projectiles::Part::Usual] {
                     p.draw(v, (dw, dh), entity_alpha, looks, part, &mut sprites);
                     proj_misc.extend(p.take_misc());
                 }
+                mod_show.world(terraria_rs::item::modded::place::OVER_PROJECTILES, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
                 // 7d5a: the draws' `Lighting.AddLight` (332, 488) reach the engine before the next light frame.
                 let lights = p.take_lights();
                 if let Some(engine) = v.lighting.as_mut() {

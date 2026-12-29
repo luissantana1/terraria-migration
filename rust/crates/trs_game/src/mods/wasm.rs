@@ -14,7 +14,7 @@ use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use terraria_rs::item::modded::DrawnWhat;
 use trs_worldgen::vals::Vector2;
 use wasmtime::{AsContextMut, Caller, Config, Engine, ExternType, Instance, Linker, Store, StoreLimits, StoreLimitsBuilder, TypedFunc, ValType, WasmParams, WasmResults};
@@ -24,6 +24,10 @@ const BEAT: Duration = Duration::from_millis(10);
 const LONGEST_BEATS: u64 = 100;
 /// `world_generate` may take a minute: nobody plays yet.
 const LONGEST_GENERATE: u64 = 6000;
+/// `world_step`, each of them: a mod may try thousands of places for a building.
+const LONGEST_STEP: u64 = 18_000;
+/// A trial without a window has next to no world: a step that looks for a place would look until its time is up. Three seconds are enough there.
+pub static TRIAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Of one mod. More is refused, as on a computer that has no more.
 const MEMORY: usize = 256 << 20;
 
@@ -31,7 +35,9 @@ const MEMORY: usize = 256 << 20;
 fn engine() -> Result<&'static Engine, String> {
     static ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
     let e = ENGINE.get_or_init(|| {
-        let engine = Engine::new(Config::new().epoch_interruption(true)).map_err(said)?;
+        // A big mod's functions call the game, which calls the mod again (a boss makes an NPC, which every mod looks at): the half megabyte that is usual is too little.
+        // The threads the game runs on have 256 MB and more.
+        let engine = Engine::new(Config::new().epoch_interruption(true).async_stack_size(32 << 20).max_wasm_stack(16 << 20)).map_err(said)?;
         let beat = engine.clone();
         std::thread::Builder::new().name("mods' clock".into()).spawn(move || loop {
             std::thread::sleep(BEAT);
@@ -43,8 +49,32 @@ fn engine() -> Result<&'static Engine, String> {
 }
 
 /// The cause, without the list of the module's calls.
+/// A function's own name out of the one the compiler gives it: `_ZN12calamity_mod9some_call17h0123456789abcdefE` or `_RNvCs1a2b_12calamity_mod9some_call`.
+fn plain(name: &str) -> String {
+    let (mut parts, mut rest) = (vec![], name);
+    while name.starts_with("_ZN") || name.starts_with("_R") {
+        let Some(at) = rest.find(|c: char| c.is_ascii_digit()) else { break };
+        let digits = rest[at..].len() - rest[at..].trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let after = at + digits;
+        let after = if name.starts_with("_R") && rest[after..].starts_with('_') { after + 1 } else { after };
+        match rest[at..at + digits].parse::<usize>().ok().and_then(|n| Some((n, rest.get(after..after + n)?))) {
+            Some((n, part)) if n > 2 && !part.starts_with(|c: char| c.is_ascii_digit()) => {
+                parts.push(part.trim_start_matches('_'));
+                rest = &rest[after + n..];
+            }
+            _ => rest = &rest[after..],
+        }
+    }
+    parts.into_iter().filter(|p| !(p.len() == 17 && p.starts_with('h'))).next_back().unwrap_or(name).to_string()
+}
+/// What went wrong, and in which functions of the mod, the innermost first, when its code has their names.
 fn said(e: wasmtime::Error) -> String {
-    e.root_cause().to_string()
+    let own = |f: &wasmtime::FrameInfo| Some(plain(f.func_name()?));
+    let of_rust = |n: &String| ["panic", "rust_", "unreachable", "expect", "unwrap", "call_once", "call"].iter().any(|r| n.contains(r)) || n.starts_with(['<', '{', '_', '$']);
+    let mut places: Vec<String> = e.downcast_ref::<wasmtime::WasmBacktrace>().map_or(vec![], |b| b.frames().iter().filter_map(own).filter(|n| !of_rust(n)).collect());
+    places.truncate(4);
+    let what = e.root_cause().to_string();
+    if places.is_empty() { what } else { format!("{what} (in {})", places.join(", called by ")) }
 }
 
 /// The module as it was read. Every game makes its own copy of it (`start`).
@@ -83,6 +113,8 @@ const HANGS_COUNT: u32 = 34;
 struct Now {
     /// Null while no hook runs.
     game: *const Game,
+    /// When the call that runs now has to be done.
+    until: Option<Instant>,
     /// The mod's name.
     of: String,
     shared: Rc<Shared>,
@@ -217,6 +249,8 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         wall |c, x: i32, y: i32| wasmtime::Result::Ok(reach::wall(c.data().game()?, x, y));
         place_tile |c, x: i32, y: i32, kind: i32| waiting(c, |g| reach::place_tile(g, x, y, kind));
         place_wall |c, x: i32, y: i32, kind: i32| waiting(c, |g| reach::place_wall(g, x, y, kind));
+        build |c, how: i32, x: i32, y: i32, kind: i32, a: i32, b: i32| waiting(c, |g| reach::build(g, how, x, y, kind, a, b));
+        chest |c, how: i32, chest: i32, slot: i32, v: i32| waiting(c, |g| reach::chest_part(g, how, chest, slot, v));
         break_tile |c, x: i32, y: i32, leave: i32| waiting(c, |g| reach::break_tile(g, x, y, leave != 0));
         add_class |c, player: i32, class: i32, damage: f32, crit: i32| {
             let g = c.data().game()?;
@@ -300,6 +334,7 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let what = DrawnWhat::Sprite { picture, part: [v[2] as i32, v[3] as i32, v[4] as i32, v[5] as i32], turn: v[6], origin: [v[7], v[8]], flip: flip as u8 & 3 };
             super::show::draw(c.data().game()?, &c.data().of, place, 0, [v[0], v[1]], [v[9], v[10]], color, what).map_err(no)
         };
+        light_at |_c, x: i32, y: i32| wasmtime::Result::Ok(u32::from_be_bytes(terraria_rs::item::modded::light_at(x, y)) as i32);
         text_size |c, at: i32, len: i32| {
             let [w, h] = terraria_rs::item::modded::size_of_text(&super::show::own_keys(&c.data().of.clone(), &text(&mut c, at, len)?));
             wasmtime::Result::Ok(((w.to_bits() as u64) << 32 | h.to_bits() as u64) as i64)
@@ -408,6 +443,7 @@ functions! {
     player_regen Player "regen" "i>" (i32) ();
     player_natural_regen Player "natural_regen" "if>f" (i32, f32) f32;
     can_damage Projectile "can_damage" "i>i" (i32) i32;
+    contact Projectile "contact" "i>i" (i32) i32;
     can_hit_npc Projectile "can_hit_npc" "ii>i" (i32, i32) i32;
     can_hit_player Projectile "can_hit_player" "ii>i" (i32, i32) i32;
     meets Projectile "meets" "iiiiiiiii>i" (i32, i32, i32, i32, i32, i32, i32, i32, i32) i32;
@@ -431,6 +467,7 @@ functions! {
     chat Npc "chat" "i>" (i32) ();
     world_tick World "tick" ">" () ();
     world_generate World "generate" ">" () ();
+    world_step World "step" "i>i" (i32) i32;
     world_spawn World "spawn" ">i" () i32;
     spawn_rate Player "spawn_rate" "i>f" (i32) f32;
     spawn_most Player "spawn_most" "i>f" (i32) f32;
@@ -438,6 +475,7 @@ functions! {
     click Player "click" "iii>" (i32, i32, i32) ();
     player_around Player "around" "i>" (i32) ();
     sells Npc "sells" "ii>i" (i32, i32) i32;
+    world_holds World "holds" "i>i" (i32) i32;
     prefix_equip Prefix "equip" "i>" (i32) ();
     mount_tick Mount "tick" "i>" (i32) ();
     mount_frame Mount "frame" "iiff>i" (i32, i32, f32, f32) i32;
@@ -458,6 +496,24 @@ functions! {
     player_enter Player "enter" "i>" (i32) ();
     player_hurt Player "hurt" "iii>i" (i32, i32, i32) i32;
     player_dies Player "die" "i>i" (i32) i32;
+    uses_ammo Item "uses_ammo" "i>i" (i32) i32;
+    use_speed Item "use_speed" "i>f" (i32) f32;
+    use_style Item "style" "ii>" (i32, i32) ();
+    blade Item "blade" "iiiii>" (i32, i32, i32, i32, i32) ();
+    may_strike Item "may_strike" "ii>i" (i32, i32) i32;
+    can_open Item "can_open" "ii>i" (i32, i32) i32;
+    open Item "open" "ii>i" (i32, i32) i32;
+    tile_wire Tile "wire" "ii>" (i32, i32) ();
+    tile_explodes Tile "explodes" "ii>i" (i32, i32) i32;
+    npc_born Npc "born" "i>" (i32) ();
+    npc_scaled Npc "scaled" "iiff>" (i32, i32, f32, f32) ();
+    struck Player "struck" "iiiifii>i" (i32, i32, i32, i32, f32, i32, i32) i32;
+    hurts Player "hurts" "iiiiiii>i" (i32, i32, i32, i32, i32, i32, i32) i32;
+    dodges Player "dodges" "iii>i" (i32, i32, i32) i32;
+    was_hurt Player "was_hurt" "iiiii>" (i32, i32, i32, i32, i32) ();
+    player_died Player "died" "i>" (i32) ();
+    weapon_damage Player "weapon_damage" "iif>f" (i32, i32, f32) f32;
+    weapon_crit Player "weapon_crit" "iif>f" (i32, i32, f32) f32;
 }
 
 impl Code {
@@ -548,7 +604,7 @@ impl Code {
     pub fn start(&self, of: &str, exports: &[Export]) -> Result<Vec<(Of, Option<i32>, Rc<dyn Hooks>)>, String> {
         let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false), awake: RefCell::default(), failures: Cell::new(0) });
         let limits = StoreLimitsBuilder::new().memory_size(MEMORY).build();
-        let mut store = Store::new(engine()?, Now { game: std::ptr::null(), of: of.to_string(), shared: shared.clone(), limits });
+        let mut store = Store::new(engine()?, Now { game: std::ptr::null(), until: None, of: of.to_string(), shared: shared.clone(), limits });
         store.limiter(|n| &mut n.limits);
         store.set_epoch_deadline(LONGEST_BEATS);
         let instance = linker().and_then(|l| l.instantiate(&mut store, &self.0)).map_err(said)?;
@@ -576,25 +632,41 @@ struct Module {
     shared: Rc<Shared>,
     of: String,
     calls: Calls,
-    /// Functions that have failed, by where they lie.
-    lame: RefCell<Vec<usize>>,
+    /// Functions that have failed, by where they lie, and for what is asked for every creature or shot the kind it failed with: one boss does not cost all the others.
+    lame: RefCell<Vec<(usize, Option<(bool, i32)>)>>,
+}
+
+/// The kind of the creature or the shot that is just looked at.
+fn at_hand(g: &Game, npc: bool) -> Option<(bool, i32)> {
+    Some((npc, if npc { super::npcs::at_hand(g)? } else { super::hooks::shot_at_hand(g)? }))
 }
 
 impl Module {
+    fn is_lame(&self, g: &Game, place: usize) -> bool {
+        self.lame.borrow().iter().any(|l| l.0 == place && l.1.is_none_or(|of| at_hand(g, of.0) == Some(of)))
+    }
     fn call<P: WasmParams, R: WasmResults>(&self, g: &Game, f: &Option<TypedFunc<P, R>>, with: P) -> Option<R> {
         self.call_for(LONGEST_BEATS, g, f, with)
     }
     fn call_for<P: WasmParams, R: WasmResults>(&self, beats: u64, g: &Game, f: &Option<TypedFunc<P, R>>, with: P) -> Option<R> {
         let place = &raw const *f as usize;
         let f = f.as_ref()?;
-        if self.shared.off.get() || self.lame.borrow().contains(&place) {
+        if self.shared.off.get() || self.is_lame(g, place) {
             return None;
         }
         fn run<P: WasmParams, R: WasmResults>(mut c: impl AsContextMut<Data = Now>, beats: u64, g: &Game, f: &TypedFunc<P, R>, with: P) -> Result<R, wasmtime::Error> {
+            let until = Instant::now() + BEAT * beats as u32;
             c.as_context_mut().set_epoch_deadline(beats);
             let before = std::mem::replace(&mut c.as_context_mut().data_mut().game, g);
+            let outer = std::mem::replace(&mut c.as_context_mut().data_mut().until, Some(until));
             let r = f.call(c.as_context_mut(), with);
             c.as_context_mut().data_mut().game = before;
+            c.as_context_mut().data_mut().until = outer;
+            // The call this one was made in has the time that is left of its own, not of this one's.
+            if let Some(outer) = outer {
+                let left = outer.saturating_duration_since(Instant::now());
+                c.as_context_mut().set_epoch_deadline((left.as_millis() / BEAT.as_millis()).max(1) as u64);
+            }
             r
         }
         // Each call goes on where the last one stopped, so a mistake in one of its steps costs only that step.
@@ -618,11 +690,13 @@ impl Module {
         g.mods.share.end(&self.of, began);
         went.map_err(|e| {
             // Itself, called by itself, may have failed first.
-            if self.shared.off.get() || self.lame.borrow().contains(&place) {
+            if self.shared.off.get() || self.is_lame(g, place) {
                 return;
             }
-            self.lame.borrow_mut().push(place);
             let known = self.calls.known.iter().find(|k| Some(k.0) == place.checked_sub(&raw const self.calls as usize)).map_or("a command", |k| k.1.as_str());
+            let of = if known.starts_with("npc_all") { at_hand(g, true) } else if known.starts_with("projectile_all") { at_hand(g, false) } else { None };
+            self.lame.borrow_mut().push((place, of));
+            let known = of.map_or(known.to_string(), |of| format!("{known} for the {} {}", if of.0 { "NPC" } else { "projectile" }, of.1));
             let hangs = e.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt);
             let much = self.shared.failures.get() + if hangs { HANGS_COUNT } else { 1 };
             self.shared.failures.set(much);
@@ -662,6 +736,25 @@ impl Hooks for Module {
     }
     fn world_generate(&self, g: &Game) {
         self.call_for(LONGEST_GENERATE, g, &self.calls.world_generate, ());
+        // Steps by number until one says there is no such: one that fails or never ends costs only itself.
+        let step = &self.calls.world_step;
+        let mut n = 0;
+        while step.is_some() && !self.shared.off.get() {
+            let failures = self.shared.failures.get();
+            let trial = TRIAL.load(std::sync::atomic::Ordering::Relaxed);
+            match self.call_for(if trial { LONGEST_STEP / 60 } else { LONGEST_STEP }, g, step, (n,)) {
+                Some(0) => break,
+                Some(_) => {}
+                None => {
+                    println!("[MODS] {}: that was step {n} of the world's making", self.of);
+                    self.lame.borrow_mut().retain(|l| l.0 != &raw const *step as usize);
+                    if !self.shared.off.get() {
+                        self.shared.failures.set(failures);
+                    }
+                }
+            }
+            n += 1;
+        }
     }
     fn world_spawn(&self, g: &Game) -> bool {
         self.asks(g, &self.calls.world_spawn, ())
@@ -683,6 +776,9 @@ impl Hooks for Module {
     }
     fn player_around(&self, g: &Game, p: &Player) {
         self.call(g, &self.calls.player_around, (p.who_am_i.get(),));
+    }
+    fn world_holds(&self, g: &Game, n: i32) -> bool {
+        self.asks(g, &self.calls.world_holds, (n,))
     }
     fn sells(&self, g: &Game, npc: i32, n: i32) -> bool {
         self.asks(g, &self.calls.sells, (npc, n))
@@ -793,6 +889,62 @@ impl Hooks for Module {
     fn player_dies(&self, g: &Game, p: &Player) -> bool {
         self.asks(g, &self.calls.player_dies, (p.who_am_i.get(),))
     }
+    fn uses_ammo(&self, g: &Game, p: &Player) -> bool {
+        self.asks(g, &self.calls.uses_ammo, (p.who_am_i.get(),))
+    }
+    fn use_speed(&self, g: &Game, p: &Player) -> f32 {
+        self.call(g, &self.calls.use_speed, (p.who_am_i.get(),)).filter(|v| v.is_finite() && *v > 0.0).unwrap_or(1.0)
+    }
+    fn use_style(&self, g: &Game, p: &Player, hold: bool) {
+        self.call(g, &self.calls.use_style, (p.who_am_i.get(), hold as i32));
+    }
+    fn blade(&self, g: &Game, p: &Player, [x, y, w, h]: [i32; 4]) {
+        self.call(g, &self.calls.blade, (p.who_am_i.get(), x, y, w, h));
+    }
+    fn may_strike(&self, g: &Game, p: &Player, n: &Npc) -> bool {
+        self.asks(g, &self.calls.may_strike, (p.who_am_i.get(), n.who_am_i.get()))
+    }
+    fn can_open(&self, g: &Game, p: &Player, at: i32) -> bool {
+        self.call(g, &self.calls.can_open, (p.who_am_i.get(), at)).is_some_and(|v| v != 0)
+    }
+    fn open(&self, g: &Game, p: &Player, at: i32) -> bool {
+        self.asks(g, &self.calls.open, (p.who_am_i.get(), at))
+    }
+    fn tile_wire(&self, g: &Game, x: i32, y: i32) -> Option<()> {
+        self.call(g, &self.calls.tile_wire, (x, y))
+    }
+    fn tile_explodes(&self, g: &Game, x: i32, y: i32) -> bool {
+        self.asks(g, &self.calls.tile_explodes, (x, y))
+    }
+    fn npc_born(&self, g: &Game, n: &Npc) {
+        self.call(g, &self.calls.npc_born, (n.who_am_i.get(),));
+    }
+    fn npc_scaled(&self, g: &Game, n: &Npc, players: i32, balance: f32, boss: f32) {
+        self.call(g, &self.calls.npc_scaled, (n.who_am_i.get(), players, balance, boss));
+    }
+    fn struck(&self, g: &Game, n: &Npc, projectile: i32, player: i32, damage: i32) -> i32 {
+        let h = g.mods.hit.get();
+        self.call(g, &self.calls.struck, (n.who_am_i.get(), projectile, player, damage, h.knock_back, h.direction, h.crit as i32)).unwrap_or(damage)
+    }
+    fn hurts(&self, g: &Game, p: &Player, npc: i32, projectile: i32, damage: i32, direction: i32, cooldown: i32, dodgeable: bool) -> Option<i32> {
+        let d = self.call(g, &self.calls.hurts, (p.who_am_i.get(), npc, projectile, damage, direction, cooldown, dodgeable as i32)).unwrap_or(damage);
+        (d != i32::MIN).then_some(d)
+    }
+    fn dodges(&self, g: &Game, p: &Player, damage: i32, direction: i32) -> bool {
+        self.call(g, &self.calls.dodges, (p.who_am_i.get(), damage, direction)).is_some_and(|v| v != 0)
+    }
+    fn was_hurt(&self, g: &Game, p: &Player, damage: i32, direction: i32, cooldown: i32, after: bool) {
+        self.call(g, &self.calls.was_hurt, (p.who_am_i.get(), damage, direction, cooldown, after as i32));
+    }
+    fn player_died(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.player_died, (p.who_am_i.get(),));
+    }
+    fn weapon_damage(&self, g: &Game, p: &Player, at: i32, damage: f32) -> f32 {
+        self.call(g, &self.calls.weapon_damage, (p.who_am_i.get(), at, damage)).filter(|v| v.is_finite()).unwrap_or(damage)
+    }
+    fn weapon_crit(&self, g: &Game, p: &Player, at: i32, crit: f32) -> f32 {
+        self.call(g, &self.calls.weapon_crit, (p.who_am_i.get(), at, crit)).filter(|v| v.is_finite()).unwrap_or(crit)
+    }
     fn can_use(&self, g: &Game, p: &Player, _: &Item) -> bool {
         self.asks(g, &self.calls.can_use, (p.who_am_i.get(),))
     }
@@ -841,6 +993,9 @@ impl Hooks for Module {
     fn player_natural_regen(&self, g: &Game, p: &Player, regen: f32) -> f32 {
         self.call(g, &self.calls.player_natural_regen, (p.who_am_i.get(), regen)).filter(|r| r.is_finite()).unwrap_or(regen)
     }
+    fn contact(&self, g: &Game, p: &Projectile) -> bool {
+        self.calls.contact.is_some() && self.asks(g, &self.calls.contact, (p.who_am_i.get(),))
+    }
     fn can_damage(&self, g: &Game, p: &Projectile) -> bool {
         self.asks(g, &self.calls.can_damage, (p.who_am_i.get(),))
     }
@@ -878,4 +1033,12 @@ impl Hooks for Module {
     fn npc_buff(&self, g: &Game, n: &Npc, slot: i32) {
         self.call(g, &self.calls.npc_buff, (n.who_am_i.get(), slot));
     }
+}
+
+#[test]
+fn names_are_plain() {
+    assert_eq!(plain("_ZN12calamity_mod9some_call17h0123456789abcdefE"), "some_call");
+    assert_eq!(plain("_RNvCs1a2b3c_12calamity_mod9some_call"), "some_call");
+    assert_eq!(plain("_RNvCs1a2b3c_7___rustc12___rust_abort"), "rust_abort");
+    assert_eq!(plain("world_step"), "world_step");
 }

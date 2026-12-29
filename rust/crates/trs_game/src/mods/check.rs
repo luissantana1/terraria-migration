@@ -50,6 +50,8 @@ fn why(e: Box<dyn std::any::Any + Send>) -> String {
 }
 
 fn look(own: &Path) -> (Vec<String>, usize) {
+    #[cfg(feature = "wasm")]
+    super::wasm::TRIAL.store(true, std::sync::atomic::Ordering::Relaxed);
     let mut g = Game::start(&own.join("Modded").to_string_lossy());
     let l = g.mods.loaded.clone();
     let mut all = l.report.clone();

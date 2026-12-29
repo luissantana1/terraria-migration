@@ -58,6 +58,7 @@ impl Scanner {
         if tile.active() {
             let own = if w.own.is_empty() { None } else { (w.look(x, y).0 as usize).checked_sub(crate::tables::VANILLA_TILE_COUNT as usize) };
             match own.and_then(|n| w.own_lights.get(n).copied().flatten()) {
+                Some(_) if own.and_then(|n| w.own_looks.get(n)).is_some_and(|l| l.0 > 0 && i32::from(tile.frame_x) >= l.0) => {}
                 Some(l) => (0..3).for_each(|i| c[i] = c[i].max(l[i])),
                 None => apply_tile_light(w, env, le, &tile, x, y, &mut rng, &mut c),
             }

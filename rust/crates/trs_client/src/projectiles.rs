@@ -414,6 +414,8 @@ pub struct Projs {
     /// The layer's own `Main.TileFrameSeed` (1094/1113), stepped as `Main.DoDraw` steps it, from the same start as the
     /// NPC layer's (`VALIDATION_RULES.md`, the 2026-12-08 row on `TileFrameSeed`).
     tile_frame_seed: TileFrameSeed,
+    /// Slots a mod draws itself.
+    pub without: Vec<i32>,
     /// `Main.dayTime` and `Main.time` (the dump's world part, held; 7d4: the Empress projectiles' enraged colour).
     day_time: bool,
     world_time: f64,
@@ -487,6 +489,7 @@ impl Projs {
             accumulator: 0.0,
             draw_rand: RefCell::new(UnifiedRandom::new(DRAW_SEED)),
             tile_frame_seed: TileFrameSeed::default(),
+            without: vec![],
             day_time: true,
             world_time: 13500.0,
             light_calls: RefCell::new(Vec::new()),
@@ -725,7 +728,8 @@ impl Projs {
         }
         let mut frame = Counts::default();
         self.misc.clear();
-        let (order, moved) = self.order(looks, part);
+        let (mut order, moved) = self.order(looks, part);
+        order.retain(|i| !self.without.contains(&{ self.rows[*i].index }));
         if part == Part::Usual {
             frame.hidden = self.rows.iter().filter(|r| r.hide != 0 && looks.map_or(0, |l| l.layer(r.index)) == 0).count() as u32;
         }

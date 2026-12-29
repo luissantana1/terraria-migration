@@ -407,6 +407,31 @@ pub fn act(g: &Game, how: i32, who: i32, [a, b, c, d, e, f, h]: [f32; 7]) -> Res
             let v = a_player(g, who)?.position.get();
             crate::state::teleport_pylons_system::does_position_have_enough_np_cs(g, a as i32, crate::state::point16::Struct { x: (v.x / 16.0) as i16, y: (v.y / 16.0) as i16 }) as i64
         }
+        // Whether a wire is being followed just now, and a place it is to pass over from here on.
+        WIRE_RUNS => g.wiring.running.get() as i64,
+        // As vanilla's generator does it near its end: every drop falls until nothing moves.
+        SETTLE_WATER => {
+            use crate::state::{liquid, world_gen};
+            liquid::tiles_ignore_water(g, true);
+            liquid::quick_water(g, -1, -1, -1);
+            world_gen::water_check(g);
+            g.liquid.quick_settle.set(true);
+            for _ in 0..10 {
+                let mut left = (g.liquid.num_liquid.get() + g.liquid_buffer.num_liquid_buffer.get()) * 5;
+                while g.liquid.num_liquid.get() > 0 && left > 0 {
+                    left -= 1;
+                    liquid::update_liquid(g);
+                }
+                world_gen::water_check(g);
+            }
+            g.liquid.quick_settle.set(false);
+            liquid::tiles_ignore_water(g, false);
+            0
+        }
+        SKIP_WIRE => {
+            crate::state::wiring::skip_wire_i32_i32(g, a as i32, b as i32);
+            0
+        }
         SHOW_HEALING => {
             npc::heal_effect_i32_bool(g, &an_npc(g, who)?, a as i32, true);
             0
@@ -461,7 +486,7 @@ pub fn act(g: &Game, how: i32, who: i32, [a, b, c, d, e, f, h]: [f32; 7]) -> Res
         }
         // In `projectile_NAME_damages`: knock-back, direction, whether it is critical.
         REST_OF_HIT => {
-            g.mods.hit.set(super::hooks::Hit { knock_back: a, direction: b as i32, crit: c != 0.0 });
+            g.mods.hit.set(super::hooks::Hit { knock_back: a, direction: b as i32, crit: c != 0.0, settled: false });
             0
         }
         n => return Err(format!("nothing is done by the number {n}")),
@@ -586,6 +611,106 @@ pub fn break_tile(g: &Game, x: i32, y: i32, leave: bool) -> Result<(), String> {
         world_gen::kill_tile(g, x, y, false, false, !leave);
     }
     Ok(())
+}
+
+/// What vanilla's generator does by its functions of one place; places outside of the world are passed over.
+pub fn build(g: &Game, how: i32, x: i32, y: i32, kind: i32, a: i32, b: i32) -> Result<i32, String> {
+    use numbers::build::*;
+    let edge = 10;
+    if x < edge || y < edge || x >= g.main.max_tiles_x.get() - edge || y >= g.main.max_tiles_y.get() - edge || tile_at(g, x, y).is_none() {
+        return Ok(if how == CHEST { -1 } else { 0 });
+    }
+    let of_tiles = || if (0..g.tile_id.count.get() as i32).contains(&kind) { Ok(()) } else { Err(format!("there is no kind {kind} of tile")) };
+    Ok(match how {
+        PUT => {
+            of_tiles()?;
+            world_gen::place_tile(g, x, y, kind, true, b != 0, -1, a) as i32
+        }
+        OBJECT => {
+            of_tiles()?;
+            world_gen::place_object(g, x, y, kind, true, a, 0, -1, if b == 0 { -1 } else { b }) as i32
+        }
+        CHEST => {
+            of_tiles()?;
+            world_gen::place_chest(g, x, y, kind as u16, b != 0, a)
+        }
+        POT => {
+            of_tiles()?;
+            world_gen::place_pot(g, x, y, kind as u16, a) as i32
+        }
+        JUNGLE_PLANT => {
+            of_tiles()?;
+            world_gen::place_jungle_plant(g, x, y, kind as u16, a, b, false);
+            1
+        }
+        TREE => world_gen::grow_tree(g, x, y, 0, false) as i32,
+        PALM => world_gen::grow_palm_tree(g, x, y, 0, false) as i32,
+        HERB => {
+            world_gen::grow_alch(g, x, y);
+            1
+        }
+        SLOPE => world_gen::slope_tile(g, x, y, kind, true, false) as i32,
+        POUND => world_gen::pound_tile(g, x, y) as i32,
+        SMOOTH => {
+            tile::smooth_slope(g, x, y, kind != 0, false);
+            1
+        }
+        PAINT => world_gen::paint_tile(g, x, y, kind as u8, false, false) as i32,
+        PAINT_WALL => world_gen::paint_wall(g, x, y, kind as u8, false, false) as i32,
+        FRAME => {
+            world_gen::tile_frame(g, x, y, true, false);
+            1
+        }
+        FRAME_WALL => {
+            world_gen::square_wall_frame(g, x, y, true);
+            1
+        }
+        CONVERT => {
+            world_gen::convert_i32_i32_i32_i32_bool_bool(g, x, y, kind, a, true, true);
+            1
+        }
+        GRASS => {
+            world_gen::spread_grass(g, x, y, kind, a, b != 0, Default::default());
+            1
+        }
+        CHEST_AT => chest::find_chest(g, x, y),
+        CHEST_NEW => chest::create_chest(g, x, y, -1),
+        _ => return Err(format!("there is no way {how} to build")),
+    })
+}
+/// `how`: 0 its place across, 1 down (-1: there is none), 2 how many slots; 3 to 5 the kind, stack and prefix in a slot, 6 to 8 set them.
+pub fn chest_part(g: &Game, how: i32, which: i32, at: i32, v: i32) -> Result<i32, String> {
+    let all = g.main.chest.get();
+    let none = Ok(if how < 2 { -1 } else { 0 });
+    if which < 0 || which >= all.len() {
+        return none;
+    }
+    let c = all.at(which as usize).get();
+    if c.is_null() {
+        return none;
+    }
+    let items = c.item.get();
+    match how {
+        0 => return Ok(c.x.get()),
+        1 => return Ok(c.y.get()),
+        2 => return Ok(items.len()),
+        _ => {}
+    }
+    if at < 0 || at >= items.len() {
+        return Err(format!("a chest has no slot {at}"));
+    }
+    let i = items.at(at as usize).get();
+    match how {
+        3 => return Ok(i.type_.get()),
+        4 => return Ok(i.stack.get()),
+        5 => return Ok(i.prefix.get() as i32),
+        6 if (0..g.item_id.count.get() as i32).contains(&v) => crate::given::item_set_defaults(g, &i, v, Default::default()),
+        6 => return Err(format!("there is no kind {v} of item")),
+        7 => i.stack.set(v),
+        8 => drop(crate::given::item_prefix_i32(g, &i, v)),
+        _ => return Err(format!("a chest has no part {how}")),
+    }
+    Ok(0)
 }
 
 // ---- 14c-2
@@ -821,7 +946,7 @@ pub fn marked_so(g: &Game, list: &str, kind: i32) -> Result<i32, String> {
         return Ok(((0..a.len()).contains(&kind) && a.at(kind as usize).get()) as i32);
     }
     let name = match list.split_once(".Sets.") {
-        Some((of, n)) => format!("Terraria.ID.{of}+Sets.{n}"),
+        Some((of, n)) => format!("Terraria.ID.{of}+Sets{}{n}", if n.contains('.') { "+" } else { "." }),
         None => format!("Terraria.{list}"),
     };
     let mut found: Option<Arr<bool>> = None;
@@ -832,6 +957,7 @@ pub fn marked_so(g: &Game, list: &str, kind: i32) -> Result<i32, String> {
     };
     match list.split('.').next().unwrap_or_default() {
         "Main" => g.main.visit(&mut look),
+        "TileID" if list.contains(".Conversion.") => g.tile_id_sets_conversion.visit(&mut look),
         "TileID" => g.tile_id_sets.visit(&mut look),
         "WallID" => g.wall_id_sets.visit(&mut look),
         "ItemID" => g.item_id_sets.visit(&mut look),

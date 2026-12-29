@@ -51,7 +51,7 @@ pub fn view(g: &Game, field: i32) -> Option<f64> {
 }
 
 /// More than a window can sensibly show: the rest is left out.
-const MOST_DRAWN: usize = 4096;
+const MOST_DRAWN: usize = 16384;
 
 fn me(g: &Game) -> Option<Player> {
     let p = (g.main.net_mode.get() != 2).then(|| g.main.player.get().at(g.main.my_player.get() as usize).get())?;
@@ -104,7 +104,7 @@ fn number(g: &Game, of: &str) -> i32 {
 }
 #[allow(clippy::too_many_arguments)]
 pub fn draw(g: &Game, of: &str, place: i32, id: i32, at: [f32; 2], size: [f32; 2], color: i32, what: DrawnWhat) -> Result<(), String> {
-    if !(place::BEHIND..=place::CENTRE).contains(&place) {
+    if !(place::BEHIND..=place::OVER_PROJECTILES).contains(&place) {
         return Err(format!("nothing is drawn at the place {place}"));
     }
     if at.iter().chain(&size).any(|v| !v.is_finite()) {

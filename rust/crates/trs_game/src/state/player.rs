@@ -4544,6 +4544,16 @@ pub fn apply_head_offset_from_mount<'a>(g: &'a Gen, this: &Ref<player::Object>, 
 /// `Player.ApplyItemAnimation` (Player.cs:4453).
 #[inline]
 pub fn apply_item_animation<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
+    player::apply_item_animation_of_vanilla(g, this, s_item.clone());
+    let mut mod_frames: i32 = crate::mods::use_time(g, this.clone(), s_item.clone(), this.item_animation.get());
+    if (mod_frames != this.item_animation.get()) {
+        player::set_item_animation_i32(g, this, mod_frames);
+    }
+}
+
+/// `Player.ApplyItemAnimationOfVanilla` (Player.cs:4453).
+#[inline]
+pub fn apply_item_animation_of_vanilla<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     let mut num: i32 = 0i32;
     if ((((s_item.auto_reuse.get() && (s_item.reuse_delay.get() == 0i32)) && (s_item.use_time.get() <= s_item.use_animation.get()))
         && (s_item.shoot.get() > 0i32))
@@ -4722,7 +4732,7 @@ pub fn apply_item_position_offset_from_mount<'a>(g: &'a Gen, this: &Ref<player::
 /// `Player.ApplyItemTime` (Player.cs:4406).
 #[inline]
 pub fn apply_item_time_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
-    player::set_item_time(g, this, s_item.use_time.get());
+    player::set_item_time(g, this, crate::mods::use_time(g, this.clone(), s_item.clone(), s_item.use_time.get()));
 }
 
 /// `Player.ApplyItemTime` (Player.cs:4411).
@@ -4733,7 +4743,7 @@ pub fn apply_item_time_item_f32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     if (use_time > 0i32) {
         val = math::max_i32(val, 1i32);
     }
-    player::set_item_time(g, this, val);
+    player::set_item_time(g, this, crate::mods::use_time(g, this.clone(), s_item.clone(), val));
 }
 
 /// `Player.ApplyLifeAndOrMana` (Player.cs:52615).
@@ -18635,6 +18645,10 @@ pub fn hurt<'a>(
     {
         return 0.0f64;
     }
+    damage = crate::mods::player_blow(g, this.clone(), damage_source.clone(), damage, hit_direction, cooldown_counter, quiet, dodgeable);
+    if (damage == (-2147483648i32)) {
+        return 0.0f64;
+    }
     if ((this.who_am_i.get() == g.main.my_player.get()) & dodgeable) {
         if (this.mystic_sash_dodge.get() && (g.rand().next_i32(10i32) == 0i32)) {
             player::do_mystic_sash_dodge(g, this);
@@ -18648,6 +18662,9 @@ pub fn hurt<'a>(
             && (player::find_buff_index(g, this, 321i32) == (-1i32)))
         {
             player::brain_of_confusion_dodge(g, this);
+            return 0.0f64;
+        }
+        if crate::mods::player_dodges(g, this.clone(), damage, hit_direction) {
             return 0.0f64;
         }
         if this.shadow_dodge.get() {
@@ -18856,6 +18873,7 @@ pub fn hurt<'a>(
     if (num2 < 1.0f64) {
         num2 = 1.0f64;
     }
+    crate::mods::player_was_hurt(g, this.clone(), num2, hit_direction, cooldown_counter, false);
     let mut color: Color = (if crit { crate::effects::color("DamagedFriendlyCrit") } else { crate::effects::color("DamagedFriendly") });
     crate::effects::combat_text(
         g,
@@ -19166,6 +19184,7 @@ pub fn hurt<'a>(
     if pvp {
         num2 = main::calculate_damage_players_take_in_pvp(g, num, this.stat_defense.get());
     }
+    crate::mods::player_was_hurt(g, this.clone(), num2, hit_direction, cooldown_counter, true);
     return num2;
 }
 
@@ -20532,7 +20551,20 @@ pub fn item_check_actually_pay_mana<'a>(g: &'a Gen, this: &Ref<player::Object>, 
 }
 
 /// `Player.ItemCheck_ApplyHoldStyle` (Player.cs:50936).
+#[inline]
 pub fn item_check_apply_hold_style<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut mount_offset: f32,
+    mut s_item: Ref<item::Object>,
+    mut held_item_frame: Rectangle,
+) {
+    player::item_check_apply_hold_style_of_vanilla(g, this, mount_offset, s_item.clone(), held_item_frame);
+    crate::mods::use_style(g, this.clone(), s_item.clone(), true);
+}
+
+/// `Player.ItemCheck_ApplyHoldStyleOfVanilla` (Player.cs:50936).
+pub fn item_check_apply_hold_style_of_vanilla<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
     mut mount_offset: f32,
@@ -21291,7 +21323,20 @@ pub fn item_check_apply_pet_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
 }
 
 /// `Player.ItemCheck_ApplyUseStyle` (Player.cs:51383).
+#[inline]
 pub fn item_check_apply_use_style<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut mount_offset: f32,
+    mut s_item: Ref<item::Object>,
+    mut held_item_frame: Rectangle,
+) {
+    player::item_check_apply_use_style_of_vanilla(g, this, mount_offset, s_item.clone(), held_item_frame);
+    crate::mods::use_style(g, this.clone(), s_item.clone(), false);
+}
+
+/// `Player.ItemCheck_ApplyUseStyleOfVanilla` (Player.cs:51383).
+pub fn item_check_apply_use_style_of_vanilla<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
     mut mount_offset: f32,
@@ -23944,6 +23989,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
 
 /// `Player.ItemCheck_EmitUseVisuals` (Player.cs:45221).
 pub fn item_check_emit_use_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut item_rectangle: Rectangle) {
+    crate::mods::blade(g, this.clone(), s_item.clone(), item_rectangle);
     if ((s_item.type_.get() == 989i32) && (g.rand().next_i32(5i32) == 0i32)) {
         let mut num: i32 = g.rand().next_i32(3i32);
         let mut num2: i32 = crate::effects::new_dust(
@@ -34179,6 +34225,7 @@ pub fn kill_me<'a>(
     } else {
         this.number_of_deaths_pve.set(this.number_of_deaths_pve.get() + 1);
     }
+    crate::mods::player_died(g, this.clone());
     this.last_death_postion.set(player::entity_get_center(g, this));
     this.last_death_time.set(DateTime::now());
     this.show_last_death.set(true);
@@ -38746,7 +38793,7 @@ pub fn pick_ammo<'a>(
     if (s_item.type_.get() == 5629i32) {
         flag = false;
     }
-    if (!flag && item.consumable.get()) {
+    if ((!flag && item.consumable.get()) && crate::mods::uses_ammo(g, this.clone(), s_item.clone())) {
         item.stack.set(item.stack.get() - 1);
         if (item.stack.get() <= 0i32) {
             item::turn_to_air(g, &item);
@@ -43518,7 +43565,9 @@ pub fn process_hit_against_npc<'a>(
             let mut flag2: bool = (utils::line_rectangle_distance(g, rectangle, location, location2) <= 16.0f32);
             flag = (if !this.spawn_volcano_explosion.get() { (flag | flag2) } else { flag2 });
         }
-        if (!flag || (!n_pc.no_tile_collide.get() && !player::can_hit(g, this, Entity::from(n_pc.clone())))) {
+        if ((!flag || (!n_pc.no_tile_collide.get() && !player::can_hit(g, this, Entity::from(n_pc.clone()))))
+            || !crate::mods::may_strike(g, this.clone(), s_item.clone(), n_pc.clone()))
+        {
             return;
         }
         let mut damage: i32 = original_damage;
@@ -43671,7 +43720,10 @@ pub fn process_hit_against_npc<'a>(
         num3 = (num3 + npc::check_armor_penetration(g, &n_pc, player::get_armor_penetration(g, this, s_item.melee.get()), armor_penetration_percent));
         let mut attempt: npc_kill_attempt::Struct = npc_kill_attempt::new(g, n_pc.clone());
         npc_damage_tracker::set_source_for_next_hit(g, n_pc.clone(), player_npc_hit_source::from_item(g, s_item.type_.get()));
-        let mut num4: i32 = npc::strike_npc(g, &n_pc, num3, knock_back, this.direction.get(), crit, false, this.who_am_i.get());
+        num3 = crate::mods::item_modify_hit(g, this.clone(), n_pc.clone(), num3, knock_back, this.direction.get(), crit);
+        knock_back = crate::mods::hit_knock_back(g);
+        crit = crate::mods::hit_crit(g);
+        let mut num4: i32 = npc::strike_npc(g, &n_pc, num3, knock_back, crate::mods::hit_direction(g), crit, false, this.who_am_i.get());
         player::apply_npc_on_hit_effects(g, this, s_item.clone(), item_rectangle, damage, knock_back, n_pc.clone(), num3, num4);
         crate::mods::item_hit_npc(g, this.clone(), s_item.clone(), n_pc.clone(), num4, knock_back, crit);
         let mut num5: i32 = banner_system::np_cto_banner(g, npc::banner_id(g, &n_pc));

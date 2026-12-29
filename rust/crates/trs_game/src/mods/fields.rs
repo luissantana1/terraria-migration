@@ -2201,6 +2201,11 @@ pub fn world(g: &Game, field: i32, new: Option<f64>) -> Found {
         numbers::world::ZENITH_WORLD => of!(new, g.main.zenith_world),
         numbers::world::DD2_EVENT_ONGOING => of!(new, g.dd2_event.ongoing),
         numbers::world::SANDSTORM_HAPPENING => of!(new, g.sandstorm.happening),
+        numbers::world::GOLEM_BOSS => of!(new, g.npc.golem_boss),
+        numbers::world::PLANT_BOSS => of!(new, g.npc.plant_boss),
+        numbers::world::MECH_QUEEN => of!(new, g.npc.mech_queen),
+        numbers::world::CRIMSON_BOSS => of!(new, g.npc.crimson_boss),
+        numbers::world::DEERCLOPS_BOSS => of!(new, g.npc.deerclops_boss),
         _ => return None,
     })
 }
@@ -2384,6 +2389,11 @@ pub fn world_list(g: &Game, list: i32, i: i32, new: Option<f64>) -> Found {
         numbers::world_list::WATER_STRIDER_CAGE_FRAME_COUNTER => part!(i, new, g.main.water_strider_cage_frame_counter),
         numbers::world_list::WORM_CAGE_FRAME => part!(i, new, g.main.worm_cage_frame),
         numbers::world_list::WORM_CAGE_FRAME_COUNTER => part!(i, new, g.main.worm_cage_frame_counter),
+        // `Projectile.perIDStaticNPCImmunity`: the kind of projectile times 256 and the NPC.
+        numbers::world_list::ID_NPC_IMMUNITY => {
+            let all = unsafe { g.projectile.per_id_static_npc_immunity.r() };
+            fixed(if (0..g.projectile_id.count.get() as i32).contains(&(i >> 8)) && (i & 255) < 200 { all.at(i >> 8, i & 255).get() as i32 } else { 0 }, new)
+        }
         _ => return None,
     })
 }

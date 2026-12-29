@@ -632,6 +632,9 @@ pub fn is_food(item: i32) -> bool {
 /// The item's draw animation (`Main.InitializeItemAnimations`, Main.cs 3732-3776) as (ticks per frame, frame count, ping-pong,
 /// not actually animating). `None` for items drawn whole. 5644 (`DrawAnimationScryingOrb`, driven by `Main.rand`) is not here.
 pub fn item_animation(item: i32) -> Option<(i32, i32, bool, bool)> {
+    if let Some((time, many, back)) = terraria_rs::item::modded::item_frames(item) {
+        return Some((time, many, back, false));
+    }
     match terraria_rs::item::modded::look(item) {
         3581 => Some((4, 4, false, false)),
         3580 => Some((6, 4, false, false)),

@@ -1,0 +1,156 @@
+//! Plan 84, stages 2 to 6: what the mod translator makes of its own `test/FullTest` does what the C# says. `TRS_FULL` is the folder with the translated mod; without it there is nothing to test.
+#![cfg(feature = "wasm")]
+
+use trs_game::game::Game;
+use trs_game::mods;
+use trs_game::mods::load::What;
+use trs_game::state::{chest, item, npc, player, projectile};
+use trs_worldgen::rt::{Rand, Ref};
+use trs_worldgen::vals::Vector2;
+
+fn full(name: &str, f: impl FnOnce(&Game) + Send + 'static) {
+    let Some(from) = std::env::var_os("TRS_FULL") else { return println!("TRS_FULL is not set") };
+    let d = std::env::temp_dir().join(format!("trs-full-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(d.join("Mods")).unwrap();
+    std::os::unix::fs::symlink(std::path::Path::new(&from).join("full_test").canonicalize().unwrap(), d.join("Mods/full_test")).unwrap();
+    let run = move || {
+        let mut g = Game::start(d.join("Modded").to_str().unwrap());
+        g.initialize(Rand::new(1));
+        println!("{}", g.mods.loaded.report.join("\n"));
+        assert_eq!(g.mods.loaded.mods.len(), 1);
+        g.main.my_player.set(0);
+        g.grid = trs_worldgen::tile::Grid::new(g.main.max_tiles_x.get(), g.main.max_tiles_y.get());
+        let p = me(&g);
+        p.active.set(true);
+        p.position.set(Vector2::new_f32_f32(8000.0, 8000.0));
+        f(&g);
+        std::fs::remove_dir_all(d).unwrap();
+    };
+    std::thread::Builder::new().stack_size(1 << 28).spawn(run).unwrap().join().unwrap();
+}
+fn me(g: &Game) -> Ref<player::Object> {
+    g.main.player.get().at(0).get()
+}
+fn number(g: &Game, what: What, name: &str) -> i32 {
+    g.mods.loaded.number(what, &format!("full_test:{name}")).unwrap()
+}
+fn an_item(g: &Game, kind: i32) -> Ref<item::Object> {
+    let i = me(g).inventory.get().at(0).get();
+    trs_game::given::item_set_defaults(g, &i, kind, Default::default());
+    i
+}
+fn a_shot(g: &Game, kind: i32) -> Ref<projectile::Object> {
+    let p = g.main.projectile.get().at(3).get();
+    projectile::set_defaults(g, &p, kind);
+    p.who_am_i.set(3);
+    p.position.set(Vector2::new_f32_f32(8000.0, 8000.0));
+    p.active.set(true);
+    p
+}
+
+#[test]
+fn rules_change_what_is_vanillas() {
+    full("rules", |g| {
+        // The copper shortsword: 5 damage, 13 ticks.
+        let (i, was) = (an_item(g, 3507), 13);
+        assert_eq!((i.damage.get(), i.use_time.get()), (77, was / 2));
+        // Jester's arrow goes on for ever (-1): and 4 more, then at least 1.
+        let p = a_shot(g, 5);
+        assert_eq!((p.penetrate.get(), p.uses_local_npc_immunity.get(), p.local_npc_hit_cooldown.get()), (3, true, 8));
+        assert_eq!(p.max_penetrate.get(), p.penetrate.get());
+    });
+}
+
+#[test]
+fn damage_has_its_fixed_parts() {
+    full("damage", |g| {
+        let i = an_item(g, g.mods.loaded.id("full_test:lash").unwrap());
+        // (20 + 4) * 1.5 + 3
+        assert_eq!(player::get_weapon_damage(g, &me(g), i), 39);
+        // Half of it and one, when all is counted.
+        assert_eq!(mods::player_blow(g, me(g), Default::default(), 40, 1, -1, false, true), 21);
+    });
+}
+
+#[test]
+fn a_shot_remembers_as_many_places_as_it_says() {
+    full("trail", |g| {
+        let kind = number(g, What::Projectile, "spark");
+        assert_eq!((g.projectile_id_sets.trailing_mode.get().at(kind as usize).get(), g.projectile_id_sets.trail_cache_length.get().at(kind as usize).get()), (2, 7));
+        let p = a_shot(g, kind);
+        assert_eq!(p.old_pos.get().len(), 7);
+        projectile::update(g, &p, 3);
+        assert_eq!(p.ai.get().at(1).get(), 14.0);
+        // Vines stand as vanilla's do.
+        assert_eq!(g.mods.loaded.tile(number(g, What::Tile, "glow_vines")).unwrap().like, 52);
+    });
+}
+
+#[test]
+fn the_world_is_built_on() {
+    full("world", |g| {
+        g.main.world_surface.set(200.0);
+        g.mods.tiles.fresh.set(true);
+        mods::tiles::spread(g);
+        let at = |x: i32, y: i32| g.grid.at(x, y);
+        let is = |x: i32, y: i32| (at(x, y).s_tile_header.get() & 32 != 0).then(|| at(x, y).type_.get());
+        // A block of iron with an edge of gold, its second row painted, wood behind it.
+        assert_eq!((is(300, 300), is(319, 309), is(305, 305), is(320, 305), is(299, 300)), (Some(8), Some(8), Some(6), None, None));
+        assert_eq!((at(305, 301).s_tile_header.get() & 31, at(305, 302).s_tile_header.get() & 31, at(305, 305).wall.get()), (5, 0, 4));
+        // The chest and what lies in it.
+        let n = chest::find_chest(g, 344, 308);
+        assert!(n >= 0, "there is no chest");
+        let c = g.main.chest.get().at(n as usize).get();
+        let in_it = |n: usize| (c.item.get().at(n).get().type_.get(), c.item.get().at(n).get().stack.get());
+        assert_eq!((in_it(0), in_it(1)), ((8, 12), (g.mods.loaded.id("full_test:lash").unwrap(), 1)));
+        // 66 of the table, 10 of the points, 16 of what they are.
+        assert_eq!((0..200).filter(|i| is(400 + i, 300) == Some(7)).count(), 92);
+        assert_eq!(is(500, 320), Some(26));
+    });
+}
+
+#[test]
+fn rules_behind_an_interface_are_asked() {
+    full("resists", |g| {
+        let n = g.main.npc.get().at(2).get();
+        npc::set_defaults(g, &n, 1, Default::default());
+        n.who_am_i.set(2);
+        n.active.set(true);
+        let blow = |kind: i32, ai: f32| {
+            let p = a_shot(g, kind);
+            p.ai.get().at(0).set(ai);
+            mods::modify_hit(g, p, n.clone(), 100, 1.0, 1, false)
+        };
+        assert_eq!((blow(5, 0.0), blow(2, 0.0), blow(1, 3.0), blow(1, 0.0)), (50, 100, 25, 100));
+    });
+}
+
+#[test]
+fn lists_buffs_and_methods_only_named() {
+    full("more", |g| {
+        // Swiftness gives a tenth less.
+        let p = me(g);
+        p.buff_type.get().at(0).set(3);
+        p.buff_time.get().at(0).set(100);
+        let was = p.move_speed.get();
+        mods::player_tick(g, p.clone());
+        assert!((p.move_speed.get() - (was - 0.1)).abs() < 1e-5, "{} from {was}", p.move_speed.get());
+        // The class below says what the one above only names.
+        let gun = a_shot(g, number(g, What::Projectile, "held_gun"));
+        projectile::ai(g, &gun);
+        assert_eq!(gun.ai.get().at(0).get(), 9.0);
+        assert!(!mods::contact(g, gun));
+        // Among the pets, and it hurts what it touches all the same.
+        let kind = number(g, What::Projectile, "biter");
+        let biter = a_shot(g, kind);
+        assert!(g.main.proj_pet.get().at(kind as usize).get() && g.projectile_id_sets.minion_shot.get().at(kind as usize).get());
+        assert!(mods::contact(g, biter.clone()) && projectile::damage_can_deal_damage(g, &biter));
+        // A drop that waits for what the mod's code says.
+        assert!(!mods::marked(g, 0));
+        g.npc.downed_golem_boss.set(true);
+        assert!(mods::marked(g, 0));
+        let snack = g.mods.loaded.items().find(|(_, i)| i.key == "full_test:snack").unwrap();
+        assert_eq!((snack.1.frames, snack.1.hold), ([3, 5, 0], [-5, 2]));
+        assert!(g.item_id_sets.item_no_gravity.get().at(snack.0 as usize).get());
+    });
+}

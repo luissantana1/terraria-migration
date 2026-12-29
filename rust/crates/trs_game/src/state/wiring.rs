@@ -724,6 +724,9 @@ pub fn hit_wire_single_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     if !tile::active(g, tile) {
         return;
     }
+    if crate::mods::tile_wire(g, i, j) {
+        return;
+    }
     match type_ {
         144i32 => {
             wiring::hit_switch(g, i, j);
