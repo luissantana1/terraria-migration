@@ -103,4 +103,54 @@ namespace FullTest.More
 		static IItemDropRule Blades(ItemLoot loot) { foreach (var r in loot.Get(false)) if (r is OneFromOptionsNotScaledWithLuckDropRule o) for (int i = 0; i < o.dropIds.Length; i++) if (o.dropIds[i] == 2585) return r; return null; }
 		public override void ModifyItemLoot(Item item, ItemLoot loot) { switch (item.type) { case ItemID.KingSlimeBossBag: loot.Remove(Blades(loot)); loot.Add(ItemDropRule.Common(ItemID.Emerald, 1, 5, 5)); break; } }
 	}
+	/// What falls: one of several, at least one of several, only in a secret world, all that another one leaves, for each of a list of kinds, for everything.
+	public class Digger : ModNPC
+	{
+		public override string Texture => "FullTest/Things/Spark"; public override void SetDefaults() { NPC.width = 10; NPC.height = 10; NPC.lifeMax = 20; NPC.aiStyle = 1; }
+		public override void ModifyNPCLoot(NPCLoot npcLoot)
+		{
+			npcLoot.Add(ItemDropRule.OneFromOptions(1, ItemID.CopperBar, ItemID.TinBar)); npcLoot.Add(ItemDropRule.AlwaysAtleastOneSuccess(ItemDropRule.Common(ItemID.IronBar, 50, 3, 3), ItemDropRule.Common(ItemID.LeadBar, 50, 3, 3)));
+			npcLoot.Add(ItemDropRule.ByCondition(new Terraria.GameContent.ItemDropRules.Conditions.RemixSeed(), ItemID.Ruby)); npcLoot.Add(ItemDropRule.ByCondition(new Terraria.GameContent.ItemDropRules.Conditions.NotRemixSeed(), ItemID.Topaz));
+			foreach (IItemDropRule item in Main.ItemDropsDB.GetRulesForNPCID(NPCID.SkeletronHead, includeGlobalDrops: false)) npcLoot.Add(item);
+		}
+	}
+	public static class Sets2 { static readonly SetFactory Factory = new SetFactory(NPCLoader.NPCCount, "FullTest/Sets2", NPCID.Search); public static bool[] Bony = Factory.CreateNamedSet("Bony").Description("bones").RegisterBoolSet(NPCID.Skeleton, NPCID.AngryBones); }
+	public class OtherLoot : GlobalNPC
+	{
+		public override void ModifyNPCLoot(NPC npc, NPCLoot npcLoot) { if (Sets2.Bony[npc.type]) npcLoot.Add(ItemDropRule.Common(ItemID.Amber)); }
+		public override void ModifyGlobalLoot(GlobalLoot globalLoot) { LeadingConditionRule r = new LeadingConditionRule(new Named1(info => info.npc.ai[3] == 7f)); r.OnSuccess(ItemDropRule.Common(ItemID.Emerald), hideLootReport: true); globalLoot.Add(r); }
+	}
+	/// Recipes beside Shimmer, of any food, only in secret worlds, for each of a list; and what is changed in vanilla's.
+	public class Kitchen : ModSystem
+	{
+		static int AnyBar;
+		public override void AddRecipeGroups() { RecipeGroup.RegisterGroup("AnyMeal", Meals()); AnyBar = RecipeGroup.RegisterGroup("AnyGoldBar", new RecipeGroup(() => "bar", ItemID.GoldBar, ItemID.PlatinumBar)); }
+		static RecipeGroup Meals() { List<int> list = new List<int>(); foreach (KeyValuePair<int, Item> one in ContentSamples.ItemsByType) { Item value = one.Value; if (BuffID.Sets.IsWellFed[value.buffType]) { list.Add(value.type); } } return new RecipeGroup(() => "meal", list.ToArray()); }
+		public override void AddRecipes()
+		{
+			Recipe.Create(ItemID.Amber, 3).AddIngredient(ItemID.Gel, 2).AddCondition(Condition.NearShimmer).Register();
+			Recipe.Create(ItemID.Amber, 4).AddRecipeGroup("AnyMeal", 5).AddTile(TileID.WorkBenches).Register();
+			Recipe.Create(ItemID.Amber, 5).AddIngredient(ItemID.Gel, 7).AddCondition(Condition.RemixWorld).Register();
+			Many(); Edits();
+		}
+		static void Many() { short[] a = new short[2] { ItemID.Ruby, ItemID.Topaz }; short[] b = a; foreach (short n in b) { Recipe r = Recipe.Create(n); r.AddIngredient(ItemID.Gel, 9); r.Register(); r.DisableDecraft(); } }
+		static void Edits()
+		{
+			Dictionary<Func<Recipe, bool>, Action<Recipe>> all = new Dictionary<Func<Recipe, bool>, Action<Recipe>>();
+			all.Add(Of(ItemID.WoodenSword), Off); all.Add(Of(ItemID.Torch), More(ItemID.Ruby, 2)); all.Add(Of(ItemID.EnchantedBoomerang), Boomerang); all.Add(Each(ItemID.AdamantiteHelmet, ItemID.AdamantiteMask), Tile(TileID.MythrilAnvil, TileID.Anvils));
+			foreach (Recipe r in Main.recipe) foreach (KeyValuePair<Func<Recipe, bool>, Action<Recipe>> one in all) if (one.Key(r)) one.Value(r);
+			static void Off(Recipe r) { r.DisableRecipe(); }
+			static Action<Recipe> More(int item, int n = 1) { return (Recipe r) => { r.AddIngredient(item, n); }; }
+			static Action<Recipe> Tile(int old, int now) { return (Recipe r) => { int at = r.requiredTile.IndexOf(old); if (at != -1) { r.requiredTile[at] = now; } }; }
+			static Func<Recipe, bool> Of(int item) { return (Recipe r) => r.Mod == null && r.HasResult(item); }
+			static Func<Recipe, bool> Each(params int[] items) { return (Recipe r) => r.Mod == null && items.Any(r.HasResult); }
+		}
+		static void Boomerang(Recipe r)
+		{
+			if (r.createItem.stack < 2) { r.createItem.stack = 2; } r.AddRecipeGroup(AnyBar, 8);
+			if (r.requiredItem.Count >= 3) { Item value = r.requiredItem[1]; r.requiredItem[1] = r.requiredItem[2]; r.requiredItem[2] = value; r.requiredItem[2].stack = 6; }
+		}
+		public override void PostSetupContent() { Shimmers(); }
+		static void Shimmers() { int[] to = ItemID.Sets.ShimmerTransformToItem; to[ItemID.Ruby] = ItemID.Topaz; to[ItemID.Gel] = to[ItemID.Ruby]; }
+	}
 }

@@ -24,7 +24,7 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `Host.HostWrite+ContainerScalars.Write` (HostWrite.cs:2029).
+/// `Host.HostWrite+ContainerScalars.Write` (HostWrite.cs:2030).
 #[inline]
 pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_container_scalars::Object>, mut b: List<u8>) {
     host_write::i32(g, b.clone(), this.chest_x.get());

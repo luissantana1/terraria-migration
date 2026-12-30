@@ -6,7 +6,7 @@
 use super::recipe::{Lookup, RecipeBook, RecipeEntry, FAKE_ITEM_ID_OFFSET};
 use super::recipe_table::RecipeGroupDef;
 use super::recipe_table::{
-    RECIPE_NEED_GRAVEYARD_BIOME, RECIPE_NEED_HONEY, RECIPE_NEED_LAVA, RECIPE_NEED_MECHDUSA, RECIPE_NEED_SNOW_BIOME,
+    RECIPE_ELSEWHERE, RECIPE_NEED_GRAVEYARD_BIOME, RECIPE_NEED_HONEY, RECIPE_NEED_LAVA, RECIPE_NEED_MECHDUSA, RECIPE_NEED_SHIMMER, RECIPE_NEED_SNOW_BIOME,
     RECIPE_NEED_TORCH_GODS_FAVOR, RECIPE_NEED_WATER,
 };
 use std::collections::{BTreeSet, HashMap};
@@ -72,6 +72,8 @@ pub struct Environment {
     pub adj_water_source: bool,
     pub adj_honey: bool,
     pub adj_lava: bool,
+    /// Asked for by recipes of mods only.
+    pub adj_shimmer: bool,
     pub zone_snow: bool,
     pub zone_graveyard: bool,
     /// `player.unlockedBiomeTorches`.
@@ -88,6 +90,7 @@ pub enum Missing {
     Water,
     Honey,
     Lava,
+    Shimmer,
     SnowBiome,
     GraveyardBiome,
     TorchGodsFavor,
@@ -116,6 +119,13 @@ pub fn player_meets_environment(entry: &RecipeEntry, env: &Environment, mut miss
     if entry.has_flag(RECIPE_NEED_LAVA) && !env.adj_lava {
         push(Missing::Lava, &mut missing);
         ok = false;
+    }
+    if entry.has_flag(RECIPE_NEED_SHIMMER) && !env.adj_shimmer {
+        push(Missing::Shimmer, &mut missing);
+        ok = false;
+    }
+    if entry.has_flag(RECIPE_ELSEWHERE) {
+        ok = false; // no text for the seed, as below
     }
     if entry.has_flag(RECIPE_NEED_SNOW_BIOME) && !env.zone_snow {
         push(Missing::SnowBiome, &mut missing);

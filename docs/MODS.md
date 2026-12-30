@@ -61,7 +61,7 @@ made (Calamity's Abyss, laboratories and shrines; Magic Storage's Automaton stan
 falls when `world_drops(N, npc, player)` says 1 (who leaves it, who gets it; -1: nobody).
 **Bags.** A `[[drop]]` with `from = "ITEM"` in the place of `npc` is in a bag: a right click opens a mod's item, gives what is in it and takes one away; what is said of one of vanilla's bags and
 crates comes with vanilla's own, and `[[remove]] from, item` takes something out of it. `[[remove]] npc, item` does so for a creature, also out of a choice of several. `one_of = "a"`: of all with the same word only one is tried; `least_one = "a"`: each is tried, and
-one comes if none does; `coins_of = "NPC"` in the place of `item`: its worth in coins. `[[potion]] npc, item` is what a boss leaves to heal with; `[[start]] item, stack` is what each
+one comes if none does; `coins_of = "NPC"` in the place of `item`: its worth in coins. creatures know `one_of` and `least_one` too; `hidden = true` keeps a drop with a `when` out of the bestiary; `[[drop]] npc, all_of = "Zombie"`: everything that one leaves. `[[potion]] npc, item` is what a boss leaves to heal with; `[[start]] item, stack` is what each
 new character has. `each = true` on a boss's bag: only in an expert world, one for everybody who fought, and the boss's coins stay in the bag.
 **Changing by a part.** In a `[[change]]` of an item or a projectile a number may be `{ add = 5 }` or `{ times = 0.9 }`: from what it is.
 **Vanilla's lists.** `sets = { MinionShot = true, projPet = true }` puts an item, projectile, NPC or buff into a list of `ItemID.Sets` and its like, or of
@@ -71,6 +71,13 @@ where it is held when used like a gun, from where vanilla would.
 **Shots.** `trail = [mode, length]` (also of an NPC): how many of its old places it remembers. A yoyo has `yoyo_seconds`, `yoyo_range`, `yoyo_speed`.
 **Tiles** give `light = [r, g, b]`, with `light_below = 18` only where their frame is left of that (a lamp that is out gives none), and
 `Images/NAME_tile_glow.png`, laid out like the tile's own picture, is drawn over it as bright as it is.
+
+In `recipes.toml` a recipe has `result`, `stack`, `ingredients = [["Wood", 10]]`, `groups`, `station`, `near` (water, honey, lava, shimmer, snow, graveyard), `worlds` (remix, zenith,
+for_the_worthy, or one of them after `not_`: the secret seeds) and `decraft = false` (Shimmer does not take it apart). `[[group]] name = "mod:meals", items, well_fed = true` makes a group for
+the `groups` of the mod's own recipes; `well_fed` puts all food in. `[[change]] result = "Zenith", steps = [...]` changes vanilla's recipes of that item, step after step:
+`["makes", 50]` (at least), `["stack", "Gel", 5]`, `["add", "Gel", 5]`, `["remove", "Gel"]`, `["group", "Wood"]`, `["station", "IronAnvil"]` (where there is none) or
+`["station", "IronAnvil", "MythrilAnvil"]` (in the place of that one), `["order", 1, 0]`, `["count", 2, 6]` (of the third), `["shimmer", "Gel", 3]` (what it comes apart into).
+`[[shimmer]] item, becomes` says what Shimmer makes of an item (`as = "Gel"`: what it makes of that one).
 
 ## Code
 

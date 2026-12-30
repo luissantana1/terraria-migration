@@ -657,7 +657,7 @@ partial class Translation
 					foreach (string h in new[] { "PreUpdateBuffs", "PostUpdateBuffs", "UpdateEquips", "PostUpdateEquips", "PostUpdateMiscEffects", "PreUpdateMovement", "PostUpdate" }) if (Hook(t, h) is { } y) ticks.Add(y); break;
 			}
 			// What else it does that nothing here has taken.
-			foreach (var m in t.GetMembers().OfType<IMethodSymbol>().Where(m => m.IsOverride && m.MethodKind == MethodKind.Ordinary && !used.Contains(t.Name + "." + m.Name) && !inFile.Contains(m) && m.Name is not ("SetDefaults" or "SetStaticDefaults" or "AddRecipes" or "ModifyNPCLoot" or "FindFrame"))) unplaced.Add(m);
+			foreach (var m in t.GetMembers().OfType<IMethodSymbol>().Where(m => m.IsOverride && m.MethodKind == MethodKind.Ordinary && !used.Contains(t.Name + "." + m.Name) && !inFile.Contains(m) && m.Name is not ("SetDefaults" or "SetStaticDefaults" or "AddRecipes" or "AddRecipeGroups" or "ModifyNPCLoot" or "FindFrame"))) unplaced.Add(m);
 		}
 		// ResetEffects comes before the first of a tick that asks for it: what is worn, a buff, or the tick itself.
 		if (reset.Count > 0) { statics["DUE"] = "static DUE: Kept<256> = Kept::new();"; output.Append($"fn fresh(p: i32) {{\nif !DUE.get::<bool>(p) {{ DUE.set(p, true); {string.Concat(reset.Select(r => r + "(Player(p)); "))}}}\n}}\n"); }

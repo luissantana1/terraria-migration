@@ -11,6 +11,7 @@ pub fn is(o: &Ref<i_item_drop_rule::Object>) -> bool {
                 | i_item_drop_rule::KIND_DROP_BASED_ON_MASTER_MODE
                 | i_item_drop_rule::KIND_DROP_BASED_ON_MASTER_AND_EXPERT_MODE
                 | i_item_drop_rule::KIND_ONE_FROM_RULES_RULE
+                | i_item_drop_rule::KIND_LEAST_ONE
         )
 }
 
@@ -37,6 +38,7 @@ pub fn v_try_dropping_item<'a>(
         i_item_drop_rule::KIND_ONE_FROM_RULES_RULE => {
             one_from_rules_rule::try_dropping_item_drop_attempt_info_item_drop_rule_resolve_action(g, this, info, resolve_action)
         }
+        i_item_drop_rule::KIND_LEAST_ONE => least_one::try_dropping_item_drop_attempt_info_item_drop_rule_resolve_action(g, this, info, resolve_action),
         _ => cut("INestedItemDropRule.TryDroppingItem of a class the generator does not make"),
     }
 }

@@ -97,6 +97,43 @@ fn calamity_gives_what_it_should() {
             }
         }
 
+        // Since the second round: a weapon of the hive mind's is always there in a classic world, skeletons leave bone dust, the bucket zombie what a zombie does.
+        trs_game::state::main::set_game_mode(g, 0);
+        let kill = |kind: i32| {
+            let n = g.main.npc.get().at(0).get();
+            npc::set_defaults(g, &n, kind, Default::default());
+            n.active.set(true);
+            n.position.set(p.position.get());
+            n.player_interaction.get().at(0).set(true);
+            npc::npc_loot(g, &n);
+            n.active.set(false);
+            took(g)
+        };
+        let c = &g.mods.loaded.content;
+        let hive = number(What::Npc, "hive_mind");
+        let sure: Vec<String> = c.drops.iter().filter(|d| d.npc == hive && d.group.as_ref().is_some_and(|w| w.1)).map(|d| name(g, d.item)).collect();
+        println!("the hive mind's weapons: {sure:?}");
+        assert!(sure.len() > 1 && (0..60).all(|_| { let got = kill(hive); sure.iter().any(|w| has(&got, w)) }));
+        assert!((0..80).any(|_| has(&kill(21), "ancient_bone_dust")) && !(0..80).any(|_| has(&kill(3), "ancient_bone_dust")));
+        assert!((0..400).any(|_| has(&kill(number(What::Npc, "bucket_zombie")), "216")), "no shackle");
+        // What is made: beside Shimmer, of any food, and vanilla's own recipes as the mod has them.
+        let of = |kind: i32| (0..g.recipe.num_recipes.get() as usize).map(|i| g.main.recipe.get().at(i).get()).filter(|r| r.create_item.get().type_.get() == kind).collect::<Vec<_>>();
+        let with = |kind: i32| of(kind).iter().map(|r| r.required_item.get().to_list().to_vec().iter().map(|i| (name(g, i.type_.get()), i.stack.get())).take_while(|i| i.0 != "0").collect::<Vec<_>>()).collect::<Vec<_>>();
+        for made in ["auric_ore", "mirrorof_kalandra", "the_camper"] {
+            let kind = number(What::Item, made);
+            println!("{made}: {:?}", with(kind));
+            assert!(!of(kind).is_empty(), "{made} cannot be made");
+            assert_eq!(of(kind).iter().any(|r| mods::may_make(g, r.clone(), p.clone())), made == "the_camper", "{made}");
+        }
+        for (kind, what) in [(4956, "the Zenith"), (55, "the enchanted boomerang"), (51, "jester's arrows"), (3468, "solar wings"), (2997, "a wormhole potion"), (321, "a tombstone")] {
+            println!("{what}: {:?} at {:?}", with(kind), of(kind).iter().map(|r| r.required_tile.get()).collect::<Vec<_>>());
+        }
+        // Vanilla's recipe of the recon scope is gone, the mod's own (a rifle scope and putrid scent) is there.
+        assert!(with(4005).len() == 1 && with(4005)[0][0].0 == "1300", "{:?}", with(4005));
+        assert!(of(51)[0].create_item.get().stack.get() >= 50 && with(51)[0][0].1 == 50);
+        assert!(with(4956)[0].iter().any(|i| *i == ("auric_bar".to_string(), 5)));
+        assert_eq!(of(4956)[0].required_tile.get(), number(What::Tile, "cosmic_anvil"));
+
         // The sea at the edge and the abyss under it: their tiles, and where they lie.
         let left = [40, g.main.max_tiles_x.get() - 100];
         let deep = |part: f64| (g.main.rock_layer.get() + g.main.max_tiles_y.get() as f64 * part) as i32;

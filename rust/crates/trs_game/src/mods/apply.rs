@@ -1,6 +1,6 @@
 //! Plan 82, 14b: the mods' changes put into the game's tables. Called from the translated code (ModSource.cs) where vanilla has just made each.
 
-use super::content::{group, projectile_field, put_in_list, put_in_set, same_sets, OF_MAIN, Near, Titled, When};
+use super::content::{group, projectile_field, put_in_list, put_in_set, same_sets, OF_MAIN, Near, Seed, Step, Titled, When};
 use crate::game::Game;
 use crate::state::*;
 use std::cell::Cell;
@@ -63,27 +63,131 @@ pub fn recipes(g: &Game) {
         (left.len()..n).for_each(|i| all.at(i).set(recipe::new(g)));
         g.recipe.num_recipes.set(left.len() as i32);
     }
+    let put = |i: Ref<item::Object>, (kind, stack): (i32, i32)| {
+        crate::given::item_set_defaults(g, &i, kind, Default::default());
+        i.stack.set(stack);
+    };
+    for (item, to, itself) in &c.shimmer {
+        let all = g.item_id_sets.shimmer_transform_to_item.get();
+        all.at(*item as usize).set(if *itself { *to } else { all.at(*to as usize).get() });
+    }
+    for (result, steps) in &c.changes {
+        let of: Vec<_> = (0..g.recipe.num_recipes.get() as usize).map(|i| all.at(i).get()).filter(|r| r.create_item.get().type_.get() == *result).collect();
+        if of.is_empty() {
+            note(g, format!("recipes.toml: nothing to change for {}", name_of(g, *result)));
+        }
+        of.iter().for_each(|r| steps.iter().for_each(|s| change(g, r, s)));
+    }
+    // Vanilla's come first; those of mods have a name.
+    let mine: Vec<(&str, Ref<recipe_group::Object>)> = c.own_groups.iter().map(|(name, items, fed)| {
+        let mut items = items.clone();
+        if *fed {
+            let i = item::new(g);
+            for kind in (1..g.item_id_sets.shimmer_transform_to_item.get().len()).filter(|k| !items.contains(k)).collect::<Vec<_>>() {
+                crate::given::item_set_defaults(g, &i, kind, Default::default());
+                if i.buff_type.get() > 0 && i.type_.get() == kind && g.buff_id_sets.is_well_fed.get().at(i.buff_type.get() as usize).get() {
+                    items.push(kind);
+                }
+            }
+        }
+        (name.as_str(), recipe_group::register(g, &recipe_group::new_func_string_i32s(g, Default::default(), Arr::from_vec(items))))
+    }).collect();
+    let mut asks = g.mods.asks.borrow_mut();
+    asks.clear();
     for r in &c.recipes {
         let now = g.recipe.current_recipe.get();
-        let put = |i: Ref<item::Object>, (kind, stack): (i32, i32)| {
-            crate::given::item_set_defaults(g, &i, kind, Default::default());
-            i.stack.set(stack);
-        };
         put(now.create_item.get(), r.result);
         r.ingredients.iter().enumerate().for_each(|(n, i)| put(now.required_item.get().at(n).get(), *i));
-        r.groups.iter().for_each(|name| drop(group(&g.recipe_groups, name, |r| recipe::require_group(g, &now, r))));
+        r.groups.iter().for_each(|name| match mine.iter().find(|m| m.0 == name) {
+            Some(m) => recipe::require_group(g, &now, m.1.clone()),
+            None => drop(group(&g.recipe_groups, name, |r| recipe::require_group(g, &now, r))),
+        });
         now.required_tile.set(r.station);
         for n in &r.near {
             match n {
                 Near::Water => now.need_water.set(true),
                 Near::Honey => now.need_honey.set(true),
                 Near::Lava => now.need_lava.set(true),
+                Near::Shimmer => {}
                 Near::Snow => now.need_snow_biome.set(true),
                 Near::Graveyard => now.need_graveyard_biome.set(true),
             }
         }
+        if !r.decraft {
+            now.not_decraftable.set(true);
+        }
+        let shimmer = r.near.iter().any(|n| matches!(n, Near::Shimmer));
+        if shimmer || !r.worlds.is_empty() {
+            asks.push((now.clone(), shimmer, r.worlds.clone()));
+        }
         recipe::add_recipe(g);
     }
+}
+
+fn change(g: &Game, r: &Ref<recipe::Object>, s: &Step) {
+    let with = r.required_item.get();
+    let many = (0..with.len() as usize).take_while(|n| with.at(*n).get().type_.get() > 0).count();
+    let at = |item: i32| (0..many).find(|n| with.at(*n).get().type_.get() == item);
+    let stand_at = |t: i32| {
+        r.required_tile.set(t);
+        g.recipe.tile_used_in_recipes.get().at(t as usize).set(true);
+    };
+    match s {
+        Step::Makes(n) => r.create_item.get().stack.set(r.create_item.get().stack.get().max(*n)),
+        Step::Stack(item, n) => at(*item).into_iter().for_each(|i| with.at(i).get().stack.set(*n)),
+        Step::Add(item, n) if many < with.len() as usize => {
+            let i = with.at(many).get();
+            crate::given::item_set_defaults(g, &i, *item, Default::default());
+            i.stack.set(*n);
+        }
+        Step::Add(..) => note(g, format!("recipes.toml: the recipe of {} has no room for more", name_of(g, r.create_item.get().type_.get()))),
+        Step::Remove(item) => {
+            if let Some(i) = at(*item) {
+                (i..many - 1).for_each(|n| with.at(n).set(with.at(n + 1).get()));
+                with.at(many - 1).set(item::new(g));
+            }
+        }
+        Step::Group(name) => drop(group(&g.recipe_groups, name, |all| recipe::require_group(g, r, all))),
+        Step::Station(to, from) => {
+            let now = r.required_tile.get();
+            if from.map_or(now < 0, |f| f == now) {
+                stand_at(*to);
+            }
+        }
+        Step::Order(from) if from.len() <= many => {
+            let was: Vec<_> = (0..from.len()).map(|n| with.at(n).get()).collect();
+            from.iter().enumerate().for_each(|(n, f)| with.at(n).set(was[*f].clone()));
+        }
+        Step::Count(n, stack) if *n < many => with.at(*n).get().stack.set(*stack),
+        Step::Order(_) | Step::Count(..) => {}
+        Step::Shimmer(item, n) => drop(recipe::add_custom_shimmer_result(g, r, *item, *n)),
+    }
+}
+
+/// Shimmer nearby, looked for as `Player.AdjTiles` looks for water.
+pub fn by_shimmer(g: &Game, p: Ref<player::Object>) -> bool {
+    if !g.mods.asks.borrow().iter().any(|a| a.1) {
+        return false;
+    }
+    let mut how = g.tile_reach_check_settings.simple.get();
+    let around = tile_reach_check_settings::get_tile_region_player_i32(g, &mut how, p.clone(), if p.ate_artisan_bread.get() { 4 } else { 0 });
+    let around = world_utils::clamp_to_world(g, around, 0);
+    (around.left()..=around.right()).any(|x| (around.top()..=around.bottom()).any(|y| {
+        let t = g.grid.at(x, y);
+        t.liquid.get() > 200 && tile::liquid_type(g, t) as i32 == 3
+    }))
+}
+fn right_world(g: &Game, worlds: &[(Seed, bool)]) -> bool {
+    worlds.iter().all(|(w, so)| *so == match w {
+        Seed::Remix => g.main.remix_world.get(),
+        Seed::Zenith => g.main.zenith_world.get(),
+        Seed::Worthy => g.main.get_good_world.get(),
+    })
+}
+/// What a mod's recipe asks that vanilla's cannot.
+pub fn may_make(g: &Game, r: Ref<recipe::Object>, p: Ref<player::Object>) -> bool {
+    let asks = g.mods.asks.borrow().iter().find(|a| a.0.same(&r)).map(|a| (a.1, a.2.clone()));
+    asks.is_none_or(|(shimmer, worlds)| right_world(g, &worlds) && (!shimmer || by_shimmer(g, p)))
 }
 
 fn condition(kind: u16) -> Ref<i_item_drop_rule_condition::Object> {
@@ -183,9 +287,32 @@ pub fn drops(g: &Game, d: Ref<item_drop_database::Object>) {
             note(g, format!("drops.toml: {who} has no rule for {}: nothing removed", name_of(g, item)));
         }
     }
+    let mut tried: Vec<(i32, &str)> = vec![];
     for r in &c.drops {
         let ((num, of), (least, most)) = (r.chance, r.stack);
+        let plain = |r: &super::content::Drop| common_drop::new(g, r.item, r.chance.1, r.stack.0, r.stack.1, r.chance.0);
+        let several = r.group.as_ref().map(|(word, least)| {
+            let new = !tried.contains(&(r.npc, word.as_str()));
+            tried.push((r.npc, word));
+            let all = || Arr::from_vec(c.drops.iter().filter(|o| o.npc == r.npc && o.group.as_ref().is_some_and(|w| w.0 == *word)).map(plain).collect());
+            new.then(|| if *least { mod_hooks::at_least_one(g, all()) } else { one_from_rules_rule::new(g, 1, all()) })
+        });
+        // The rest of a group comes with its first.
+        if let Some(None) = several {
+            continue;
+        }
         let rule = match &r.when {
+            when if several.is_some() || r.hidden => {
+                let what = several.flatten().unwrap_or_else(|| plain(r));
+                match when {
+                    None => what,
+                    Some(when) => {
+                        let first = leading_condition_rule::new(g, rule(g, when));
+                        chains::on_success(g, first.clone(), what, r.hidden);
+                        first
+                    }
+                }
+            }
             None | Some(When::Vanilla(i_item_drop_rule_condition::KIND_CONDITIONS_IS_EXPERT)) if r.each => item_drop_rule::boss_bag(g, r.item),
             Some(k) if r.each => item_drop_rule::boss_bag_by_condition(g, rule(g, k), r.item),
             Some(k) => item_drop_rule::by_condition(g, rule(g, k), r.item, of, least, most, num),
@@ -195,6 +322,11 @@ pub fn drops(g: &Game, d: Ref<item_drop_database::Object>) {
             0 => item_drop_database::register_to_global(g, &d, rule),
             n => item_drop_database::register_to_npc(g, &d, n, rule),
         };
+    }
+    for &(npc, other) in &c.same_drops {
+        if d.entries_by_npc_net_id.get().contains_key(&other) {
+            d.entries_by_npc_net_id.get().get(&other).to_vec().into_iter().for_each(|r| drop(item_drop_database::register_to_npc(g, &d, npc, r)));
+        }
     }
 }
 
@@ -342,6 +474,7 @@ pub fn plain_texts(g: &Game) -> Vec<(String, String)> {
 /// `Main.recipe` as the window reads it.
 fn recipe_rows(g: &Game) -> Vec<RecipeEntry> {
     let kinds = |v: Vec<Ref<item::Object>>| -> Vec<(i32, i32)> { v.iter().map(|i| (i.type_.get(), i.stack.get())).take_while(|i| i.0 > 0).collect() };
+    let asks = g.mods.asks.borrow();
     (0..g.recipe.num_recipes.get() as usize).map(|n| {
         let r = g.main.recipe.get().at(n).get();
         let bits = [
@@ -351,13 +484,14 @@ fn recipe_rows(g: &Game) -> Vec<RecipeEntry> {
             (r.not_decraftable.get(), flags::RECIPE_NOT_DECRAFTABLE), (r.crimson.get(), flags::RECIPE_CRIMSON), (r.corruption.get(), flags::RECIPE_CORRUPTION),
         ];
         let made = r.create_item.get();
+        let more = asks.iter().find(|a| a.0.same(&r)).map_or(0, |a| if a.1 { flags::RECIPE_NEED_SHIMMER } else { 0 } | if right_world(g, &a.2) { 0 } else { flags::RECIPE_ELSEWHERE });
         let shimmer = r.custom_shimmer_results.get();
         RecipeEntry {
             result: (made.type_.get(), made.stack.get()),
             ingredients: kinds(r.required_item.get().to_list().to_vec()),
             groups: r.accepted_groups.get().to_list().to_vec().into_iter().take_while(|g| *g >= 0).collect(),
             station: r.required_tile.get(),
-            flags: bits.iter().filter(|b| b.0).map(|b| b.1).sum(),
+            flags: bits.iter().filter(|b| b.0).map(|b| b.1).sum::<u16>() | more,
             shimmer: if shimmer.is_null() { vec![] } else { kinds(shimmer.to_vec()) },
         }
     }).collect()
@@ -467,7 +601,7 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
         let (record, color) = look(id);
         modded::Changed { id, record, color, title: last(Titled::Item(id)), tooltip: last(Titled::Tooltip(id)) }
     }).collect();
-    if !(c.recipes.is_empty() && c.no_recipes.is_empty() && c.groups.is_empty()) {
+    if !(c.recipes.is_empty() && c.no_recipes.is_empty() && c.changes.is_empty() && c.groups.is_empty()) {
         all.recipes = recipe_rows(g);
         all.groups = (0..g.recipe_group.next_recipe_group_index.get()).map(|i| g.recipe_group.recipe_groups.get().get(&i).items.get().to_vec()).collect();
     }

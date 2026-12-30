@@ -320,7 +320,7 @@ pub fn facts(g: &Game, name: &str, n: i32) -> Result<Vec<i32>, String> {
         "craft" => {
             let p = me()?;
             let Some(r) = recipe_at(g, n).filter(|_| g.main.net_mode.get() == 0) else { return Ok(vec![]) };
-            if !host_write::can_craft(g, p.clone(), r.clone(), true, true) && !makes(g, &p, n) {
+            if !super::may_make(g, r.clone(), p.clone()) || !host_write::can_craft(g, p.clone(), r.clone(), true, true) && !makes(g, &p, n) {
                 return Ok(vec![]);
             }
             let (chests, with) = (g.recipe.recipe_chests.get(), trs_worldgen::rt::List::new());
@@ -386,6 +386,7 @@ fn makes(g: &Game, p: &Ref<player::Object>, n: i32) -> bool {
         || r.need_graveyard_biome.get() && !player::get_zone_graveyard(g, p)
         || r.need_mechdusa.get() && !special_seed_features::get_mechdusa(g)
         || r.need_torch_gods_favor.get() && !p.unlocked_biome_torches.get())
+        && super::may_make(g, r.clone(), p.clone())
         && recipe::collected_enough_items_to_craft_recipe(g, r)
 }
 

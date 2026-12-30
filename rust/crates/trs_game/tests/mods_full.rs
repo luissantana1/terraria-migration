@@ -162,9 +162,10 @@ fn lists_buffs_and_methods_only_named() {
         assert!(mods::contact(g, biter.clone()) && projectile::damage_can_deal_damage(g, &biter));
         // A drop that waits for what the mod's code says.
         let (nobody, who) = (Ref::<npc::Object>::default(), me(g));
-        assert!(!mods::marked(g, 0, nobody.clone(), who.clone()));
+        // The third one of those that ask: the digger's two come first.
+        assert!(!mods::marked(g, 2, nobody.clone(), who.clone()));
         g.npc.downed_golem_boss.set(true);
-        assert!(mods::marked(g, 0, nobody, who));
+        assert!(mods::marked(g, 2, nobody, who));
         let snack = g.mods.loaded.items().find(|(_, i)| i.key == "full_test:snack").unwrap();
         assert_eq!((snack.1.frames, snack.1.hold), ([3, 5, 0], [-5, 2]));
         assert!(g.item_id_sets.item_no_gravity.get().at(snack.0 as usize).get());
@@ -220,5 +221,79 @@ fn what_is_in_a_bag() {
             let got = lying(g);
             assert!(got.get(&179) == Some(&5) && got.len() > 1 && !got.contains_key(&2585), "{got:?}");
         }
+    });
+}
+
+#[test]
+fn what_falls_and_what_is_made() {
+    use trs_game::state::{main, recipe};
+    full("falls", |g| {
+        let (c, p) = (&g.mods.loaded.content, me(g));
+        p.active.set(true);
+        p.position.set(Vector2::new_f32_f32(8000.0, 8000.0));
+        main::set_game_mode(g, 0);
+        let kill = |kind: i32, ai: f32| {
+            let n = g.main.npc.get().at(0).get();
+            npc::set_defaults(g, &n, kind, Default::default());
+            n.active.set(true);
+            n.position.set(p.position.get());
+            n.ai.get().at(3).set(ai);
+            n.player_interaction.get().at(0).set(true);
+            npc::npc_loot(g, &n);
+            n.active.set(false);
+            let mut all = std::collections::BTreeMap::new();
+            for i in (0..400).map(|n| g.main.item.get().at(n).get().inner.get()).filter(|i| i.type_.get() > 0) {
+                *all.entry(i.type_.get()).or_insert(0) += i.stack.get();
+                item::turn_to_air(g, &i);
+            }
+            all
+        };
+        let digger = number(g, What::Npc, "digger");
+        let mut skull = false;
+        for remix in [false, true] {
+            g.main.remix_world.set(remix);
+            for _ in 0..60 {
+                let got = kill(digger, 0.0);
+                assert_eq!([20, 703].iter().filter(|k| got.contains_key(k)).count(), 1, "one of two: {got:?}");
+                // One in fifty each, and still there is always one.
+                assert!([22, 704].iter().any(|k| got.get(k) == Some(&3)), "at least one: {got:?}");
+                assert_eq!((got.contains_key(&178), got.contains_key(&180)), (remix, !remix), "{got:?}");
+                skull |= [1273, 1313, 4993].iter().any(|k| got.contains_key(k));
+                assert!(!got.contains_key(&179));
+            }
+        }
+        g.main.remix_world.set(false);
+        assert!(skull, "nothing of Skeletron's");
+        // Angry Bones leave nothing before Skeletron.
+        g.npc.downed_boss3.set(true);
+        assert!(kill(21, 0.0).contains_key(&999) && kill(31, 0.0).contains_key(&999) && !kill(3, 0.0).contains_key(&999));
+        assert!(kill(3, 7.0).contains_key(&179));
+        assert!(c.drops.iter().any(|d| d.npc == 0 && d.hidden));
+
+        let of = |kind: i32| (0..g.recipe.num_recipes.get() as usize).map(|i| g.main.recipe.get().at(i).get()).filter(|r| r.create_item.get().type_.get() == kind).collect::<Vec<_>>();
+        let with = |r: &Ref<recipe::Object>| r.required_item.get().to_list().to_vec().iter().map(|i| (i.type_.get(), i.stack.get())).take_while(|i| i.0 > 0).collect::<Vec<_>>();
+        let amber: Vec<_> = of(999).into_iter().filter(|r| (3..6).contains(&r.create_item.get().stack.get())).collect();
+        assert_eq!(amber.len(), 3);
+        let may = |n: usize| trs_game::mods::may_make(g, amber[n].clone(), p.clone());
+        assert_eq!((may(0), may(1), may(2)), (false, true, false));
+        let t = g.grid.at(505, 502);
+        t.liquid.set(255);
+        trs_game::state::tile::liquid_type_i32(g, t, 3);
+        g.main.remix_world.set(true);
+        assert_eq!((may(0), may(1), may(2)), (true, true, true));
+        t.liquid.set(0);
+        // Any food: a carrot and an apple too.
+        let food = g.recipe_group.recipe_groups.get().get(&amber[1].accepted_groups.get().at(0).get());
+        assert!([357, 4009, 5042].iter().all(|k| food.valid_items.get().contains(k)) && !food.valid_items.get().contains(&23));
+        assert!(of(178).iter().any(|r| with(r) == [(23, 9)] && r.not_decraftable.get()) && of(180).iter().any(|r| with(r) == [(23, 9)]));
+        // Vanilla's, changed.
+        assert!(of(24).is_empty());
+        assert!(of(8).iter().all(|r| with(r).last() == Some(&(178, 2))));
+        let b = &of(55)[0];
+        println!("{:?}", with(b));
+        assert_eq!((with(b)[1], with(b)[2].1, b.create_item.get().stack.get(), b.accepted_groups.get().at(0).get() >= 0), ((19, 8), 6, 2, true));
+        assert!([401, 402].iter().all(|k| of(*k)[0].required_tile.get() == 16));
+        let to = g.item_id_sets.shimmer_transform_to_item.get();
+        assert_eq!((to.at(178).get(), to.at(23).get()), (180, 180));
     });
 }

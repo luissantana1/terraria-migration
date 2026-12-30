@@ -11,6 +11,8 @@ root Terraria.DataStructures.TileEntity.UpdateEnd
 root Terraria.Player.new
 # What given.rs and mods call.
 root Terraria.Host.ModHooks.WhenMarked
+root Terraria.Host.ModHooks.AtLeastOne
+root Terraria.GameContent.ItemDropRules.Chains.OnSuccess
 root Terraria.NPC.SpawnOnPlayer
 root Terraria.NPC.CountNPCS
 root Terraria.NPC.AnyNPCs

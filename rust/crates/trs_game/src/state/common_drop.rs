@@ -7,6 +7,21 @@ pub fn can_drop<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>, mut info: 
     return true;
 }
 
+/// Whether the object is a `GameContent.ItemDropRules.CommonDrop`.
+pub fn is(o: &Ref<i_item_drop_rule::Object>) -> bool {
+    !o.is_null()
+        && matches!(
+            o.kind.get(),
+            i_item_drop_rule::KIND_COMMON_DROP
+                | i_item_drop_rule::KIND_COMMON_DROP_NOT_SCALING_WITH_LUCK
+                | i_item_drop_rule::KIND_COMMON_DROP_SCALING_WITH_ONLY_BAD_LUCK
+                | i_item_drop_rule::KIND_DROP_LOCAL_PER_CLIENT_AND_RESETS_NPC_MONEY_TO0
+                | i_item_drop_rule::KIND_DROP_PER_PLAYER_ON_THE_PLAYER
+                | i_item_drop_rule::KIND_COMMON_DROP_WITH_REROLLS
+                | i_item_drop_rule::KIND_ITEM_DROP_WITH_CONDITION_RULE
+        )
+}
+
 /// `GameContent.ItemDropRules.CommonDrop..ctor` (CommonDrop.cs:19).
 pub fn init<'a>(
     g: &'a Gen,

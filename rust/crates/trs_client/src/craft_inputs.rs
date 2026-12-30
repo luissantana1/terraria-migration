@@ -13,7 +13,7 @@ use terraria_rs::item::recipe::RecipeBook;
 use terraria_rs::item::recipe_avail::{owned_for_player, recipe_chests, update_recipe_list, Environment, RecipeChest};
 #[cfg(test)]
 use terraria_rs::item::recipe_table::RECIPE_GROUPS;
-use terraria_rs::sim::snapshot::{StationsSection, STATION_FLAG_LAVA, STATION_FLAG_HONEY, STATION_FLAG_MECHDUSA, STATION_FLAG_WATER, STATION_TILES};
+use terraria_rs::sim::snapshot::{StationsSection, STATION_FLAG_LAVA, STATION_FLAG_HONEY, STATION_FLAG_MECHDUSA, STATION_FLAG_SHIMMER, STATION_FLAG_WATER, STATION_TILES};
 
 use crate::item_inputs::{station_adj_tile, station_flag, SlotInput};
 use terraria_rs::item::defaults::apply_defaults;
@@ -64,6 +64,7 @@ pub fn craft_environment(st: &StationsSection, zone_snow: bool, zone_graveyard: 
         adj_water_source: station_flag(st, STATION_FLAG_WATER),
         adj_honey: station_flag(st, STATION_FLAG_HONEY),
         adj_lava: station_flag(st, STATION_FLAG_LAVA),
+        adj_shimmer: station_flag(st, STATION_FLAG_SHIMMER),
         zone_snow,
         zone_graveyard,
         unlocked_biome_torches,

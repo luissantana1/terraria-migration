@@ -38,6 +38,9 @@ pub const RECIPE_NEED_MECHDUSA: u16 = 128;
 pub const RECIPE_NOT_DECRAFTABLE: u16 = 256;
 pub const RECIPE_CRIMSON: u16 = 512;
 pub const RECIPE_CORRUPTION: u16 = 1024;
+/// Of mods only: beside Shimmer; not in this kind of world.
+pub const RECIPE_NEED_SHIMMER: u16 = 2048;
+pub const RECIPE_ELSEWHERE: u16 = 4096;
 
 pub static RECIPE_GROUPS: &[RecipeGroupDef] = &[
     RecipeGroupDef { name: "NPCName.Bird", items: &[2015, 2016, 2017] },

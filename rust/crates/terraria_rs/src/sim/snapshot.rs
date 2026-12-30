@@ -889,7 +889,7 @@ pub(crate) fn pack_open(
 /// Version 54 (plan 70 8d6e, decision 74): the crafting stations next to the item owner, as `Recipe.PlayerMeetsEnvironmentConditions`
 /// reads them. Always present (at rest: owner none, nothing set), after the container section and before the pulse section.
 /// Wire layout, [`STATIONS_SIZE`] bytes: the u8 owner (`ITEM_OWNER_NONE` when no player is active), the u8 flags (the
-/// `STATION_FLAG_*` bits, 4-7 zero), the u64 `tiles` (bit k is `Player.adjTile[STATION_TILES[k]]`, bits 35-63 zero).
+/// `STATION_FLAG_*` bits, 5-7 zero), the u64 `tiles` (bit k is `Player.adjTile[STATION_TILES[k]]`, bits 35-63 zero).
 pub(crate) const STATIONS_SIZE: usize = 10;
 /// The crafting stations a recipe names (`requiredTile`): the distinct non-negative `station` values of
 /// `item::recipe_table::RECIPE_ROWS`, sorted. Bit k of [`StationsSection::tiles`] is `STATION_TILES[k]`. A unit test keeps it equal to the table.
@@ -905,7 +905,9 @@ pub const STATION_FLAG_HONEY: u8 = 1 << 1;
 pub const STATION_FLAG_LAVA: u8 = 1 << 2;
 /// [`StationsSection::flags`]: `SpecialSeedFeatures.Mechdusa` (the world's seed flag, read by the Mechdusa recipes).
 pub const STATION_FLAG_MECHDUSA: u8 = 1 << 3;
-const STATION_FLAGS_ALL: u8 = 0x0f;
+/// [`StationsSection::flags`]: Shimmer nearby; only told while a mod has a recipe that asks for it.
+pub const STATION_FLAG_SHIMMER: u8 = 1 << 4;
+const STATION_FLAGS_ALL: u8 = 0x1f;
 
 /// The version 54 crafting stations of the item owner (see [`STATIONS_SIZE`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -947,7 +949,7 @@ impl StationsSection {
 }
 
 /// Packs the item owner's stations: `adj_tiles[t]` is `Player.adjTile[t]` (nonzero is set; tiles past the slice are unset), and
-/// `flags` the `STATION_FLAG_*` bits (bits past 3 are cut). No owner gives [`StationsSection::none`].
+/// `flags` the `STATION_FLAG_*` bits (bits past 4 are cut). No owner gives [`StationsSection::none`].
 pub fn pack_stations(owner: u8, flags: u8, adj_tiles: &[u8]) -> StationsSection {
     if owner == ITEM_OWNER_NONE {
         return StationsSection::none();
@@ -962,7 +964,7 @@ pub fn pack_stations(owner: u8, flags: u8, adj_tiles: &[u8]) -> StationsSection 
 }
 
 /// The stations section at the head of `rest` (the bytes after the container section). Empty is none (a dump that ends before it).
-/// Else [`STATIONS_SIZE`] bytes; a flag past bit 3, a tile bit past 34, or any bit set with no owner, is an error.
+/// Else [`STATIONS_SIZE`] bytes; a flag past bit 4, a tile bit past 34, or any bit set with no owner, is an error.
 fn decode_stations(rest: &[u8]) -> Result<(StationsSection, &[u8]), String> {
     if rest.is_empty() {
         return Ok((StationsSection::none(), rest));
@@ -972,7 +974,7 @@ fn decode_stations(rest: &[u8]) -> Result<(StationsSection, &[u8]), String> {
     }
     let s = StationsSection { owner: rest[0], flags: rest[1], tiles: u64::from_le_bytes(rest[2..STATIONS_SIZE].try_into().unwrap()) };
     if s.flags & !STATION_FLAGS_ALL != 0 {
-        return Err(format!("stations flags {:#x} name bits past 3", s.flags));
+        return Err(format!("stations flags {:#x} name bits past 4", s.flags));
     }
     // Those of mods follow (plan 82, 14c-3a).
     let known = crate::item::modded::stations().len() as u32;
@@ -3562,9 +3564,9 @@ mod stations_tests {
     }
 
     #[test]
-    fn no_owner_packs_none_and_the_flags_are_cut_to_four_bits() {
+    fn no_owner_packs_none_and_the_flags_are_cut_to_five_bits() {
         assert_eq!(pack_stations(ITEM_OWNER_NONE, 0xff, &adj(&[18])), StationsSection::none());
-        assert_eq!(pack_stations(2, 0xff, &[]).flags, 0x0f);
+        assert_eq!(pack_stations(2, 0xff, &[]).flags, 0x1f);
     }
 
     #[test]
@@ -3582,8 +3584,8 @@ mod stations_tests {
     fn malformed_stations_are_errors() {
         let mut b = pack_stations(0, 0, &adj(&[18])).encode();
         assert!(decode_stations(&b[..9]).is_err(), "a short section");
-        b[1] = 0x10;
-        assert!(decode_stations(&b).is_err(), "a flag past bit 3");
+        b[1] = 0x20;
+        assert!(decode_stations(&b).is_err(), "a flag past bit 4");
         b[1] = 0;
         b[9] = 0x08; // tile bit 63
         assert!(decode_stations(&b).is_err(), "a tile bit past 34");

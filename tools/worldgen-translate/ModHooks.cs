@@ -155,6 +155,11 @@ public static class ModHooks
 	public static extern bool KeptOut(int item);
 	public static extern int BossPotion(NPC npc, int vanilla);
 	public static GameContent.ItemDropRules.IItemDropRuleCondition WhenMarked(int mark) => new Mark { mark = mark };
+	/// Of these at least one falls: each is tried by itself, and if none came, one of them comes.
+	public static GameContent.ItemDropRules.IItemDropRule AtLeastOne(GameContent.ItemDropRules.IItemDropRule[] rules) => new LeastOne(rules);
+	/// Whether the player stands at Shimmer as he may stand at water, and whether a recipe that asks for more than vanilla's do may be made here.
+	public static extern bool ByShimmer(Player player);
+	public static extern bool MayMake(Recipe recipe, Player player);
 	// 14c-3c: objects that hold something, doors, banners.
 	/// The whole object of a mod at this place stands as the one of vanilla it is like until `LeaveObject`; -1: it is none.
 	public static extern int EnterObject(int x, int y);
@@ -193,6 +198,42 @@ public class Mark : GameContent.ItemDropRules.IItemDropRuleCondition
 	public bool CanDrop(GameContent.ItemDropRules.DropAttemptInfo info) => ModHooks.Marked(mark, info.npc, info.player);
 	public bool CanShowItemDropInUI() => true;
 	public string GetConditionDescription() => null;
+}
+
+/// See `ModHooks.AtLeastOne`. Its rules are `CommonDrop`s.
+public class LeastOne : GameContent.ItemDropRules.IItemDropRule, GameContent.ItemDropRules.INestedItemDropRule
+{
+	public GameContent.ItemDropRules.IItemDropRule[] rules;
+	public System.Collections.Generic.List<GameContent.ItemDropRules.IItemDropRuleChainAttempt> ChainedRules { get; private set; }
+	public LeastOne(GameContent.ItemDropRules.IItemDropRule[] rules)
+	{
+		this.rules = rules;
+		ChainedRules = new System.Collections.Generic.List<GameContent.ItemDropRules.IItemDropRuleChainAttempt>();
+	}
+	public bool CanDrop(GameContent.ItemDropRules.DropAttemptInfo info) => true;
+	public GameContent.ItemDropRules.ItemDropAttemptResult TryDroppingItem(GameContent.ItemDropRules.DropAttemptInfo info)
+	{
+		return new GameContent.ItemDropRules.ItemDropAttemptResult { State = GameContent.ItemDropRules.ItemDropAttemptResultState.DidNotRunCode };
+	}
+	public GameContent.ItemDropRules.ItemDropAttemptResult TryDroppingItem(GameContent.ItemDropRules.DropAttemptInfo info, GameContent.ItemDropRules.ItemDropRuleResolveAction resolveAction)
+	{
+		bool some = false;
+		for (int i = 0; i < rules.Length; i++)
+		{
+			if (resolveAction(rules[i], info).State == GameContent.ItemDropRules.ItemDropAttemptResultState.Success) some = true;
+		}
+		if (!some)
+		{
+			GameContent.ItemDropRules.CommonDrop one = (GameContent.ItemDropRules.CommonDrop)rules[info.rng.Next(rules.Length)];
+			GameContent.ItemDropRules.CommonCode.DropItemFromNPC(info.npc, one.itemId, info.rng.Next(one.amountDroppedMinimum, one.amountDroppedMaximum + 1));
+		}
+		return new GameContent.ItemDropRules.ItemDropAttemptResult { State = GameContent.ItemDropRules.ItemDropAttemptResultState.Success };
+	}
+	public void ReportDroprates(System.Collections.Generic.List<GameContent.ItemDropRules.DropRateInfo> drops, GameContent.ItemDropRules.DropRateInfoChainFeed ratesInfo)
+	{
+		for (int i = 0; i < rules.Length; i++) rules[i].ReportDroprates(drops, ratesInfo);
+		GameContent.ItemDropRules.Chains.ReportDroprates(ChainedRules, 1f, drops, ratesInfo);
+	}
 }
 
 /// A button of a mod in the talk with a townsperson.

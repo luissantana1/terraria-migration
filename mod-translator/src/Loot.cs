@@ -10,7 +10,7 @@ partial class Translation
 	class Fall
 	{
 		/// "", "item", "one", "least" or "row" (each only where the one before it has given nothing).
-		public string Kind = ""; public List<Term> If = new(); public (long A, long B) Often = (1, 1); public object Item; public long Least = 1, Most = 1; public string CoinsOf; public bool Each; public IOperation At;
+		public string Kind = ""; public List<Term> If = new(); public (long A, long B) Often = (1, 1); public object Item; public long Least = 1, Most = 1; public string CoinsOf; public bool Each, Hidden; public IOperation At;
 		public readonly List<Fall> Kids = new(), Else = new(), After = new(), Missed = new();
 	}
 	/// Something that depends on a condition.
@@ -32,6 +32,8 @@ partial class Translation
 		if (o is ILocalReferenceOperation or IParameterReferenceOperation && Look(o, g) is { } kept) return kept is bool set ? One(set ? "always" : "") : kept as List<Term>;
 		IOperation Last(IOperation b) => Statements(b).Where(s => s is not ILocalFunctionOperation).ToList() is { Count: 1 } l && l[0] is IReturnOperation { ReturnedValue: { } v } ? v : null; bool yes = o.Type?.SpecialType == SpecialType.System_Boolean;
 		if (yes && g != null && o is IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } same && Same(same.LeftOperand, same.RightOperand, g) is { } known) return One(known == (same.OperatorKind == BinaryOperatorKind.Equals) ? "always" : "");
+		if (yes && g != null && o is IArrayElementReferenceOperation { Indices: { Length: 1 } nth } inSet && KindsIn(inSet.ArrayReference) is { } kinds && Number1(nth[0], g) is { } which and not (Named or string)) return One(kinds.Contains(Convert.ToInt64(which)) ? "always" : "");
+		if (yes && o is IBinaryOperation && o.Syntax.ToString() is var day && Regex.IsMatch(day, @"^\(?DateTime\.Now\.")) { Report.Note(Where(asking), "what is different on one day of the year is as on any other"); return One(""); }
 		switch (o)
 		{
 			case IUnaryOperation { OperatorKind: UnaryOperatorKind.Not } n: return Terms(n.Operand, g, depth + 1) is { } not ? Opposite(not) : null;
@@ -43,16 +45,17 @@ partial class Translation
 			case IMethodReferenceOperation { Method: { IsStatic: true, DeclaringSyntaxReferences.Length: 1 } named }: return Last(Inner(named)) is { } l3 && named.MethodKind != MethodKind.LocalFunction && named.Parameters.Length == 0 && Terms(l3, g, depth + 1) is { } plain3 && plain3.All(t => t.Is == null) ? plain3 : new() { new() { Is = o } };
 			case IInvocationOperation { TargetMethod: { IsStatic: true, DeclaringSyntaxReferences.Length: 1 } m } i2 when !yes: return i2.Arguments.FirstOrDefault(a => a.Parameter.Type.Name == "Func") is { } fa ? Terms(fa.Value, g, depth + 1) : Last(Body(m)) is { } l2 ? Terms(l2, g, depth + 1) : null;
 			case IObjectCreationOperation c when c.Arguments.FirstOrDefault(a => a.Parameter.Type.Name == "Func") is { } a: return Terms(a.Value, g, depth + 1);
-			case IObjectCreationOperation c: return c.Type.Name switch { "IsExpert" => One("expert"), "NotExpert" => One("not_expert"), "IsMasterMode" => One("master"), "NotMasterMode" => Opposite(One("master")), "IsHardmode" => One("hardmode"), "IsPreHardmode" => One("before_hardmode"), "DownedPlantera" => One("after_plantera"), "NotFromStatue" => new() { new() { Rust = "!Npc(npc_).is(npc::SPAWNED_FROM_STATUE)" } }, "NotRemixSeed" => One("always"), "RemixSeed" or "ZenithSeedIsUp" => Rare(), "DownedAllMechBosses" => new() { new() { Rust = Ready1["DownedMechBossAll"] } }, "PumpkinMoonDropGatingChance" => new() { new() { Rust = "moon_gate(player_, false)" } }, "FrostMoonDropGatingChance" => new() { new() { Rust = "moon_gate(player_, true)" } }, _ => null };
+			case IObjectCreationOperation c: return c.Type.Name switch { "IsExpert" => One("expert"), "NotExpert" => One("not_expert"), "IsMasterMode" => One("master"), "NotMasterMode" => Opposite(One("master")), "IsHardmode" => One("hardmode"), "IsPreHardmode" => One("before_hardmode"), "DownedPlantera" => One("after_plantera"), "NotFromStatue" => new() { new() { Rust = "!Npc(npc_).is(npc::SPAWNED_FROM_STATUE)" } }, "NotRemixSeed" => Ready("NotRemixWorld"), "RemixSeed" => Ready("RemixWorld"), "ZenithSeedIsUp" => Ready("ZenithWorld"), "ZenithSeedIsNotUp" => Ready("NotZenithWorld"), "DownedAllMechBosses" => new() { new() { Rust = Ready1["DownedMechBossAll"] } }, "PumpkinMoonDropGatingChance" => new() { new() { Rust = "moon_gate(player_, false)" } }, "FrostMoonDropGatingChance" => new() { new() { Rust = "moon_gate(player_, true)" } }, _ => null };
 			case IMemberReferenceOperation { Member: { IsStatic: true } m } when !yes:
-				if (m.DeclaringSyntaxReferences.Length == 0) return m.ContainingType.Name != "Condition" ? null : m.Name switch { "InExpertMode" => One("expert"), "InClassicMode" => One("not_expert"), "InMasterMode" => One("master"), "Hardmode" => One("hardmode"), "PreHardmode" => One("before_hardmode"), "DownedPlantera" => One("after_plantera"), "NotRemixWorld" or "NotZenithWorld" => One("always"), "RemixWorld" or "ZenithWorld" or "ForTheWorthyWorld" => Rare(), _ => Ready1.TryGetValue(m.Name, out string r) ? new() { new() { Rust = r } } : null };
+				if (m.DeclaringSyntaxReferences.Length == 0) return m.ContainingType.Name != "Condition" ? null : m.Name switch { "InExpertMode" => One("expert"), "InClassicMode" => One("not_expert"), "InMasterMode" => One("master"), "Hardmode" => One("hardmode"), "PreHardmode" => One("before_hardmode"), "DownedPlantera" => One("after_plantera"), _ => Ready1.TryGetValue(m.Name, out string r) ? new() { new() { Rust = r } } : null };
 				return (First(m) ?? (m is IPropertySymbol p ? Last(Body(p.GetMethod)) : null)) is { } first ? Terms(first, g, depth + 1) : null;
-			case IMemberReferenceOperation { Member: var m0 }: if (Saved(m0) is { Of: "world" } mark) return One("after:" + Name + ":" + mark.Name); switch (m0.ContainingType.Name + "." + m0.Name) { case "Main.expertMode": return One("expert"); case "Main.masterMode": return One("master"); case "Main.hardMode": return One("hardmode"); case "NPC.downedPlantBoss": return One("after_plantera"); case "Main.getGoodWorld" or "Main.zenithWorld" or "Main.remixWorld": return Rare(); } break;
+			case IMemberReferenceOperation { Member: var m0 }: if (Saved(m0) is { Of: "world" } mark) return One("after:" + Name + ":" + mark.Name); switch (m0.ContainingType.Name + "." + m0.Name) { case "Main.expertMode": return One("expert"); case "Main.masterMode": return One("master"); case "Main.hardMode": return One("hardmode"); case "NPC.downedPlantBoss": return One("after_plantera"); case "Main.getGoodWorld": return Ready("ForTheWorthyWorld"); case "Main.zenithWorld": return Ready("ZenithWorld"); case "Main.remixWorld": return Ready("RemixWorld"); } break;
 		}
 		return yes ? new() { new() { Is = o } } : null;
 	}
-	/// Worlds with a secret seed: their own drops are left out, those of every other world stay.
-	List<Term> Rare() { Report.Note(Where(asking), "what falls only in worlds with a secret seed is left out"); return new() { new() { Word = "" } }; }
+	static List<Term> Ready(string name) => new() { new() { Rust = Ready1[name] } };
+	/// `CalamityNPCTypeSets.Skeleton`: the numbers in a list of kinds the mod makes; null: not known.
+	HashSet<long> KindsIn(IOperation o) => Bare(o) is IMemberReferenceOperation { Member: { IsStatic: true } m } && First(m) is { } f && Bare(f) is IInvocationOperation { TargetMethod: { Name: "RegisterBoolSet" or "CreateBoolSet" } made } i && i.Arguments.All(a => a.Parameter.Type.SpecialType != SpecialType.System_Boolean || Value(a.Value) is false) && i.Arguments.FirstOrDefault(a => a.Parameter.Type is IArrayTypeSymbol)?.Value is IArrayCreationOperation { Initializer: { } z } && z.ElementValues.Select(Value).ToList() is var all && all.All(v => v is long or int or short) ? all.Select(Convert.ToInt64).ToHashSet() : null;
 	static List<Term> Opposite(List<Term> all) => all.Count == 1 ? new() { all[0] is { Word: { } w, Not: false } && Opposites.TryGetValue(w, out string other) ? new() { Word = other } : all[0].Every is { } e && !all[0].Not && e.Count == 1 ? e[0].Opposite() : all[0].Opposite() } : new() { new() { Every = all, Not = true } };
 	/// The terms without what is always so; null: never.
 	static List<Term> Plain(List<Term> all)
@@ -195,7 +198,7 @@ partial class Translation
 			string where = f switch { "OnSuccess" => "after", "OnFailedRoll" => "missed", "OnFailedConditions" or "AddFail" => "else", "Add" or "Register" or "AddNormalOnly" => "", _ => null };
 			switch (f)
 			{
-				case "RegisterGroup" when m1.ContainingType.Name == "RecipeGroup": if (Value(a[0]) is string name && List(Ev(a[1], g)) is { } ids && ids.All(x => x != null)) { groups[name] = ids.Select(x => Vanilla("ItemID", x)).ToArray(); return name; } return null;
+				case "RegisterGroup" when m1.ContainingType.Name == "RecipeGroup": if (Value(a[0]) is string food && Food(a[1])) { fed.Add(food); return food; } if (Value(a[0]) is string name && List(Ev(a[1], g)) is { } ids && ids.All(x => x != null)) { groups[name] = ids.Select(x => Vanilla("ItemID", x)).ToArray(); return name; } return null;
 				case "DefineNormalOnlyDropSet": case "DefineConditionalDropSet": { var r = f[6] == 'N' ? new Fall { If = new() { new() { Word = "not_expert" } }, At = i } : Lead(a[0], i, g); Put(To(), "", r, g); return r; }
 				case "AddIf" or "AddConditionalPerPlayer": { var r = Lead(a[0], i, g); if (r.Kind != "lost" && Counted(2, V(1, null)) is { } x) r.Kids.Add(x); Put(To(), "", r, g); return r; }
 				case "ChangeDropRate" when its != null: { var x = a.Count > 2 && a[1].Type?.Name != "Fraction" ? Thing(i, V(0, null), V(2, null) is long or int && V(1, null) is long or int ? new Times(Convert.ToInt64(V(1, null)), Convert.ToInt64(V(2, null))) : null, 1L, 1L) : Thing(i, V(0, null), V(1, null), 1L, 1L); if (x != null) { gone.Add(Vanilla("ItemID", x.Item)); Put(root, "", x, g); } return null; }
@@ -204,8 +207,8 @@ partial class Translation
 			}
 			if (where != null && on != null && (on.Type?.Name.EndsWith("Loot") == true || on.Type?.Name.Contains("Rule") == true || on.Type?.AllInterfaces.Any(x => x.Name == "IItemDropRule") == true || f == "Register"))
 			{
-				var to = To(); if (to == null) { NotYet(i); return null; } var x = a.Count == 0 ? null : a[0].Type?.SpecialType == SpecialType.System_Int32 ? Counted(1, V(0, null)) : Ev(a[0], g) as Fall; if (x == null) { if (a.Count > 0 && a[0].Type?.SpecialType != SpecialType.System_Int32 && Bare(a[0]) is not (IInvocationOperation or IObjectCreationOperation)) NotYet(i); return to; }
-				if (f == "AddNormalOnly") { var l = new Fall { If = new() { new() { Word = "not_expert" } }, At = i }; l.Kids.Add(x); x = l; } Put(to, where, x, g); return on.Type.Name.EndsWith("Loot") ? x : f is "Add" or "OnSuccess" or "OnFailedRoll" or "OnFailedConditions" or "AddFail" ? x : to;
+				var to = To(); if (to == null) { NotYet(i); return null; } bool hide = i.Arguments.Any(q => q.Parameter.Name == "hideLootReport" && Value(q.Value) is true); void Hide(Fall h) { if (h == null) return; h.Hidden = true; foreach (var k9 in h.Kids.Concat(h.Else).Concat(h.After).Concat(h.Missed)) Hide(k9); } var x = a.Count == 0 ? null : a[0].Type?.SpecialType == SpecialType.System_Int32 ? Counted(1, V(0, null)) : Ev(a[0], g) as Fall; if (x == null) { if (a.Count > 0 && a[0].Type?.SpecialType != SpecialType.System_Int32 && Bare(a[0]) is not (IInvocationOperation or IObjectCreationOperation)) NotYet(i); return to; }
+				if (hide) Hide(x); if (f == "AddNormalOnly") { var l = new Fall { If = new() { new() { Word = "not_expert" } }, At = i }; l.Kids.Add(x); x = l; } Put(to, where, x, g); return on.Type.Name.EndsWith("Loot") ? x : f is "Add" or "OnSuccess" or "OnFailedRoll" or "OnFailedConditions" or "AddFail" ? x : to;
 			}
 			if (m1.ContainingType.Name == "ItemDropRule" || m1.DeclaringSyntaxReferences.Length == 1 && f is "PerPlayer" or "CalamityStyle" or "NormalVsExpertQuantity")
 			{
@@ -272,6 +275,10 @@ partial class Translation
 							object what = Number1(w.Value, g); if (what == null) { NotYet(s); break; } var hit = w.Cases.FirstOrDefault(c => c.Clauses.OfType<ISingleValueCaseClauseOperation>().Any(q => Value(q.Value) is { } v && (v is Named n ? what is Named n2 && n.Key == n2.Key : what is not Named && Convert.ToDouble(v) == Convert.ToDouble(what)))) ?? w.Cases.FirstOrDefault(c => c.Clauses.Any(q => q is IDefaultCaseClauseOperation));
 							if (hit != null) foreach (var x in hit.Body) { if (x is IBranchOperation || g.Done) break; Run(x, g); } Close(); break;
 						}
+					// Everything another creature leaves.
+					case IForEachLoopOperation { Collection: var from } each when Bare(from) is IInvocationOperation { TargetMethod.Name: "GetRulesForNPCID" } rules && Vanilla("NPCID", Value(rules.Arguments.First(q => q.Parameter.Ordinal == 0).Value)) is { } other && Statements(each.Body).ToList() is { Count: 1 } one && one[0] is IExpressionStatementOperation { Operation: IInvocationOperation { TargetMethod.Name: "Add" } put } && each.Locals.Length == 1 && put.Arguments.Any(q => Bare(q.Value) is ILocalReferenceOperation l && SymbolEqualityComparer.Default.Equals(l.Local, each.Locals[0])): Put(root, "", new Fall { Kind = "copy", CoinsOf = other, At = each }, g); break;
+					// One of vanilla's rules gets another chance.
+					case IForEachLoopOperation each when its != null && each.Body.Descendants().OfType<IRecursivePatternOperation>().FirstOrDefault(q => q.MatchedType?.Name == "CommonDrop") is { } like && Regex.Match(like.Syntax.ToString(), @"itemId: (\d+)") is { Success: true } thing && each.Body.Descendants().OfType<ISimpleAssignmentOperation>().ToList() is { Count: 1 } set1 && set1[0].Target is IMemberReferenceOperation { Member.Name: "chanceDenominator" } && Value(set1[0].Value) is { } rarer and not (Named or string): { long id = long.Parse(thing.Groups[1].Value); gone.Add(Vanilla("ItemID", id)); Put(root, "", Thing(each, id, rarer, 1L, 1L), g); break; }
 					case IBranchOperation: break; case ITryOperation y: Run(y.Body, g); break; default: NotYet(s); break;
 				}
 			}
@@ -294,6 +301,12 @@ partial class Translation
 			if (Model(tree).GetDeclaredSymbol(d) is IMethodSymbol m) { int lost = Report.Lost.Count; var was = asking; Rules(m, null, out _, new()); asking = was; Report.Lost.RemoveRange(lost, Report.Lost.Count - lost); }
 	}
 
+	/// `foreach (item in ContentSamples.ItemsByType) if (BuffID.Sets.IsWellFed[item.buffType]) list.Add(item.type);`: a group of all food.
+	bool Food(IOperation o)
+	{
+		o = Bare(FromLocal(o)); return o is IInvocationOperation { TargetMethod: { IsStatic: true, DeclaringSyntaxReferences.Length: 1 } m } && Body(m) is { } b && b.Descendants().OfType<ILoopOperation>().ToList() is { Count: 1 } l && l[0] is IForEachLoopOperation f && f.Collection.Syntax.ToString().EndsWith("ContentSamples.ItemsByType") && f.Body.Descendants().OfType<IConditionalOperation>().ToList() is { Count: 1 } c && Regex.IsMatch(c[0].Condition.Syntax.ToString(), @"^BuffID\.Sets\.IsWellFed\[\w+\.buffType\]$") && c[0].WhenFalse == null;
+	}
+
 	/// Writes the rules of `m` down. `key`: "npc" or "from"; `whose`: its name; `its`: its number, where one method speaks of all.
 	void Loot(IMethodSymbol m, string key, string whose, object its, HashSet<string> said)
 	{
@@ -305,8 +318,9 @@ partial class Translation
 			switch (f.Kind)
 			{
 				case "item": Row(f, now, all, much, group); break;
+				case "copy": if (now.Count > 0) { Report.Miss(Where(m), "what another creature leaves, under a condition"); break; } Add("drops.toml", "drop", new Table { [key] = whose, ["all_of"] = f.CoinsOf }); Report.Did("drops"); break;
 				case "one": case "least":
-					bool simple = bag && f.Kids.Count > 1 && f.Kids.All(x => x.Kind == "item" && x.If.Count + x.After.Count + x.Missed.Count == 0) && (f.Kind == "one" || much >= 1); string word = simple ? "g" + words++ : null; if (!simple && f.Kids.Count > 1) Report.Note(Where(m), "several things of which one falls: each falls by itself, as often as before");
+					bool simple = f.Kids.Count > 1 && f.Kids.All(x => x.Kind == "item" && x.If.Count + x.After.Count + x.Missed.Count == 0) && (f.Kind == "one" || much >= 1); string word = simple ? "g" + words++ : null; if (!simple && f.Kids.Count > 1) Report.Note(Where(m), "several things of which one falls: each falls by itself, as often as before");
 					foreach (var x in f.Kids) Flat(x, now, f.Kind == "least" ? much : simple ? all : all / f.Kids.Count, simple ? (word, f.Kind == "least") : null); break;
 				case "row": { double left = all; foreach (var x in f.Kids) { Flat(x, now, left, null); left *= 1 - Chance(x); if (left <= 0) break; } break; }
 				default: foreach (var x in f.Kids) Flat(x, now, much, null); break;
@@ -317,7 +331,7 @@ partial class Translation
 		{
 			string item = f.CoinsOf == null ? Vanilla("ItemID", f.Item) : null; if (item == null && f.CoinsOf == null) { if (said.Add("item" + Short(f.At.Syntax))) Report.Miss(Where(m), "this drop is not translated yet: " + Short(f.At.Syntax)); return; } if (f.CoinsOf != null && !bag) return;
 			if (all <= 0) return; (long a, long b) = much == 1 ? (Math.Min(f.Often.A, f.Often.B), f.Often.B) : Ratio(Math.Min(1, all)); var o = new Table { [key] = whose }; if (item != null) o["item"] = item; else o["coins_of"] = f.CoinsOf; o["chance"] = new Plain($"[{a}, {b}]"); if (item != null) o["stack"] = new Plain($"[{Math.Max(1, f.Least)}, {Math.Max(Math.Max(1, f.Least), f.Most)}]");
-			if (group is { } g) o[g.Least ? "least_one" : "one_of"] = g.Word; if (When(when) is { } w) o["when"] = w; if (f.Each && !bag) o["each"] = true; Add("drops.toml", "drop", o); Report.Did("drops"); at = item;
+			if (group is { } g) o[g.Least ? "least_one" : "one_of"] = g.Word; if (When(when) is { } w) o["when"] = w; if (f.Each && !bag) o["each"] = true; if (f.Hidden && !bag && o.Has("when")) o["hidden"] = true; Add("drops.toml", "drop", o); Report.Did("drops"); at = item;
 		}
 		// What is taken out of vanilla's: a choice with one of these in it goes whole.
 		void Choice(Fall f) { if (f.Kind is "one" or "least" && f.Kids.Select(x => x.Item is Named ? null : Vanilla("ItemID", x.Item)).ToList() is var all && all.Any(x => x != null && taken.Ids.Contains(x))) foreach (string x in all) if (x != null) taken.Ids.Add(x); foreach (var x in f.Kids.Concat(f.Else)) Choice(x); }
@@ -332,6 +346,7 @@ partial class Translation
 		inFile.Add(m); if (Body(m) is not { } b) return; var ids = new SortedSet<long>(); var said = new HashSet<string>(); string of = key == "npc" ? "NPCID" : "ItemID";
 		foreach (var q in b.DescendantsAndSelf().OfType<ISingleValueCaseClauseOperation>()) if (Value(q.Value) is long or int or short) ids.Add(Convert.ToInt64(Value(q.Value)));
 		foreach (var q in b.DescendantsAndSelf().OfType<IBinaryOperation>().Where(x => x.OperatorKind == BinaryOperatorKind.Equals && Bare(x.LeftOperand) is IMemberReferenceOperation { Member.Name: "type", Instance: { } w } && Bare(w) is IParameterReferenceOperation)) if (Value(q.RightOperand) is long or int or short) ids.Add(Convert.ToInt64(Value(q.RightOperand)));
+		foreach (var q in b.DescendantsAndSelf().OfType<IArrayElementReferenceOperation>()) if (KindsIn(q.ArrayReference) is { } kinds) ids.UnionWith(kinds);
 		foreach (long id in ids) if (Vanilla(of, id) is { } name) Loot(m, key, name, id, said);
 	}
 	/// What a new character has.

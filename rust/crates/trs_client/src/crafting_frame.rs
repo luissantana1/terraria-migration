@@ -44,7 +44,7 @@ pub struct CraftFacts<'a> {
 /// `Lang.inter[23]` (none) when `explicitNone` and nothing is required. The station is `Recipe.GetRequiredTileName` (the map legend
 /// name, `trs_lang::map_legend`; [`trs_lang::map_legend::STATION_PLACEHOLDER`] when the generated table is absent).
 pub fn recipe_requirements_text(inter: &[String], entry: &terraria_rs::item::recipe::RecipeEntry, explicit_none: bool, legend: Option<&MapLegend>, crimson: bool) -> String {
-    use terraria_rs::item::recipe_table::{RECIPE_NEED_GRAVEYARD_BIOME, RECIPE_NEED_HONEY, RECIPE_NEED_LAVA, RECIPE_NEED_SNOW_BIOME, RECIPE_NEED_TORCH_GODS_FAVOR, RECIPE_NEED_WATER};
+    use terraria_rs::item::recipe_table::{RECIPE_NEED_GRAVEYARD_BIOME, RECIPE_NEED_HONEY, RECIPE_NEED_LAVA, RECIPE_NEED_SHIMMER, RECIPE_NEED_SNOW_BIOME, RECIPE_NEED_TORCH_GODS_FAVOR, RECIPE_NEED_WATER};
     // (flag, Lang.inter index) in vanilla's order: water 53, honey 58, lava 56, snow 123, graveyard 124, torch god's favour 125.
     let order = [
         (RECIPE_NEED_WATER, 53usize),
@@ -59,6 +59,10 @@ pub fn recipe_requirements_text(inter: &[String], entry: &terraria_rs::item::rec
         parts.push(terraria_rs::item::modded::tile(entry.station).map_or_else(|| station_text(legend, entry.station, crimson), |t| t.title));
     }
     parts.extend(order.iter().filter(|(f, _)| entry.flags & f != 0).map(|(_, i)| inter[*i].clone()));
+    // Of mods only; vanilla has no word for it here.
+    if entry.flags & RECIPE_NEED_SHIMMER != 0 {
+        parts.push("Shimmer".into());
+    }
     if explicit_none && parts.is_empty() {
         parts.push(inter[23].clone());
     }

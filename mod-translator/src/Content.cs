@@ -102,6 +102,7 @@ partial class Translation
 		if (o is IConversionOperation { Type.SpecialType: SpecialType.System_Int32 } cut && Value(cut.Operand) is { } uncut) return uncut is float or double ? (long)Math.Truncate(Convert.ToDouble(uncut)) : uncut;
 		o = Bare(o);
 		if (o.ConstantValue.HasValue) return o.ConstantValue.Value;
+		if (bound.Count > 0) { if (o is ILocalReferenceOperation or IParameterReferenceOperation && bound.TryGetValue(o is ILocalReferenceOperation bl ? bl.Local : ((IParameterReferenceOperation)o).Parameter, out object now)) return now is List<object> ? null : now; if (o is IArrayElementReferenceOperation { Indices: { Length: 1 } at0 } cell && ValuesOf(cell.ArrayReference) is { } row && Value(at0[0]) is { } place && Convert.ToInt32(place) is var p0 && p0 >= 0 && p0 < row.Count) return row[p0]; }
 		switch (o)
 		{
 			case IInvocationOperation i when i.TargetMethod.ContainingType.Name == "ModContent" && i.TargetMethod.TypeArguments.Length == 1 && Key(i.TargetMethod.TypeArguments[0]) is { } n: return new Named(n);
@@ -129,6 +130,13 @@ partial class Translation
 		return null;
 	}
 
+	/// What the variables of a method that is gone through step by step are now: one value, or a list.
+	readonly Dictionary<ISymbol, object> bound = new(SymbolEqualityComparer.Default);
+	List<object> ValuesOf(IOperation o)
+	{
+		o = Bare(o); if (o is ILocalReferenceOperation l) return bound.GetValueOrDefault(l.Local) as List<object>; if (o is IParameterReferenceOperation p) return bound.GetValueOrDefault(p.Parameter) as List<object>;
+		return o is IArrayCreationOperation { Initializer: { } z } ? z.ElementValues.Select(Value).ToList() is var all && !all.Contains(null) ? all : null : null;
+	}
 	int deep; Dictionary<string, object> saying;
 	/// The class whose values are read: what it says itself counts, not what the class says it is built on.
 	INamedTypeSymbol concrete; List<IOperation> leaving;
@@ -279,8 +287,10 @@ partial class Translation
 		foreach (var t in things.Where(t => Kind(t) != "ModConfig").OrderBy(t => Kind(t) is "ModTile" or "ModWall" or "DamageClass" ? 0 : Kind(t) is "ModNPC" or "GlobalNPC" ? 2 : 1)) Try(t, () => {
 			Program.Part(0.35 + 0.25 * at++ / things.Count, $"values and pictures: {t.Name} ({at} of {things.Count})");
 			switch (Kind(t)) { case "ModItem": Item(t); if (Names.TryGetValue(t, out string bagged) && Own(t, "ModifyItemLoot") is { } inBag) { inFile.Add(inBag); Loot(inBag, "from", Name + ":" + bagged, null, new()); } break; case "ModProjectile": Shot(t); break; case "ModNPC": Npc(t); break; case "ModBuff": Buff(t); break; case "ModBiome": Biome(t); break; case "ModMount": Mount(t); break; case "ModPrefix": Prefix(t); break; case "GlobalNPC" when Own(t, "ModifyShop") is { IsOverride: true } sells: inFile.Add(sells); Shop(sells, null); break; case "ModPlayer" or "Mod" or "ModSystem" or "GlobalTile" or "GlobalNPC" or "GlobalProjectile" or "GlobalItem" or "GlobalBuff" or "ModCommand": break; case "GlobalWall" when RunsWhole: break; case "ModType" when Sole(t): break; case "DamageClass": Class(t); break; case "ModTile": Tile(t); break; case "ModWall": Wall(t); break; default: Report.Miss(t.Name, Kind(t) + ": this kind of class is not translated yet"); break; } });
-		foreach (var t in things) { if (Kind(t) == "GlobalItem" && Own(t, "ModifyItemLoot") is { } bags) Try(t, () => LootOfAll(bags, "from")); if (Kind(t) == "GlobalNPC" && Own(t, "ModifyNPCLoot") is { } falls) Try(t, () => LootOfAll(falls, "npc")); if (Kind(t) == "ModPlayer" && Own(t, "AddStartingItems") is { } first) Try(t, () => Starts(first)); }
+		foreach (var t in things) { if (Kind(t) == "GlobalItem" && Own(t, "ModifyItemLoot") is { } bags) Try(t, () => LootOfAll(bags, "from")); if (Kind(t) == "GlobalNPC" && Own(t, "ModifyGlobalLoot") is { } every) Try(t, () => { inFile.Add(every); Loot(every, "npc", "all", null, new()); }); if (Kind(t) == "GlobalNPC" && Own(t, "ModifyNPCLoot") is { } falls) Try(t, () => LootOfAll(falls, "npc")); if (Kind(t) == "ModPlayer" && Own(t, "AddStartingItems") is { } first) Try(t, () => Starts(first)); }
 		foreach (var t in things.Where(t => Kind(t) != "ModPlayer" || Own(t, "AddRecipes") != null)) if (Own(t, "AddRecipes") is { } m) Try(t, () => Recipes(t, m));
+		foreach (var x in shimmers) Add("recipes.toml", "shimmer", x);
+		foreach (var tree in C.SyntaxTrees) foreach (var d in tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>().Where(d => d.ParameterList.Parameters.Count == 0 && d.Modifiers.ToString().Contains("static") && d.ToString().Contains("ShimmerTransformToItem")).ToList()) if (Model(tree).GetDeclaredSymbol(d) is IMethodSymbol { ReturnsVoid: true } m) Try(m.ContainingType, () => Shimmers(m));
 	}
 
 	static readonly Dictionary<string, string> ItemValues = new()
@@ -322,6 +332,7 @@ partial class Translation
 		if (worn != null && Picture(t, name + "_worn", worn) != null) o["worn"] = name + "_worn";
 		foreach (var (k, x) in v)
 			if (k == "rare" && x is Named) { o["rare"] = 11; Report.Note(t.Name, "its rarity " + Table.Text(x) + " is shown as vanilla's highest"); } else if (k == "DamageType" && x is Named { Key: var own } && own.Contains(':') && Names.Any(q => Name + ":" + q.Value == own && Kind(q.Key) == "DamageClass")) { o["class"] = own; OfKind("ITEM", own, Names[t]); string l = own.Contains("melee") ? "melee" : own.Contains("magic") ? "magic" : own.Contains("summon") ? "summon" : "ranged"; foreach (string d in new[] { "melee", "ranged", "magic", "summon" }) o[d] = d == l; }
+			else if (k == "[ShimmerTransformToItem]" && Shimmered(t, x)) { }
 			else if (ItemValues.TryGetValue(k, out string n)) o[n] = x;
 			else switch (k)
 			{
@@ -337,7 +348,7 @@ partial class Translation
 		if (copied == null) foreach (var (k, x) in ItemBlank) o.Default(k, x);
 		if (KindLists.Of("item", s) is { } lists) o["sets"] = lists; if (s.Remove("ResearchUnlockCount", out var many) && many is int or long) o["research"] = many;
 		foreach (string k in new[] { "frames", "frame_time", "frames_back" }) if (s.Remove(k, out var moves)) o[k] = moves; if (Own(t, "HoldoutOffset") is { } held && Body(held) is { } hb && hb.DescendantsAndSelf().OfType<IReturnOperation>().ToList() is { Count: 1 } hr && Bare(hr[0].ReturnedValue) is IObjectCreationOperation { Type.Name: "Vector2", Arguments: { Length: 2 } at2 } && Value(at2[0].Value) is { } right && Value(at2[1].Value) is { } down && right is not (string or bool or Named) && down is not (string or bool or Named)) { inFile.Add(held); o["hold"] = new Plain($"[{(int)Convert.ToDouble(right)}, {(int)Convert.ToDouble(down)}]"); } if (v.Remove("master", out var hard) && hard is true) o["rare"] = -13;
-		foreach (var (k, x) in s) if (k is not "[staff]") Report.Miss(t.Name + ".SetStaticDefaults", k + " = " + Table.Text(x));
+		foreach (var (k, x) in s) if (k is not "[staff]" && !(k == "[ShimmerTransformToItem]" && Shimmered(t, x))) Report.Miss(t.Name + ".SetStaticDefaults", k + " = " + Table.Text(x));
 		Add("items.toml", "item", o); Report.Did("items"); if (Own(t, "IsArmorSet") is { } worn2 && Own(t, "UpdateArmorSet") is { } does) ArmorSet(t, worn2, does);
 	}
 	/// Sets of armor, by the name of the item that says so.
@@ -449,10 +460,10 @@ partial class Translation
 	static readonly Dictionary<string, string> Groups = new() { ["Wood"] = "Wood", ["IronBar"] = "IronBar", ["Sand"] = "SandBlock", ["Fragment"] = "FragmentSolar", ["Fruit"] = "Apple" };
 	/// Groups of the mod's own and of tModLoader's: a recipe for each.
 	static readonly Dictionary<string, string[]> Choices = new() { ["AnyStoneBlock"] = new[] { "StoneBlock", "EbonstoneBlock", "CrimstoneBlock", "PearlstoneBlock" }, ["AnyMythrilBar"] = new[] { "MythrilBar", "OrichalcumBar" }, ["AnyGoldBar"] = new[] { "GoldBar", "PlatinumBar" }, ["AnyAdamantiteBar"] = new[] { "AdamantiteBar", "TitaniumBar" }, ["AnyCopperBar"] = new[] { "CopperBar", "TinBar" }, ["AnySilverBar"] = new[] { "SilverBar", "TungstenBar" }, ["AnyIceBlock"] = new[] { "IceBlock", "PurpleIceBlock", "RedIceBlock", "PinkIceBlock" }, ["Boss2Material"] = new[] { "ShadowScale", "TissueSample" }, ["AnyGoldCrown"] = new[] { "GoldCrown", "PlatinumCrown" }, ["AnyEvilBar"] = new[] { "DemoniteBar", "CrimtaneBar" }, ["AnyCobaltBar"] = new[] { "CobaltBar", "PalladiumBar" }, ["AnyQuiver"] = new[] { "MagicQuiver", "MoltenQuiver", "StalkersQuiver" }, ["LunarPickaxe"] = new[] { "SolarFlarePickaxe", "VortexPickaxe", "NebulaPickaxe", "StardustPickaxe" }, ["LunarHamaxe"] = new[] { "LunarHamaxeSolar", "LunarHamaxeVortex", "LunarHamaxeNebula", "LunarHamaxeStardust" }, ["HardmodeForge"] = new[] { "AdamantiteForge", "TitaniumForge" } };
-	class Making { public readonly List<string[]> Any = new(); public object Result; public object Many = 1; public List<string> With = new(), Groups = new(), Near = new(); public string Station, Lost; public bool Rare; }
-	void Recipes(INamedTypeSymbol t, IMethodSymbol m)
+	class Making { public readonly List<string[]> Any = new(); public object Result; public object Many = 1; public List<string> With = new(), Groups = new(), Near = new(); public string Station, Lost; public List<string> Worlds = new(); public readonly List<Table> Rows = new(); public bool Alone; }
+	void Recipes(INamedTypeSymbol t, IMethodSymbol m, List<IOperation> only = null)
 	{
-		var locals = new Dictionary<ILocalSymbol, Making>(SymbolEqualityComparer.Default);
+		var locals = new Dictionary<ILocalSymbol, Making>(SymbolEqualityComparer.Default); var all = new List<Table>();
 		Making Of(IOperation o)
 		{
 			o = Bare(o); if (o is ILocalReferenceOperation l) return locals.GetValueOrDefault(l.Local);
@@ -467,23 +478,142 @@ partial class Translation
 			{
 				case "AddIngredient": string item = Vanilla("ItemID", i.Arguments.Select(x => Bare(x.Value).ConstantValue).FirstOrDefault(x => x.HasValue && x.Value is string).Value is string of ? ByClass("ModItem", of) : T()); if (item == null || a[^1] == null) Lose(Short(i.Syntax)); else r.With.Add($"[\"{item}\", {a[^1]}]"); break;
 				case "AddRecipeGroup":
-					ReadGroups(); string g = a[0] as string ?? (a[0] as Named)?.Key ?? (Bare(i.Arguments.Select(x => x.Value).FirstOrDefault(x => Bare(x) is IMemberReferenceOperation) ?? i) is IMemberReferenceOperation gm ? groupOf.GetValueOrDefault(gm.Member) : null); if (g != null && (groups.TryGetValue(g, out var any) || Choices.TryGetValue(g, out any))) { r.Any.Add(any.Select(x => $"[\"{x}\", {a[1]}]").ToArray()); break; } string one = g != null ? Groups.GetValueOrDefault(g) : null; if (one == null) Lose("the group " + Table.Text(a[0] ?? "?")); else { r.With.Add($"[\"{one}\", {a[1]}]"); r.Groups.Add(g); } break;
+					ReadGroups(); string g = a[0] as string ?? (a[0] as Named)?.Key ?? (Bare(i.Arguments.Select(x => x.Value).FirstOrDefault(x => Bare(x) is IMemberReferenceOperation) ?? i) is IMemberReferenceOperation gm ? groupOf.GetValueOrDefault(gm.Member) : null); if (g != null && fed.Contains(g)) { r.With.Add($"[\"BowlofSoup\", {a[1]}]"); r.Groups.Add(FoodGroup(g)); break; } if (g != null && (groups.TryGetValue(g, out var any) || Choices.TryGetValue(g, out any))) { r.Any.Add(any.Select(x => $"[\"{x}\", {a[1]}]").ToArray()); break; } string one = g != null ? Groups.GetValueOrDefault(g) : null; if (one == null) Lose("the group " + Table.Text(a[0] ?? "?")); else { r.With.Add($"[\"{one}\", {a[1]}]"); r.Groups.Add(g); } break;
 				case "AddTile": if (T() is Named { Key: var own } && own.StartsWith(Name + ":") && r.Station == null && !Gone.Contains("tile:" + own[(Name.Length + 1)..])) r.Station = own; else if (T() is int q && Stations.TryGetValue(q, out string st) && r.Station == null) r.Station = st; else Lose("the station " + Short(i.Syntax.ChildNodes().Last())); break;
 				case "AddCondition":
-					string near = Bare(i.Arguments[0].Value) is IFieldReferenceOperation c ? c.Field.Name switch { "NearWater" => "water", "NearLava" => "lava", "NearHoney" => "honey", "InGraveyard" => "graveyard", "InSnow" => "snow", _ => null } : null; if (Regex.IsMatch(i.Arguments[0].Syntax.ToString(), "ArsenalTierGatedRecipe|SchematicRecipe")) { Report.Note(Where(m), "a recipe that has to be learned first is known from the start"); break; } if (i.Arguments[0].Syntax.ToString() is "Condition.NotRemixWorld" or "Condition.NotZenithWorld") break; if (i.Arguments[0].Syntax.ToString() is "Condition.RemixWorld" or "Condition.ZenithWorld") { r.Rare = true; Report.Note(Where(m), "a recipe that is only for worlds with a secret seed is left out"); break; } if (near == null) Lose("the condition " + Short(i.Arguments[0].Syntax)); else r.Near.Add(near); break;
+					string near = Bare(i.Arguments[0].Value) is IFieldReferenceOperation c ? c.Field.Name switch { "NearWater" => "water", "NearLava" => "lava", "NearHoney" => "honey", "NearShimmer" => "shimmer", "InGraveyard" => "graveyard", "InSnow" => "snow", _ => null } : null; if (Regex.IsMatch(i.Arguments[0].Syntax.ToString(), "ArsenalTierGatedRecipe|SchematicRecipe")) { Report.Note(Where(m), "a recipe that has to be learned first is known from the start"); break; } if (i.Arguments[0].Syntax.ToString() switch { "Condition.NotRemixWorld" => "not_remix", "Condition.NotZenithWorld" => "not_zenith", "Condition.RemixWorld" => "remix", "Condition.ZenithWorld" => "zenith", "Condition.ForTheWorthyWorld" => "for_the_worthy", _ => null } is { } world) { r.Worlds.Add(world); break; } if (near == null) Lose("the condition " + Short(i.Arguments[0].Syntax)); else r.Near.Add(near); break;
 				case "Register":
-					if (r.Rare) break; string result = Vanilla("ItemID", r.Result); if (result == null) Lose("what it makes"); if (r.Many == null) Lose("how many it makes"); if (r.With.Count + r.Any.Count == 0) Lose("nothing it is made of");
+					string result = Vanilla("ItemID", r.Result); if (result == null) Lose("what it makes"); if (r.Many == null) Lose("how many it makes"); if (r.With.Count + r.Any.Count == 0) Lose("nothing it is made of");
 					if (r.Lost != null) { Report.Miss(Where(m), "a recipe is left out: " + r.Lost); break; }
-					var ways = r.Any.Aggregate(new List<List<string>> { r.With }, (l, x) => l.SelectMany(y => x.Select(z => y.Append(z).ToList())).Take(16).ToList()); foreach (var way in ways) { var w = new Table { ["result"] = result, ["stack"] = r.Many, ["ingredients"] = new Plain("[" + string.Join(", ", way) + "]") }; if (r.Groups.Count > 0) w["groups"] = new Plain("[" + string.Join(", ", r.Groups.Select(Table.Text)) + "]"); if (r.Station != null) w["station"] = r.Station is "AlchemyTable" ? "Bottle" : r.Station; if (r.Near.Count > 0) w["near"] = new Plain("[" + string.Join(", ", r.Near.Select(Table.Text)) + "]");
-					Add("recipes.toml", "recipe", w); } Report.Did("recipes"); break;
-				case "DisableDecraft" or "SortBeforeFirstRecipesOf" or "SortAfterFirstRecipesOf" or "SortBefore" or "SortAfter" or "AddOnCraftCallback" or "AddConsumeItemCallback" or "AddConsumeIngredientCallback" or "AddDecraftCondition" or "ApplyConditionsAsDecraftConditions": break; default: Lose(f); break;
+					var ways = r.Any.Aggregate(new List<List<string>> { r.With }, (l, x) => l.SelectMany(y => x.Select(z => y.Append(z).ToList())).Take(16).ToList()); foreach (var way in ways) { var w = new Table { ["result"] = result, ["stack"] = r.Many, ["ingredients"] = new Plain("[" + string.Join(", ", way) + "]") }; if (r.Groups.Count > 0) w["groups"] = new Plain("[" + string.Join(", ", r.Groups.Select(Table.Text)) + "]"); if (r.Station != null) w["station"] = r.Station is "AlchemyTable" ? "Bottle" : r.Station; if (r.Near.Count > 0) w["near"] = new Plain("[" + string.Join(", ", r.Near.Select(Table.Text)) + "]"); if (r.Worlds.Count > 0) w["worlds"] = new Plain("[" + string.Join(", ", r.Worlds.Select(Table.Text)) + "]"); if (r.Alone) w["decraft"] = false; r.Rows.Add(w);
+					all.Add(w); } Report.Did("recipes"); break;
+				case "DisableDecraft": r.Rows.ForEach(w => w["decraft"] = false); if (r.Rows.Count == 0) r.Alone = true; break; case "SortBeforeFirstRecipesOf" or "SortAfterFirstRecipesOf" or "SortBefore" or "SortAfter" or "AddOnCraftCallback" or "AddConsumeItemCallback" or "AddConsumeIngredientCallback" or "AddDecraftCondition" or "ApplyConditionsAsDecraftConditions": break; default: Lose(f); break;
 			}
 			return r;
 		}
-		foreach (var s in Statements(Body(m)))
-			if (s is IExpressionStatementOperation e) { if (Bare(e.Operation) is IInvocationOperation { TargetMethod: { IsStatic: true, DeclaringSyntaxReferences.Length: 1, Parameters.Length: 0 } more } && more.Name.Contains("Recipe") && !more.Name.Contains("Edit") && !SymbolEqualityComparer.Default.Equals(more, m)) Recipes(t, more); else if (Of(e.Operation) == null) Report.Miss(Where(m), "not a recipe: " + Short(s.Syntax)); }
-			else if (s is IVariableDeclarationGroupOperation d) foreach (var x in d.Declarations.SelectMany(y => y.Declarators)) locals[x.Symbol] = x.GetVariableInitializer() is { } v ? Of(v.Value) : null;
-			else if (s is not IReturnOperation) Report.Miss(Where(m), "not translated yet: " + Short(s.Syntax));
+		if (only != null) only.ForEach(Do); else foreach (var s in Statements(Body(m))) Do(s);
+		// What is said of a recipe after it is made belongs to it too.
+		foreach (var w in all) Add("recipes.toml", "recipe", w);
+		void Do(IOperation s)
+		{
+			switch (s)
+			{
+				case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation { Target: ILocalReferenceOperation to } w } when ValuesOf(w.Value) is { } list: bound[to.Local] = list; return;
+				case IExpressionStatementOperation e:
+					if (Bare(e.Operation) is IInvocationOperation { TargetMethod: { IsStatic: true, DeclaringSyntaxReferences.Length: 1, Parameters.Length: 0 } more } && !SymbolEqualityComparer.Default.Equals(more, m) && more.DeclaringSyntaxReferences[0].GetSyntax().ToString() is var text) { if (text.Contains("Action<Recipe>") && Changes(t, more)) return; if (text.Contains("Recipe.Create(") && !text.Contains("Action<Recipe>") || more.Name.Contains("Recipe") && !more.Name.Contains("Edit")) { Recipes(t, more); return; } }
+					if (Of(e.Operation) == null) Report.Miss(Where(m), "not a recipe: " + Short(s.Syntax)); return;
+				case IVariableDeclarationGroupOperation d: foreach (var x in d.Declarations.SelectMany(y => y.Declarators)) { var v = x.GetVariableInitializer()?.Value; if (v != null && ValuesOf(v) is { } list) bound[x.Symbol] = list; else if (v != null && x.Symbol.Type.Name != "Recipe" && Value(v) is { } one) bound[x.Symbol] = one; else locals[x.Symbol] = v == null ? null : Of(v); } return;
+				// The same for each of a list.
+				case IForEachLoopOperation each when ValuesOf(each.Collection) is { } some && each.Locals.Length == 1: foreach (object v in some) { bound[each.Locals[0]] = v; foreach (var x in Statements(each.Body)) Do(x); } return;
+				case IForLoopOperation { Condition: IBinaryOperation { OperatorKind: BinaryOperatorKind.LessThan, LeftOperand: var li, RightOperand: var ri }, Locals: { Length: 1 } ls } count when Bare(li) is ILocalReferenceOperation && Bare(ri) is IPropertyReferenceOperation { Property.Name: "Length", Instance: { } of } && ValuesOf(of) is { } some: for (long n = 0; n < some.Count; n++) { bound[ls[0]] = n; foreach (var x in Statements(count.Body)) Do(x); } return;
+				// Only where in the list it stands.
+				case ILoopOperation loop when loop.Body.Descendants().OfType<IInvocationOperation>().Select(i => i.TargetMethod.Name).ToList() is { Count: > 0 } calls && calls.Contains("SortAfter") | calls.Contains("SortBefore") && calls.All(n => n is "SortAfter" or "SortBefore" or "HasIngredient" or "HasResult"): return;
+				case IReturnOperation: return; default: Report.Miss(Where(m), "not translated yet: " + Short(s.Syntax)); return;
+			}
+		}
+	}
+
+	/// Names of groups that hold all food; what the group is called in the port.
+	readonly HashSet<string> fed = new(); readonly HashSet<string> written = new();
+	string FoodGroup(string g) { string name = Name + ":" + Snake(g); if (written.Add(name)) Add("recipes.toml", "group", new Table { ["name"] = name, ["well_fed"] = true }); return name; }
+
+	/// `dictionary.Add(Vanilla(259), ChangeIngredientStack(68, 2));` and so on: which recipes, and what is done to them.
+	bool Changes(INamedTypeSymbol t, IMethodSymbol m)
+	{
+		var rows = Body(m)?.Descendants().OfType<IInvocationOperation>().Where(i => i.TargetMethod.Name == "Add" && i.Arguments.Length == 2 && i.Arguments[1].Parameter.Type.Name == "Action").ToList(); if (rows == null || rows.Count == 0) return false;
+		foreach (var row in rows)
+		{
+			IOperation which = Bare(row.Arguments[0].Value), what = Bare(row.Arguments[1].Value); if (what is IDelegateCreationOperation made) what = Bare(made.Target);
+			var results = which is IInvocationOperation { TargetMethod: var asks } w && Inner(asks)?.Syntax.ToString().Contains("HasResult") == true ? w.Arguments.SelectMany(a => ValuesOf(a.Value) ?? new() { Value(a.Value) }).Select(x => Vanilla("ItemID", x)).ToList() : null;
+			var steps = new List<string>(); string lost = null; var others = new List<IOperation>(); var add = new List<ISymbol>();
+			if (what is IMethodReferenceOperation { Method: var direct }) Go(Inner(direct), direct.Parameters[0]);
+			else if (what is IInvocationOperation { TargetMethod: var maker } call && Inner(maker) is { } mb && mb.Descendants().OfType<IAnonymousFunctionOperation>().FirstOrDefault() is { } f)
+			{
+				foreach (var a in call.Arguments) { bound[maker.Parameters[a.Parameter.Ordinal]] = Value(a.Value); add.Add(maker.Parameters[a.Parameter.Ordinal]); if (Grouped(a.Value) is { } g) bound[maker.Parameters[a.Parameter.Ordinal]] = g; }
+				Go(f.Body, f.Symbol.Parameters[0]);
+			}
+			else lost = "what is done to them";
+			if (results == null || results.Count == 0 || results.Contains(null)) lost ??= "which recipes are meant";
+			if (lost != null) { Report.Miss(Where(m), "a change of recipes is left out: " + Short(row.Syntax) + ": " + lost); add.ForEach(x => bound.Remove(x)); continue; }
+			foreach (string result in results) if (steps.Contains("off")) Add("recipes.toml", "remove", new Table { ["result"] = result }); else if (steps.Count > 0) Add("recipes.toml", "change", new Table { ["result"] = result, ["steps"] = new Plain("[" + string.Join(", ", steps) + "]") });
+			Report.Did("changed recipes"); if (others.Count > 0) Recipes(t, m, others); add.ForEach(x => bound.Remove(x));
+
+			void Go(IOperation body, IParameterSymbol r)
+			{
+				var order = new Dictionary<long, long>(); var taken = new Dictionary<ISymbol, long>(SymbolEqualityComparer.Default); var olds = new Dictionary<ISymbol, string>(SymbolEqualityComparer.Default); bool Its(IOperation o) => Bare(o) is IParameterReferenceOperation p && SymbolEqualityComparer.Default.Equals(p.Parameter, r);
+				void Lose(IOperation at) => lost ??= Short(at.Syntax);
+				// `r.requiredItem[2]`, `r.requiredTile[n]`
+				IOperation Place(IOperation o, string list) => Bare(o) is IPropertyReferenceOperation { Property.IsIndexer: true, Instance: { } inst } q && Bare(inst) is IMemberReferenceOperation { Instance: { } whose } mem && mem.Member.Name == list && Its(whose) ? q.Arguments[0].Value : null;
+				void Ordered() { if (order.Count == 0) return; long n = order.Keys.Concat(order.Values).Max() + 1; steps.Add("[\"order\", " + string.Join(", ", Enumerable.Range(0, (int)n).Select(i => order.GetValueOrDefault(i, i))) + "]"); order.Clear(); taken.Clear(); }
+				long? From(IOperation v) => Bare(v) is ILocalReferenceOperation l && taken.TryGetValue(l.Local, out long k) ? k : Place(v, "requiredItem") is { } i && Value(i) is { } n ? order.GetValueOrDefault(Convert.ToInt64(n), Convert.ToInt64(n)) : null;
+				string StationOf(object v) => v is Named { Key: var own } ? own.StartsWith(Name + ":") && !Gone.Contains("tile:" + own[(Name.Length + 1)..]) ? own : null : v is long or int && Stations.TryGetValue(Convert.ToInt64(v), out string st) ? st == "AlchemyTable" ? "Bottle" : st : null;
+				foreach (var s in body is IBlockOperation b ? Statements(b).ToList() : new List<IOperation> { body }) One(s); Ordered();
+				void One(IOperation s)
+				{
+					switch (s)
+					{
+						case IReturnOperation { ReturnedValue: null }: return;
+						case IVariableDeclarationGroupOperation d:
+							foreach (var x in d.Declarations.SelectMany(y => y.Declarators))
+							{
+								var v = x.GetVariableInitializer()?.Value; if (v == null) { Lose(s); return; }
+								if (Bare(v) is IInvocationOperation { TargetMethod.Name: "IndexOf", Instance: IMemberReferenceOperation { Member.Name: "requiredTile" } } at && StationOf(Value(at.Arguments[0].Value)) is { } old) olds[x.Symbol] = old;
+								else if (From(v) is { } k) taken[x.Symbol] = k; else if (Value(v) is { } n) { bound[x.Symbol] = n; add.Add(x.Symbol); } else if (x.Symbol.Type.Name == "Recipe") { others.Add(s); } else Lose(s);
+							}
+							return;
+						case IConditionalOperation { WhenFalse: null } c when c.Condition.Syntax.ToString() is var asked && (asked.Contains("requiredItem.Count") || asked.Contains("createItem.stack <") || c.Condition.Descendants().OfType<ILocalReferenceOperation>().Any(l => olds.ContainsKey(l.Local))): foreach (var x in Statements(c.WhenTrue)) One(x); return;
+						case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation w }:
+							if (Place(w.Target, "requiredItem") is { } to && Value(to) is { } tn && From(w.Value) is { } from) { order[Convert.ToInt64(tn)] = from; return; }
+							if (Place(w.Target, "requiredTile") is { } old2 && Bare(old2) is ILocalReferenceOperation ol && olds.TryGetValue(ol.Local, out string was) && StationOf(Value(w.Value)) is { } st1) { steps.Add($"[\"station\", \"{st1}\", \"{was}\"]"); return; }
+							if (Bare(w.Target) is IMemberReferenceOperation { Member.Name: "stack", Instance: { } whose2 } && Value(w.Value) is { } many) { if (Place(whose2, "requiredItem") is { } pl && Value(pl) is { } pn) { Ordered(); steps.Add($"[\"count\", {pn}, {many}]"); return; } if (Bare(whose2) is IMemberReferenceOperation { Member.Name: "createItem", Instance: { } rr } && Its(rr)) { steps.Add($"[\"makes\", {many}]"); return; } }
+							Lose(s); return;
+						case IExpressionStatementOperation e when Bare(e.Operation) is IInvocationOperation i:
+							{
+								var args = i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => a.Value).ToList(); if (i.Instance == null && args.Count > 0 && Its(args[0])) args.RemoveAt(0); else if (i.Instance == null || !Its(i.Instance)) { if (i.Syntax.ToString() is var other && !other.Contains(r.Name + ".")) { others.Add(s); return; } Lose(s); return; }
+								object V(int n) => n < args.Count ? Value(args[n]) : null; string item = i.TargetMethod.TypeArguments.Length == 1 && Key(i.TargetMethod.TypeArguments[0]) is { } k ? k : Vanilla("ItemID", V(0)); object n1 = V(i.TargetMethod.TypeArguments.Length == 1 ? 0 : 1) ?? 1L; Ordered();
+								switch (i.TargetMethod.Name)
+								{
+									case "DisableRecipe": steps.Add("off"); return;
+									case "ChangeIngredientStack" when item != null: steps.Add($"[\"stack\", \"{item}\", {n1}]"); return;
+									case "AddIngredient" when item != null: steps.Add($"[\"add\", \"{item}\", {n1}]"); return;
+									case "RemoveIngredient" when item != null: steps.Add($"[\"remove\", \"{item}\"]"); return;
+									case "AddCustomShimmerResult" when item != null: steps.Add($"[\"shimmer\", \"{item}\", {n1}]"); return;
+									case "AddTile" when StationOf(i.TargetMethod.TypeArguments.Length == 1 && item != null ? new Named(item) : V(0)) is { } st2: steps.Add($"[\"station\", \"{st2}\"]"); return;
+									case "AddRecipeGroup" when (V(0) as string ?? Grouped(args[0])) is { } g && OfVanilla(g) is { } known: steps.Add($"[\"add\", \"{known.Item}\", {V(1) ?? 1L}]"); steps.Add($"[\"group\", \"{known.Group}\"]"); return;
+								}
+								Lose(s); return;
+							}
+						default: Lose(s); return;
+					}
+				}
+			}
+		}
+		return true;
+	}
+	string Grouped(IOperation o) { ReadGroups(); return Bare(o) is IMemberReferenceOperation m ? groupOf.GetValueOrDefault(m.Member) : null; }
+	/// The group of vanilla's with the same things in it: no more can be put into a recipe that is there.
+	static (string Item, string Group)? OfVanilla(string g) => g switch { "AnyGoldBar" => ("GoldBar", "GoldBar"), "AnyAdamantiteBar" => ("AdamantiteBar", "AdamantiteBar"), "AnyMythrilBar" => ("MythrilBar", "MythrilBar"), "AnyCobaltBar" => ("CobaltBar", "CobaltBar"), "AnySilverBar" => ("SilverBar", "SilverBar"), "IronBar" => ("IronBar", "IronBar"), "Wood" => ("Wood", "Wood"), "Sand" => ("SandBlock", "Sand"), _ => null };
+
+	bool Shimmered(INamedTypeSymbol t, object to)
+	{
+		if (Vanilla("ItemID", to) is not { } name) return false; Report.Did("things Shimmer changes"); shimmers.Add(new Table { ["item"] = Name + ":" + Names[t], ["becomes"] = name }); return true;
+	}
+	/// Written when every item is.
+	readonly List<Table> shimmers = new();
+	/// `ItemID.Sets.ShimmerTransformToItem[3119] = 3118;` in a method of its own.
+	void Shimmers(IMethodSymbol m)
+	{
+		inFile.Add(m); IOperation Which(IOperation o) => Bare(o) is IArrayElementReferenceOperation { Indices: { Length: 1 } n } c && FromLocal(c.ArrayReference) is var list && Bare(list) is IMemberReferenceOperation { Member: { Name: "ShimmerTransformToItem", ContainingType.ContainingType.Name: "ItemID" } } ? n[0] : null;
+		foreach (var s in Statements(Body(m)).OfType<IExpressionStatementOperation>())
+		{
+			if (s.Operation is ISimpleAssignmentOperation w && Which(w.Target) is { } from)
+			{
+				var o = new Table(); if (Vanilla("ItemID", Value(from)) is { } item) o["item"] = item; else { Report.Miss(Where(m), "not translated yet: " + Short(s.Syntax)); continue; }
+				if (Which(w.Value) is { } like && Vanilla("ItemID", Value(like)) is { } other) o["as"] = other; else if (Vanilla("ItemID", Value(w.Value)) is { } to) o["becomes"] = to; else { Report.Miss(Where(m), "not translated yet: " + Short(s.Syntax)); continue; }
+				Add("recipes.toml", "shimmer", o); Report.Did("things Shimmer changes");
+			}
+			else if (Bare(s.Operation) is IInvocationOperation { TargetMethod: { IsStatic: true, DeclaringSyntaxReferences.Length: 1 } h } call && h.DeclaringSyntaxReferences[0].GetSyntax().ToString().Contains("ShimmerTransformToItem")) { foreach (var a in call.Arguments) bound[h.Parameters[a.Parameter.Ordinal]] = Value(a.Value); Shimmers(h); foreach (var p in h.Parameters) bound.Remove(p); }
+		}
 	}
 
 	/// Settings and keys that nothing taken over asks for would change nothing in the game: they are left out.

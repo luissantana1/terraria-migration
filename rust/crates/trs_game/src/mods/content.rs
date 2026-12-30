@@ -8,9 +8,15 @@
 //! npcs.toml         [[npc]]: see `load::read_npc`
 //!                   [[change]] npc = "BlueSlime", title, life_max = 40, damage = 9, …
 //! projectiles.toml  [[change]] projectile = "WoodenArrowFriendly", title, penetrate = 3, …
-//! recipes.toml      [[recipe]] result = "test:blade", stack = 1, ingredients = [["Wood", 10]], groups = ["Wood"], station = "WorkBench", near = ["water"]
+//! recipes.toml      [[recipe]] result = "test:blade", stack = 1, ingredients = [["Wood", 10]], groups = ["Wood"], station = "WorkBench",
+//!                   near = ["water"] (honey, lava, shimmer, snow, graveyard), worlds = ["remix"] (or not_remix, zenith, not_zenith, for_the_worthy),
+//!                   decraft = false
+//!                   [[group]] name = "test:meals", items = ["Apple"], well_fed = true (and all food): for the `groups` of the mod's own recipes
+//!                   [[change]] result = "Zenith", steps = [["add", "Wood", 5], …] (see `Step`): vanilla's recipes of it are changed
+//!                   [[shimmer]] item = "Wood", becomes = "test:blade" (or as = "Gel": what that one becomes)
 //!                   [[remove]] result = "Torch", with = "Gel"
 //! drops.toml        [[drop]] npc = "BlueSlime" (or "all"), item, chance = [1, 20], stack = [1, 3], when = "hardmode" (see `When`); each = true: as a boss's bag
+//!                   one_of and least_one as in bags below; hidden = true: not told in the bestiary; [[drop]] npc, all_of = "Zombie": what that one leaves
 //!                   [[remove]] npc, item (also out of a choice); or from, item: not in this bag of vanilla
 //!                   [[drop]] from = "test:bag" (in the place of npc: an item, opened with a right click; of vanilla's only bags and crates, which keep
 //!                   their own), one_of = "a" (of those with the same word only one is tried) or least_one = "a" (each is tried, and one comes if none does), coins_of = "test:boss" (in the place of item: its coins)
@@ -59,6 +65,14 @@ pub struct Content {
     pub potions: HashMap<i32, i32>,
     /// What a new character has, and how many.
     pub starts: Vec<(i32, i32)>,
+    /// Recipe groups of mods: the name, the items, whether all food is in it.
+    pub own_groups: Vec<(String, Vec<i32>, bool)>,
+    /// What is made, and what is done to vanilla's recipes of it.
+    pub changes: Vec<(i32, Vec<Step>)>,
+    /// An item, and what Shimmer makes of it: that, or (false) what it makes of that.
+    pub shimmer: Vec<(i32, i32, bool)>,
+    /// Who also leaves everything another one leaves.
+    pub same_drops: Vec<(i32, i32)>,
     /// NPC (0: all), item.
     pub no_drops: Vec<(i32, i32)>,
     pub sales: Vec<Sale>,
@@ -95,6 +109,39 @@ pub struct Recipe {
     /// The tile, or -1.
     pub station: i32,
     pub near: Vec<Near>,
+    /// Only in worlds that are so (true) or not so.
+    pub worlds: Vec<(Seed, bool)>,
+    pub decraft: bool,
+}
+
+/// The worlds of secret seeds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Seed {
+    Remix,
+    Zenith,
+    Worthy,
+}
+
+/// One thing done to a recipe, in the order of the file.
+#[derive(Debug, Clone)]
+pub enum Step {
+    /// `["makes", 50]`: at least so many.
+    Makes(i32),
+    /// `["stack", "Gel", 5]`: so many of what is in it already.
+    Stack(i32, i32),
+    /// `["add", "Gel", 5]`, `["remove", "Gel"]`.
+    Add(i32, i32),
+    Remove(i32),
+    /// `["group", "Wood"]`.
+    Group(String),
+    /// `["station", "Anvil"]` where there is none, `["station", "Anvil", "MythrilAnvil"]` in the place of that one.
+    Station(i32, Option<i32>),
+    /// `["order", 2, 0, 1]`: the first ingredients, by where they were.
+    Order(Vec<usize>),
+    /// `["count", 2, 6]`: so many of the third.
+    Count(usize, i32),
+    /// `["shimmer", "Gel", 3]`: what it comes apart into.
+    Shimmer(i32, i32),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -102,6 +149,7 @@ pub enum Near {
     Water,
     Honey,
     Lava,
+    Shimmer,
     Snow,
     Graveyard,
 }
@@ -116,6 +164,10 @@ pub struct Drop {
     pub when: Option<When>,
     /// As a boss's bag: only in an expert world, one for everybody who fought, and the creature's coins do not fall.
     pub each: bool,
+    /// Not told in the bestiary.
+    pub hidden: bool,
+    /// As in a bag (`Inside::group`).
+    pub group: Option<(String, bool)>,
 }
 
 /// One thing in a bag.
@@ -187,11 +239,26 @@ impl Content {
             c.projectiles.entry(i).or_default().extend(v);
             Ok(())
         })?;
-        r.file(folder, "recipes.toml", &["recipe", "remove"], |kind, t| {
+        r.file(folder, "recipes.toml", &["group", "change", "shimmer", "recipe", "remove"], |kind, t| {
+            if kind == "group" {
+                let name = needed(t, "name")?;
+                if !name.starts_with(&format!("{own}:")) {
+                    return Err(format!("the group {name:?} is not called {own}:NAME"));
+                }
+                let items = names(t, "items")?.iter().map(|i| r.known(What::Item, i)).collect::<Result<_, _>>()?;
+                c.own_groups.push((name, items, t.remove("well_fed").is_some_and(|v| v.as_bool() == Some(true))));
+                return Ok(());
+            }
+            if kind == "shimmer" {
+                let (item, to) = (r.item(t, "item")?, t.contains_key("becomes"));
+                c.shimmer.push((item, r.item(t, if to { "becomes" } else { "as" })?, to));
+                return Ok(());
+            }
             let result = r.item(t, "result")?;
             match kind {
                 "remove" => c.no_recipes.push((result, if t.contains_key("with") { Some(r.item(t, "with")?) } else { None })),
-                _ => c.recipes.push(r.recipe(result, t)?),
+                "change" => c.changes.push((result, r.steps(t)?)),
+                _ => c.recipes.push(r.recipe(result, t, &c.own_groups)?),
             }
             Ok(())
         })?;
@@ -204,7 +271,7 @@ impl Content {
             if kind == "drop" && t.contains_key("from") {
                 let from = r.item(t, "from")?;
                 let item = if t.contains_key("coins_of") { Err(r.known(What::Npc, &needed(t, "coins_of")?)?) } else { Ok(r.item(t, "item")?) };
-                let one = Inside { item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: drop_when(t, own)?, group: text(t, "one_of")?.map(|w| (w, false)).or(text(t, "least_one")?.map(|w| (w, true))) };
+                let one = Inside { item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: drop_when(t, own)?, group: grouped(t)? };
                 c.bags.entry(from).or_default().push(one);
                 return Ok(());
             }
@@ -213,11 +280,15 @@ impl Content {
                 return Ok(());
             }
             let npc = if t.get("npc").and_then(Value::as_str) == Some("all") { t.remove("npc").map_or(0, |_| 0) } else { r.npc(t)?.1 };
+            if kind == "drop" && t.contains_key("all_of") {
+                c.same_drops.push((npc, r.known(What::Npc, &needed(t, "all_of")?)?));
+                return Ok(());
+            }
             let item = r.item(t, "item")?;
             match kind {
                 "remove" => c.no_drops.push((npc, item)),
                 "potion" => drop(c.potions.insert(npc, item)),
-                _ => c.drops.push(Drop { npc, item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: drop_when(t, own)?, each: t.remove("each").is_some_and(|v| v.as_bool() == Some(true)) }),
+                _ => c.drops.push(Drop { npc, item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: drop_when(t, own)?, each: t.remove("each").is_some_and(|v| v.as_bool() == Some(true)), hidden: t.remove("hidden").is_some_and(|v| v.as_bool() == Some(true)), group: grouped(t)? }),
             }
             Ok(())
         })?;
@@ -313,7 +384,7 @@ impl Content {
         all(&mut self.npcs, o.npcs);
         all(&mut self.projectiles, o.projectiles);
         macro_rules! lists { ($($f:ident)*) => { $(self.$f.extend(o.$f);)* } }
-        lists!(attacks titles sets groups research recipes no_recipes drops starts no_bags no_drops sales no_sales texts);
+        lists!(own_groups changes shimmer same_drops attacks titles sets groups research recipes no_recipes drops starts no_bags no_drops sales no_sales texts);
     }
 
     /// The tile an item puts down, if a mod says it.
@@ -386,7 +457,7 @@ impl Reader<'_> {
         Ok((name, i))
     }
 
-    fn recipe(&self, result: i32, t: &mut Table) -> Result<Recipe, String> {
+    fn recipe(&self, result: i32, t: &mut Table, own: &[(String, Vec<i32>, bool)]) -> Result<Recipe, String> {
         let stack = t.remove("stack").map_or(Ok(1), |v| whole(&v, 1, 9999)).map_err(|e| format!("stack {e}"))?;
         const FORM: &str = "ingredients is not [[\"Item\", number], …]";
         let rows: Vec<Value> = t.remove("ingredients").ok_or(FORM)?.try_into().map_err(|_| FORM)?;
@@ -398,33 +469,75 @@ impl Reader<'_> {
             return Err(format!("a recipe has 1 to {} ingredients", MOST_INGREDIENTS - 1));
         }
         let groups = names(t, "groups")?;
-        for g in &groups {
+        for g in groups.iter().filter(|g| !own.iter().any(|o| o.0 == **g)) {
             group(&recipe_groups::Statics::default(), g, |_| ()).ok_or(format!("vanilla has no recipe group {g:?}"))?;
         }
         if groups.len() > MOST_INGREDIENTS {
             return Err("too many groups".into());
         }
-        let station = match text(t, "station")? {
-            None => -1,
-            // No item puts it up.
-            Some(s) if s == "DemonAltar" => 26,
-            // A tile of a mod, by its own name.
-            Some(s) if s.contains(':') && (self.id)(What::Tile, &s).is_some() => (self.id)(What::Tile, &s).unwrap_or(-1),
-            Some(s) => {
-                let tile = crate::given::tile_of_item(self.known(What::Item, &s)?);
-                // The window is told of these only.
-                tile.filter(|t| terraria_rs::sim::snapshot::STATION_TILES.contains(t)).ok_or(format!("nothing is made at {s}"))?
-            }
-        };
+        let station = text(t, "station")?.map_or(Ok(-1), |s| self.station(&s))?;
         let near = names(t, "near")?.iter().map(|n| Ok(match n.as_str() {
             "water" => Near::Water,
             "honey" => Near::Honey,
             "lava" => Near::Lava,
+            "shimmer" => Near::Shimmer,
             "snow" => Near::Snow,
             "graveyard" => Near::Graveyard,
-            _ => return Err(format!("near: {n:?} is not water, honey, lava, snow or graveyard")),
+            _ => return Err(format!("near: {n:?} is not water, honey, lava, shimmer, snow or graveyard")),
         })).collect::<Result<_, String>>()?;
-        Ok(Recipe { result: (result, stack), ingredients, groups, station, near })
+        let worlds = names(t, "worlds")?.iter().map(|n| Ok((match n.trim_start_matches("not_") {
+            "remix" => Seed::Remix,
+            "zenith" => Seed::Zenith,
+            "for_the_worthy" => Seed::Worthy,
+            _ => return Err(format!("worlds: {n:?} is not remix, zenith or for_the_worthy, or one of them after not_")),
+        }, !n.starts_with("not_")))).collect::<Result<_, String>>()?;
+        let decraft = t.remove("decraft").is_none_or(|v| v.as_bool() != Some(false));
+        Ok(Recipe { result: (result, stack), ingredients, groups, station, near, worlds, decraft })
+    }
+    /// The tile things are made at, by the item that puts it up or by the name of a mod's own.
+    fn station(&self, s: &str) -> Result<i32, String> {
+        // No item puts it up.
+        if s == "DemonAltar" {
+            return Ok(26);
+        }
+        if let Some(t) = (self.id)(What::Tile, s).filter(|_| s.contains(':')) {
+            return Ok(t);
+        }
+        let tile = crate::given::tile_of_item(self.known(What::Item, s)?);
+        // The window is told of these only.
+        tile.filter(|t| terraria_rs::sim::snapshot::STATION_TILES.contains(t)).ok_or(format!("nothing is made at {s}"))
+    }
+    fn steps(&self, t: &mut Table) -> Result<Vec<Step>, String> {
+        let all: Vec<Vec<Value>> = t.remove("steps").ok_or("there are no steps")?.try_into().map_err(|_| "steps is not [[\"add\", \"Item\", number], …]")?;
+        all.iter().map(|s| {
+            let wrong = || format!("steps: {s:?} is none");
+            let word = |n: usize| s.get(n).and_then(Value::as_str).ok_or_else(wrong);
+            let number = |n: usize, least: i64| s.get(n).ok_or_else(wrong).and_then(|v| whole(v, least, 9999).map_err(|e| format!("steps: {e}")));
+            let item = |n: usize| self.known(What::Item, word(n)?);
+            let (step, long) = match word(0)? {
+                "makes" => (Step::Makes(number(1, 1)?), 2),
+                "stack" => (Step::Stack(item(1)?, number(2, 1)?), 3),
+                "add" => (Step::Add(item(1)?, number(2, 1)?), 3),
+                "remove" => (Step::Remove(item(1)?), 2),
+                "group" => {
+                    let g = word(1)?;
+                    group(&recipe_groups::Statics::default(), g, |_| ()).ok_or(format!("vanilla has no recipe group {g:?}"))?;
+                    (Step::Group(g.to_string()), 2)
+                }
+                "station" => (Step::Station(self.station(word(1)?)?, s.get(2).map(|_| word(2).and_then(|w| self.station(w))).transpose()?), s.len().clamp(2, 3)),
+                "order" => {
+                    let to: Vec<usize> = (1..s.len()).map(|n| number(n, 0).map(|n| n as usize)).collect::<Result<_, _>>()?;
+                    if (0..to.len()).any(|n| !to.contains(&n)) {
+                        return Err(wrong());
+                    }
+                    (Step::Order(to), s.len())
+                }
+                "count" => (Step::Count(number(1, 0)? as usize, number(2, 1)?), 3),
+                "shimmer" => (Step::Shimmer(item(1)?, number(2, 1)?), 3),
+                _ => return Err(wrong()),
+            };
+            if s.len() == long { Ok(step) } else { Err(wrong()) }
+        }).collect()
     }
 }
 
@@ -437,6 +550,9 @@ pub(super) fn names(t: &mut Table, key: &str) -> Result<Vec<String>, String> {
 }
 
 /// Two numbers, or one that stands for two; without the word 1 and 1.
+fn grouped(t: &mut Table) -> Result<Option<(String, bool)>, String> {
+    Ok(text(t, "one_of")?.map(|w| (w, false)).or(text(t, "least_one")?.map(|w| (w, true))))
+}
 fn pair(t: &mut Table, key: &str, one: impl Fn(i32) -> (i32, i32)) -> Result<(i32, i32), String> {
     let number = |v: &Value| whole(v, 1, 1_000_000).map_err(|e| format!("{key} {e}"));
     let (a, b) = match t.remove(key) {

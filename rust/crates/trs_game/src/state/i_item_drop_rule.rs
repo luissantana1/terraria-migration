@@ -43,6 +43,8 @@ pub const KIND_ONE_FROM_RULES_RULE: u16 = 19;
 pub const KIND_SLIME_BODY_ITEM_DROP_RULE: u16 = 20;
 /// `Terraria.GameContent.ItemDropRules.StatueMimicItemDropRule`.
 pub const KIND_STATUE_MIMIC_ITEM_DROP_RULE: u16 = 21;
+/// `Terraria.Host.LeastOne`.
+pub const KIND_LEAST_ONE: u16 = 22;
 /// `Terraria.GameContent.ItemDropRules.IItemDropRule` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
@@ -81,6 +83,8 @@ pub struct Object {
     pub item_drop_with_condition_rule_condition: Var<Ref<i_item_drop_rule_condition::Object>>,
     pub leading_condition_rule_chained_rules: Var<List<Ref<i_item_drop_rule_chain_attempt::Object>>>,
     pub leading_condition_rule_condition: Var<Ref<i_item_drop_rule_condition::Object>>,
+    pub least_one_chained_rules: Var<List<Ref<i_item_drop_rule_chain_attempt::Object>>>,
+    pub least_one_rules: Var<Arr<Ref<i_item_drop_rule::Object>>>,
     pub mech_boss_spawners_drop_rule_chained_rules: Var<List<Ref<i_item_drop_rule_chain_attempt::Object>>>,
     pub mech_boss_spawners_drop_rule_dummy_condition: Var<Ref<i_item_drop_rule_condition::Object>>,
     pub one_from_options_drop_rule_chained_rules: Var<List<Ref<i_item_drop_rule_chain_attempt::Object>>>,
@@ -252,6 +256,12 @@ impl trs_worldgen::check::Fields for Object {
         if matches!(self.kind.get(), KIND_LEADING_CONDITION_RULE) {
             f("condition", &self.leading_condition_rule_condition);
         }
+        if matches!(self.kind.get(), KIND_LEAST_ONE) {
+            f("ChainedRules", &self.least_one_chained_rules);
+        }
+        if matches!(self.kind.get(), KIND_LEAST_ONE) {
+            f("rules", &self.least_one_rules);
+        }
         if matches!(self.kind.get(), KIND_MECH_BOSS_SPAWNERS_DROP_RULE) {
             f("ChainedRules", &self.mech_boss_spawners_drop_rule_chained_rules);
         }
@@ -321,6 +331,7 @@ impl trs_worldgen::check::Fields for Object {
             "Terraria.GameContent.ItemDropRules.OneFromRulesRule" => KIND_ONE_FROM_RULES_RULE,
             "Terraria.GameContent.ItemDropRules.SlimeBodyItemDropRule" => KIND_SLIME_BODY_ITEM_DROP_RULE,
             "Terraria.GameContent.ItemDropRules.StatueMimicItemDropRule" => KIND_STATUE_MIMIC_ITEM_DROP_RULE,
+            "Terraria.Host.LeastOne" => KIND_LEAST_ONE,
             _ => 0,
         });
     }
@@ -350,6 +361,7 @@ pub fn v_can_drop<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>, info: dr
         i_item_drop_rule::KIND_ONE_FROM_OPTIONS_DROP_RULE => one_from_options_drop_rule::can_drop(g, this, info),
         i_item_drop_rule::KIND_FROM_OPTIONS_WITHOUT_REPEATS_DROP_RULE => from_options_without_repeats_drop_rule::can_drop(g, this, info),
         i_item_drop_rule::KIND_ONE_FROM_RULES_RULE => one_from_rules_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_LEAST_ONE => least_one::can_drop(g, this, info),
         _ => cut("IItemDropRule.CanDrop of a class the generator does not make"),
     }
 }
@@ -378,6 +390,7 @@ pub fn v_get_chained_rules<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>)
         i_item_drop_rule::KIND_ONE_FROM_OPTIONS_DROP_RULE => this.one_from_options_drop_rule_chained_rules.get(),
         i_item_drop_rule::KIND_FROM_OPTIONS_WITHOUT_REPEATS_DROP_RULE => this.from_options_without_repeats_drop_rule_chained_rules.get(),
         i_item_drop_rule::KIND_ONE_FROM_RULES_RULE => this.one_from_rules_rule_chained_rules.get(),
+        i_item_drop_rule::KIND_LEAST_ONE => this.least_one_chained_rules.get(),
         _ => cut("IItemDropRule.get_ChainedRules of a class the generator does not make"),
     }
 }
@@ -413,6 +426,7 @@ pub fn v_report_droprates<'a>(
         i_item_drop_rule::KIND_ONE_FROM_OPTIONS_DROP_RULE => one_from_options_drop_rule::report_droprates(g, this, drops, rates_info),
         i_item_drop_rule::KIND_FROM_OPTIONS_WITHOUT_REPEATS_DROP_RULE => from_options_without_repeats_drop_rule::report_droprates(g, this, drops, rates_info),
         i_item_drop_rule::KIND_ONE_FROM_RULES_RULE => one_from_rules_rule::report_droprates(g, this, drops, rates_info),
+        i_item_drop_rule::KIND_LEAST_ONE => least_one::report_droprates(g, this, drops, rates_info),
         _ => cut("IItemDropRule.ReportDroprates of a class the generator does not make"),
     }
 }
@@ -445,6 +459,7 @@ pub fn v_try_dropping_item<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>,
         i_item_drop_rule::KIND_ONE_FROM_OPTIONS_DROP_RULE => one_from_options_drop_rule::try_dropping_item(g, this, info),
         i_item_drop_rule::KIND_FROM_OPTIONS_WITHOUT_REPEATS_DROP_RULE => from_options_without_repeats_drop_rule::try_dropping_item(g, this, info),
         i_item_drop_rule::KIND_ONE_FROM_RULES_RULE => one_from_rules_rule::try_dropping_item_drop_attempt_info(g, this, info),
+        i_item_drop_rule::KIND_LEAST_ONE => least_one::try_dropping_item_drop_attempt_info(g, this, info),
         _ => cut("IItemDropRule.TryDroppingItem of a class the generator does not make"),
     }
 }

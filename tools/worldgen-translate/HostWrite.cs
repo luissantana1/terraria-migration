@@ -95,6 +95,7 @@ public static class HostWrite
 		Player.Settings.CraftFromNearbyChests = near;
 		if (r.requiredTile >= 0 && !p.adjTile[r.requiredTile] || r.needWater && !p.adjWaterSource || r.needHoney && !p.adjHoney || r.needLava && !p.adjLava) return false;
 		if (r.needSnowBiome && !p.ZoneSnow || r.needGraveyardBiome && !p.ZoneGraveyard || r.needMechdusa && !SpecialSeedFeatures.Mechdusa || r.needTorchGodsFavor && !p.unlockedBiomeTorches) return false;
+		if (!ModHooks.MayMake(r, p)) return false;
 		if (!Recipe.CollectedEnoughItemsToCraft(r)) return false;
 		if (!quick) return Main.CursorHasSpaceToCraftRecipe(r);
 		return Main.mouseItem.type == 0 && r.createItem.maxStack > 1 && p.ItemSpace(r.createItem).CanTakeItemToPersonalInventory && !p.HasLockedInventory();
@@ -392,7 +393,7 @@ public static class HostWrite
 			for (int k = 0; k < 40; k++) I32(b, k < rows && c.item[k] != null && c.item[k].shopCustomPrice.HasValue ? c.item[k].shopCustomPrice.Value : 0);
 		}
 
-		int flags = (p.adjWaterSource ? 1 : 0) | (p.adjHoney ? 2 : 0) | (p.adjLava ? 4 : 0) | (SpecialSeedFeatures.Mechdusa ? 8 : 0);
+		int flags = (p.adjWaterSource ? 1 : 0) | (p.adjHoney ? 2 : 0) | (p.adjLava ? 4 : 0) | (SpecialSeedFeatures.Mechdusa ? 8 : 0) | (ModHooks.ByShimmer(p) ? 16 : 0);
 		ulong tiles = 0;
 		for (int k = 0; k < stationTiles.Length; k++) if (p.adjTile[stationTiles[k]]) tiles |= 1UL << k;
 		U8(b, owner);

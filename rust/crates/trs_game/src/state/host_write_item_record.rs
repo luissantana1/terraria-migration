@@ -222,7 +222,7 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `Host.HostWrite+ItemRecord.Write` (HostWrite.cs:2224).
+/// `Host.HostWrite+ItemRecord.Write` (HostWrite.cs:2225).
 pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_item_record::Object>, mut b: List<u8>) {
     host_write::i32(g, b.clone(), this.width.get());
     host_write::i32(g, b.clone(), this.height.get());

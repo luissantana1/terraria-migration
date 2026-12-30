@@ -21,8 +21,12 @@ potions of bosses, 112 more recipes; the Sulphurous Sea and the four layers of t
 the game got `from`, `one_of`, `least_one`, `coins_of`, `[[start]]` and `[[potion]]` in `drops.toml` (`docs/MODS.md`) and the hook `world_drops`. Check: `trs_game/tests/mods_loot.rs` with Calamity,
 `mods_full.rs` with our own mod. `made` is 13: installed mods have to be translated again.
 
-**What Calamity still leaves out:** in drops: what falls only in worlds with a secret seed, Ancient Bone Dust from every skeleton, what the Bucket Zombie shares with other zombies, two recipes made beside
-Shimmer; creatures' "one of several" weapons each fall by themselves (as often, but without the one that is sure). Then tooltips (185), `ModSceneEffect` (music, 56), the mod's life bars (57), right click on its furniture (about 115),
+**The rest of Calamity's drops and recipes (2026-12-30, on the user's "finish those first"; not yet played):** what falls or is made only in worlds with a secret seed; at least one weapon of a boss's
+list always falls (`least_one`, `one_of` for creatures; the rule `LeastOne` in `tools/worldgen-translate/ModHooks.cs`); Ancient Bone Dust from skeletons, the Bucket Zombie's drops (`all_of`), drops for
+every creature (hidden in the bestiary); recipes beside Shimmer (the bit `STATION_FLAG_SHIMMER` in the snapshot, no new version), of any food, for each of a list (Blood Orb potions, tombstones, cooked fish), and
+31 changes of vanilla's recipes (`[[change]]`, `Step` in `mods/content.rs`); 37 things Shimmer turns into others.
+
+**What Calamity still leaves out:** in two treasure bags of the Abyss each thing of a choice falls by itself (as often); what differs on one day of the year. Then tooltips (185), `ModSceneEffect` (music, 56), the mod's life bars (57), right click on its furniture (about 115),
 `SaveData`/`LoadData` (38), tile entities (23), and 47 recipes that should have to be learned.
 
 **Before that:** mods whose windows are made of the game's own window parts (`Terraria.UI`) work, first **Recipe Browser** (2026-12-29): all its pages, search, tooltips,

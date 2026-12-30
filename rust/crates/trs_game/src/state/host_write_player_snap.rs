@@ -606,7 +606,7 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `Host.HostWrite+PlayerSnap.Write` (HostWrite.cs:1716).
+/// `Host.HostWrite+PlayerSnap.Write` (HostWrite.cs:1717).
 pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_player_snap::Object>, mut b: List<u8>) {
     host_write::i32(g, b.clone(), this.index.get());
     host_write::f32(g, b.clone(), this.mounted_center_x.get());

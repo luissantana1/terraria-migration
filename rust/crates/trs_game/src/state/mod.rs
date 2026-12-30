@@ -545,6 +545,7 @@ pub mod leashed_entity_net_module;
 pub mod leashed_entity_registry;
 pub mod leashed_entity_section_entity_list;
 pub mod leashed_kite;
+pub mod least_one;
 pub mod legacy_sound_style;
 pub mod lighting;
 pub mod lightning_generator;
