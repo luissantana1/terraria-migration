@@ -291,6 +291,15 @@ pub fn update(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut Infinit
     }
     tree.remove_all_children(nodes.window);
     tree.append(nodes.window, if state.show_sacrifices { nodes.sacrifice } else { nodes.infinites });
+    // `UIDynamicItemCollection.Recalculate` measures it each time: contents that came before the page was laid out had no width to be counted by, and the
+    // grid was no line high, so that nothing on it could be pointed at.
+    if !state.show_sacrifices {
+        let before = tree.get(nodes.grid).min_height;
+        grid::update_size(tree, nodes.grid, state.contents.len());
+        if tree.get(nodes.grid).min_height != before {
+            tree.recalculate(nodes.window);
+        }
+    }
     // UpdateSacrificeAnimation: every update, on either page.
     sacrifice::tick(&mut state.sacrifice);
     let mut outs = Vec::new();
@@ -569,6 +578,20 @@ mod tests {
         assert_eq!(sacrifice.count, "???", "an empty slot with nothing remembered, after the update ran");
         assert_eq!(sacrifice.cogs.len(), 6);
         assert!(outs.is_empty());
+    }
+
+    #[test]
+    fn contents_that_came_before_the_layout_are_measured_at_the_next_update() {
+        let (mut tree, _assets, _root, nodes, mut state) = setup();
+        let p = progress();
+        let input = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &p, sacrifice: SacrificeView::default() };
+        update(&mut tree, &nodes, &mut state, &input, &mut || [0.0, 0.0]);
+        assert!(!state.contents.is_empty());
+        tree.get_mut(nodes.grid).min_height = crate::style::StyleDimension::from_pixels(0.0);
+        tree.recalculate(nodes.window);
+        assert_eq!(tree.dimensions(nodes.grid).height, 0.0);
+        update(&mut tree, &nodes, &mut state, &input, &mut || [0.0, 0.0]);
+        assert!(tree.dimensions(nodes.grid).height >= 44.0, "a grid without height cannot be pointed at");
     }
 
     #[test]

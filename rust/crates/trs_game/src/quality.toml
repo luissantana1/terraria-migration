@@ -27,7 +27,7 @@ default = false
 
 [[setting]]
 name = "lasting_bank"
-title = "Lasting Potions from the Piggy Bank"
+title = "From the Piggy Bank"
 tooltip = "Those in the piggy bank count too, also for quick heal, quick mana and quick buff. Needs Lasting Potions."
 default = false
 
@@ -59,7 +59,7 @@ shared = true
 
 [[setting]]
 name = "magnet_range"
-title = "Item Magnet: Range"
+title = "Range"
 tooltip = "How many tiles farther."
 default = 25
 min = 5
@@ -82,7 +82,7 @@ default = false
 
 [[setting]]
 name = "vein_most"
-title = "Vein Mining: Most Tiles"
+title = "Most Tiles"
 tooltip = "How many are mined at a time."
 default = 500
 min = 10
@@ -91,16 +91,42 @@ step = 10
 
 [[setting]]
 name = "vein_diagonal"
-title = "Vein Mining: Diagonal"
+title = "Diagonal"
 tooltip = "Tiles that touch only at a corner belong to the vein too."
 default = true
 
 [[setting]]
 name = "vein_list"
-title = "Vein Mining: Tiles"
+title = "Tiles"
 tooltip = "What is mined that way. In a world: hold the key for adding and right click a tile to add or remove it."
 of = "tiles"
 default = ["Copper", "Tin", "Iron", "Lead", "Silver", "Tungsten", "Gold", "Platinum", "Demonite", "Crimtane", "Meteorite", "Obsidian", "Hellstone", "Cobalt", "Palladium", "Mythril", "Orichalcum", "Adamantite", "Titanium", "Chlorophyte", "LunarOre", "Sapphire", "Ruby", "Emerald", "Topaz", "Amethyst", "Diamond", "AmberStoneBlock", "ExposedGems", "DesertFossil"]
+
+[[setting]]
+name = "journey"
+title = "Journey Worlds"
+tooltip = "Every item in the duplication menu, and buttons in the powers menu that call townspeople and enemies."
+default = false
+shared = true
+
+[[setting]]
+name = "journey_items"
+title = "All Items"
+tooltip = "The duplication menu has every item from the start, without research. What you researched stays as it is."
+default = true
+shared = true
+
+[[setting]]
+name = "journey_npcs"
+title = "Summon NPCs"
+tooltip = "A button in the powers menu calls townspeople, pets and critters. Somebody who is in the world already comes to you."
+default = true
+
+[[setting]]
+name = "journey_enemies"
+title = "Summon Enemies"
+tooltip = "A button in the powers menu calls enemies and bosses."
+default = true
 
 [[key]]
 name = "vein_mine"

@@ -379,6 +379,8 @@ impl CharSelectScreen {
                 let ask = BodyDraw { id: p.id.clone(), position: [0.0; 2], scale: p.character_scale, animated: p.animated };
                 if let Some((figure, has_pet)) = figure_of(&ask) {
                     (p.figure, p.body.has_pet) = (figure, has_pet);
+                    // The user's choice (2026-12-30), as for the styles of the creation: smooth, where `UICharacter` has hard pixels.
+                    p.figure.iter_mut().for_each(|s| s.sampler = trs_render::SpriteSampler::Linear);
                 }
             }
         }

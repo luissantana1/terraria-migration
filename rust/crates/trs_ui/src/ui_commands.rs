@@ -126,6 +126,7 @@ fn vanilla_rows() -> Vec<(&'static str, u16, Vec<UiEvent>, SenderStatus)> {
         ("HOUSE_ASSIGN", PLAYER_LOCAL_CMD_HOUSE_ASSIGN, vec![ev("trs_client/src/town_client.rs", "PLAYER_LOCAL_CMD_HOUSE_ASSIGN, [tile[0]")], RecordBuilt),
         // The crafting window that opens, or its grid that closes at a station (kinds 30 and 31 are the client's own: `slot_clicks::SLOT_KEYS`, `HOTBAR_KEY`).
         ("CRAFTING_WINDOW", PLAYER_LOCAL_CMD_CRAFTING_WINDOW, vec![ev("trs_client/src/inventory_layer.rs", "fn open_crafting")], RecordBuilt),
+        ("SUMMON", PLAYER_LOCAL_CMD_SUMMON, vec![ev("trs_client/src/menu_client/mods.rs", "pub summoned: Vec<[i32; 2]>")], RecordBuilt),
     ]
 }
 
@@ -238,12 +239,12 @@ mod tests {
     }
 
     #[test]
-    fn kinds_0_to_29_and_32_each_once_and_equal_the_constants_in_the_sim() {
+    fn kinds_0_to_29_32_and_33_each_once_and_equal_the_constants_in_the_sim() {
         let r = CommandRegistry::vanilla();
-        assert_eq!(r.len(), 31);
+        assert_eq!(r.len(), 32);
         let mut kinds: Vec<u16> = r.entries().iter().map(|e| e.kind).collect();
         kinds.sort();
-        assert_eq!(kinds, (0..=29).chain([32]).collect::<Vec<u16>>());
+        assert_eq!(kinds, (0..=29).chain([32, 33]).collect::<Vec<u16>>());
         // The names and numbers equal the `PLAYER_LOCAL_CMD_*` constants of `player.rs`, and there are no others.
         let src = read("terraria_rs/src/player.rs");
         let mut consts = Vec::new();
@@ -255,7 +256,7 @@ mod tests {
             }
         }
         consts.retain(|(n, _)| n != "COMMAND_SLOTS");
-        assert_eq!(consts.len(), 31);
+        assert_eq!(consts.len(), 32);
         for (n, k) in &consts {
             let e = r.by_name(n).unwrap_or_else(|| panic!("{n} is not in the list"));
             assert_eq!(e.kind, *k, "{n}");
@@ -290,7 +291,7 @@ mod tests {
         // Kind 1's click is the input bit.
         assert!(client.contains("REQ_HOTBAR_LOCK_TOGGLE"));
         let built: Vec<u16> = r.entries().iter().filter(|e| e.sender == SenderStatus::RecordBuilt).map(|e| e.kind).collect();
-        assert_eq!(built, vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32]);
+        assert_eq!(built, vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33]);
         // Plan 71 9e2: kinds 11 and 12 have senders now; no kind of 9..=22 is unbuilt.
         assert_eq!(r.entries().iter().filter(|e| e.kind >= 9 && e.sender == SenderStatus::NotBuilt).count(), 0);
     }
@@ -305,7 +306,7 @@ mod tests {
             ints[0] > 0
         })).unwrap();
         assert_eq!(kind, MOD_KIND_START);
-        assert_eq!(r.len(), 32);
+        assert_eq!(r.len(), 33);
         assert_eq!(r.by_kind(kind).unwrap().name, "mod_fire");
         assert_eq!(r.by_name("mod_fire").unwrap().sender, SenderStatus::Mod);
         assert!(r.by_name("mod_fire").unwrap().has_handler());
@@ -330,7 +331,7 @@ mod tests {
         assert_eq!(r.unregister("CRAFT"), Err(CommandError::Unknown("CRAFT".into())));
         assert!(r.unregister("mod_fire").is_ok() && r.by_name("mod_fire").is_none());
         // Vanilla entries are untouched.
-        assert_eq!(CommandRegistry::vanilla().len(), 31);
+        assert_eq!(CommandRegistry::vanilla().len(), 32);
         assert!(r.by_kind(PLAYER_LOCAL_CMD_PYLON_TELEPORT).is_some());
     }
 }

@@ -35,6 +35,8 @@ enum Shown {
     /// The things in a setting that is a list, by name, and those that can be added to it.
     List(String, Vec<String>),
     Add(String, Vec<String>),
+    /// The creatures that can be summoned in a Journey world, by net id; true: enemies.
+    Summon(bool, Vec<i32>),
     /// The files of vanilla that can be copied.
     Copy { worlds: bool, files: Vec<String> },
     Question(Vec<Act>),
@@ -130,6 +132,12 @@ pub struct ModsMenu {
     /// The one in Mod Settings, and in the settings of one mod.
     find_mod: String,
     find_setting: String,
+    /// The option whose own page is open (Quality of Life), and how the page with all of them was: how far down, and its search.
+    option: Option<(String, f32, String)>,
+    /// What can be summoned (net id, name, what is said beside it), how many of which were, and those that are still to be sent to the game.
+    creatures: Vec<(i32, String, &'static str)>,
+    called: std::collections::BTreeMap<i32, u32>,
+    pub summoned: Vec<[i32; 2]>,
     /// The pages lie over a world.
     in_game: bool,
     /// A key was set: the names of all, for the game that runs.
@@ -170,7 +178,7 @@ impl ModsMenu {
         match shown {
             Some(Shown::Tmods) => self.tmods.as_ref().is_some_and(|t| !t.all.is_empty()),
             Some(Shown::Manage(_)) => !self.seen.is_empty(),
-            Some(Shown::List(..) | Shown::Add(..)) => true,
+            Some(Shown::List(..) | Shown::Add(..) | Shown::Summon(..)) => true,
             Some(Shown::WithSettings(_)) => !self.titles.is_empty(),
             // The awaited key is no letter of the search.
             Some(Shown::Settings(..)) => self.listening.is_none(),
@@ -183,7 +191,7 @@ impl ModsMenu {
     }
     fn search(&mut self) -> &mut String {
         let shown = self.want.as_ref().map(|w| &w.1).or(self.page.as_ref().map(|p| &p.1));
-        if matches!(shown, Some(Shown::List(..) | Shown::Add(..))) {
+        if matches!(shown, Some(Shown::List(..) | Shown::Add(..) | Shown::Summon(..))) {
             return &mut self.find;
         }
         match shown {
@@ -740,7 +748,7 @@ impl MenuClient {
 
     /// The port's own options (`trs_game::quality`), shown as the settings of a mod are.
     pub(super) fn quality_page(&mut self) {
-        (self.mods.listening, self.mods.writing, self.mods.managed) = (None, None, None);
+        (self.mods.listening, self.mods.writing, self.mods.managed, self.mods.option) = (None, None, None, None);
         if self.settings_folder().is_none() {
             self.state.menu_mode = mode::SETTINGS;
             return;
@@ -757,6 +765,21 @@ impl MenuClient {
     pub fn open_quality(&mut self) {
         self.mods.in_game = true;
         self.quality_page();
+    }
+
+    /// The settings of one of the options, on a page of their own.
+    fn open_option(&mut self, key: &str) {
+        let at = self.mods.page.as_ref().map_or(0.0, |p| p.0.scrolled());
+        self.mods.option = Some((key.into(), at, std::mem::take(&mut self.mods.find_setting)));
+        (self.mods.page, self.mods.at) = (None, 0.0);
+        self.settings_of(quality::NAME);
+    }
+    /// Whether an option is on, and the one it is a part of, for the parts of the game that the window does itself.
+    pub fn quality_on(&self, name: &str) -> bool {
+        let Some(saved) = self.settings_folder().map(|m| settings::saved(&m)) else { return false };
+        let on = |key: &str| quality::all().0.iter().find(|s| s.key == key).is_some_and(|s| saved.get(key).and_then(|v| s.read(v)).unwrap_or(s.default) != 0.0);
+        let key = format!("{}:{name}", quality::NAME);
+        on(&key) && quality::part_of(&key).is_none_or(|o| on(&o))
     }
 
     fn settings_of(&mut self, name: &str) {
@@ -776,7 +799,9 @@ impl MenuClient {
         let (l, saved) = (self.mods.read.clone(), settings::saved(&mods));
         // Each with its key, and what the search looks through beside its title.
         let mut all = vec![];
-        let own = |key: &str| key.split(':').next() == Some(name);
+        let option = self.mods.option.as_ref().filter(|_| ours).map(|o| o.0.clone());
+        let title = option.as_ref().and_then(|o| l.settings().find(|s| s.key == *o)).map_or(title, |s| s.title.clone());
+        let own = |key: &str| key.split(':').next() == Some(name) && quality::part_of(key) == option;
         for s in l.settings().filter(|s| own(&s.key)) {
             let v = saved.get(&s.key).and_then(|v| s.read(v)).unwrap_or(s.default);
             let written = self.mods.writing.as_ref().filter(|w| w.0 == s.key).map(|w| w.1.clone());
@@ -791,8 +816,11 @@ impl MenuClient {
             // One that counts only with another.
             let waits = s.key == quality::NEEDS.0 && saved.get(quality::NEEDS.1).is_none_or(|v| v != "true");
             let state = if waits { ("Needs Lasting Potions".to_string(), GREY) } else { state };
+            // Its own settings have a page of their own; the search finds it by them too.
+            let parts: Vec<&str> = l.settings().map(|p| (&p.key, &p.title)).chain(l.keys().map(|k| (&k.key, &k.title))).filter(|p| quality::part_of(p.0).as_ref() == Some(&s.key)).map(|p| p.1.as_str()).collect();
             let buttons = match &s.kind {
                 _ if waits => vec![],
+                Kind::Switch if !parts.is_empty() => vec![if v != 0.0 { "Turn off" } else { "Turn on" }, "Settings"],
                 Kind::Switch => vec![if v != 0.0 { "Turn off" } else { "Turn on" }],
                 Kind::Number { .. } if writes => vec!["Less", "More", "Done"],
                 Kind::Number { .. } => vec!["Less", "More", "Type"],
@@ -810,7 +838,7 @@ impl MenuClient {
             if s.shared {
                 lines.push(line("In a game with others, the server's counts.", GREY));
             }
-            all.push((&s.key, s.group.as_str(), s.tooltip.clone(), Card { title: s.title.clone(), state, lines, buttons: buttons.into_iter().map(String::from).collect(), slider, writes }));
+            all.push((&s.key, s.group.as_str(), format!("{} {}", s.tooltip, parts.join(" ")), Card { title: s.title.clone(), state, lines, buttons: buttons.into_iter().map(String::from).collect(), slider, writes }));
         }
         for k in l.keys().filter(|k| own(&k.key)) {
             let waits = self.mods.listening.as_ref() == Some(&k.key);
@@ -855,6 +883,9 @@ impl MenuClient {
             self.mods.listening = Some(key.into());
             return self.settings_of(name);
         };
+        if button == 1 && s.kind == Kind::Switch {
+            return self.open_option(key);
+        }
         let now = saved.get(&s.key).and_then(|v| s.read(v)).unwrap_or(s.default);
         let up = button == 1;
         let v = match &s.kind {
@@ -1010,6 +1041,59 @@ impl MenuClient {
         }
     }
 
+    // ---- Journey worlds: what can be summoned
+
+    /// `name`: what a creature is called, by net id. Those of the bestiary: no pieces of others are among them, and what mods have.
+    pub fn open_summon(&mut self, enemies: bool, name: &dyn Fn(i32) -> String) {
+        let table = trs_ui::bestiary_table::built_in();
+        let mut all: Vec<(i32, String, &'static str)> = table.iter().flat_map(|t| &t.entries).filter(|e| e.is_friendly() != enemies).filter_map(|e| {
+            let id = *e.net_ids.first()?;
+            Some((id, name(id), if e.is_boss() { "Boss" } else if e.rule == trs_ui::bestiary_table::Rule::Town { "Town" } else { "" }))
+        }).collect();
+        if self.plays_with_mods() {
+            self.read_mods(false);
+            let of_vanilla = |id: i32| table.is_some_and(|t| t.entries.iter().any(|e| e.is_friendly() && e.net_ids.contains(&id)));
+            all.extend(self.mods.read.npcs().filter(|(_, n)| (n.arrives.is_some() || of_vanilla(n.like)) != enemies).map(|(id, n)| (id, n.title.clone(), if n.boss { "Boss" } else if n.arrives.is_some() { "Town" } else { "" })));
+        }
+        all.retain(|a| !a.1.is_empty());
+        // People first, then by name; those of one name are counted.
+        all.sort_by_key(|a| (a.2 != "Town", a.1.to_lowercase(), a.0));
+        let mut before = (String::new(), 1);
+        for a in &mut all {
+            before = if before.0 == a.1 { (before.0, before.1 + 1) } else { (a.1.clone(), 1) };
+            if before.1 > 1 {
+                a.1 = format!("{} ({})", a.1, before.1);
+            }
+        }
+        (self.mods.in_game, self.mods.creatures) = (true, all);
+        self.mods.called.clear();
+        self.mods.find.clear();
+        self.summon_page(enemies);
+    }
+    fn summon_page(&mut self, enemies: bool) {
+        const MOST: usize = 60;
+        let at = match &self.mods.page {
+            Some((s, Shown::Summon(..), _)) if self.mods.want.is_none() => s.scrolled(),
+            _ => 0.0,
+        };
+        let all = &self.mods.creatures;
+        let here = found(all.iter().map(|c| [c.1.as_str(), c.2, ""]), &self.mods.find);
+        let mut cards: Vec<Card> = here.iter().take(MOST).map(|&i| {
+            let (id, name, is) = &all[i];
+            let state = self.mods.called.get(id).map_or(line(*is, GOLD), |n| line(if *n == 1 { "Summoned".to_string() } else { format!("Summoned: {n}") }, GREEN));
+            Card { title: name.clone(), state, buttons: vec!["Summon".into()], ..Card::default() }
+        }).collect();
+        if here.is_empty() {
+            cards.push(Card { lines: vec![line("Nothing has this in its name.", WHITE)], ..Card::default() });
+        } else if here.len() > MOST {
+            cards.push(Card { lines: vec![line(format!("{} more. Type a part of the name to find them{}.", here.len() - MOST, if enemies { ", or \"boss\"" } else { "" }), GREY)], ..Card::default() });
+        }
+        let ids = here.iter().take(MOST).map(|&i| all[i].0).collect();
+        let page = Page { title: if enemies { "Summon Enemies" } else { "Summon NPCs" }.into(), cards, buttons: vec!["Back".into()], search: Some(self.mods.find.clone()), ..Page::default() };
+        self.show(page, Shown::Summon(enemies, ids), From::World);
+        self.mods.want.as_mut().expect("just set").3 = at;
+    }
+
     // ---- Over a world, and the keys on the page of vanilla's
 
     /// The button of the settings window.
@@ -1042,27 +1126,28 @@ impl MenuClient {
         if std::mem::take(&mut self.mods.in_game) {
             (self.mods.page, self.mods.want, self.mods.listening, self.mods.writing) = (None, None, None, None);
             (self.mods.find, self.mods.find_mod, self.mods.find_setting) = Default::default();
+            (self.mods.option, self.mods.creatures) = Default::default();
+            self.mods.summoned.clear();
         }
     }
 
-    /// The keys of mods and of Quality of Life for the Controls page: the name, what is read there, the key, and the mod. `again`: they are read anew, of games with
-    /// mods or without.
-    pub fn mod_keys(&mut self, again: Option<bool>) -> Vec<[String; 4]> {
+    /// The keys of mods for the Controls page: the name, what is read there, the key, and the mod. Those of an option of ours are there
+    /// while it is on, in games without mods too.
+    pub fn mod_keys(&mut self, again: bool) -> Vec<[String; 4]> {
         let Some(mods) = self.settings_folder() else { return vec![] };
-        match again {
-            Some(true) => self.read_mods(false),
-            Some(false) => self.mods.read = Default::default(),
-            None => {}
+        if again && (self.mods.controls || self.plays_with_mods()) {
+            self.read_mods(false);
+        } else if again {
+            self.mods.read = Default::default();
         }
+        let saved = settings::saved(&mods);
+        let off = |key: &str| quality::part_of(key).is_some_and(|o| saved.get(&o).is_none_or(|v| v != "true"));
         let of = |key: &str| {
             let name = key.split(':').next().unwrap_or_default();
-            if name == quality::NAME {
-                return quality::TITLE.to_string();
-            }
-            self.mods.titles.iter().find(|m| m.name == name).map_or(name, |m| m.title.as_str()).to_string()
+            if name == quality::NAME { quality::TITLE } else { self.mods.titles.iter().find(|m| m.name == name).map_or(name, |m| m.title.as_str()) }.to_string()
         };
-        let now = settings::keys(&self.mods.read, &settings::saved(&mods));
-        self.mods.read.keys().zip(now).map(|(k, (_, set))| [k.key.clone(), k.title.clone(), settings::key_title(&set), of(&k.key)]).collect()
+        let now = settings::keys(&self.mods.read, &saved);
+        self.mods.read.keys().zip(now).filter(|(k, _)| !off(&k.key)).map(|(k, (_, set))| [k.key.clone(), k.title.clone(), settings::key_title(&set), of(&k.key)]).collect()
     }
 
     /// A key was pressed while one was waited for, on the page of the mod or on that of vanilla's controls.
@@ -1081,7 +1166,7 @@ impl MenuClient {
             eprintln!("[client] the settings of the mods cannot be written: {e}");
         }
         self.mods.keys_set = Some(settings::keys(&self.mods.read, &settings::saved(&mods)).into_iter().map(|k| k.1).collect());
-        let all = self.mod_keys(None);
+        let all = self.mod_keys(false);
         self.controls.set_mod_keys(all);
     }
     /// Escape while a key is waited for: it stays what it was.
@@ -1104,6 +1189,8 @@ impl MenuClient {
             self.list_page(&key);
         } else if let Some(Shown::Add(key, _)) = shown {
             self.add_page(&key);
+        } else if let Some(Shown::Summon(enemies, _)) = shown {
+            self.summon_page(enemies);
         } else if let Some(Shown::WithSettings(_)) = shown {
             self.with_settings();
         } else if let Some(Shown::Settings(name, _)) = shown {
@@ -1224,13 +1311,18 @@ impl MenuClient {
         match shown {
             Shown::Manage(_) => (self.mods.search, self.mods.at) = Default::default(),
             Shown::Tmods => self.mods.tmods = None,
-            Shown::List(..) | Shown::Add(..) => self.mods.find.clear(),
+            Shown::List(..) | Shown::Add(..) | Shown::Summon(..) => self.mods.find.clear(),
             Shown::WithSettings(_) => self.mods.find_mod.clear(),
             Shown::Settings(..) => {
                 self.mods.listening = None;
                 if let Some(mods) = self.settings_folder() {
                     // Its page is shown again by that.
                     self.take_number(&mods);
+                }
+                if let Some((_, at, find)) = self.mods.option.take() {
+                    self.sounds.push(11);
+                    (self.mods.at, self.mods.find_setting) = (at, find);
+                    return self.settings_of(quality::NAME);
                 }
                 self.mods.at = self.mods.managed.take().unwrap_or(0.0);
                 self.mods.find_setting.clear();
@@ -1317,6 +1409,13 @@ impl MenuClient {
                 self.change_list(&key, n, true);
                 self.add_page(&key);
             }
+            (Shown::Summon(enemies, ids), CardsOut::Card(i, _)) => {
+                let Some(&id) = ids.get(i) else { return };
+                self.sounds.push(12);
+                *self.mods.called.entry(id).or_default() += 1;
+                self.mods.summoned.push([id, enemies as i32]);
+                self.summon_page(enemies);
+            }
             (Shown::Settings(name, _), CardsOut::Button(2)) => {
                 self.sounds.push(10);
                 (self.mods.listening, self.mods.at) = (None, self.mods.page.as_ref().map_or(0.0, |p| p.0.scrolled()));
@@ -1328,7 +1427,10 @@ impl MenuClient {
             (Shown::Settings(name, keys), CardsOut::Button(1)) => {
                 self.sounds.push(12);
                 (self.mods.listening, self.mods.writing) = (None, None);
-                let own: Vec<_> = keys.into_iter().filter(|k| !k.is_empty()).map(|k| (k, None)).collect();
+                // What belongs to an option goes with it.
+                let l = self.mods.read.clone();
+                let parts = l.settings().map(|s| &s.key).chain(l.keys().map(|k| &k.key)).filter(|k| quality::part_of(k).is_some_and(|o| keys.contains(&o))).cloned();
+                let own: Vec<_> = keys.iter().filter(|k| !k.is_empty()).cloned().chain(parts).map(|k| (k, None)).collect();
                 self.save_setting(&mods, &name, &own);
             }
             (Shown::Manage(all), CardsOut::Card(i, b)) => {
@@ -1744,23 +1846,41 @@ mod tests {
         c.quality_page();
         let (page, shown, from, _) = c.mods.want.as_ref().unwrap();
         let Shown::Settings(_, keys) = shown else { panic!() };
-        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 17));
-        assert!(page.cards.iter().all(|c| c.state.0 != "On" || c.title == "Vein Mining: Diagonal"));
+        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 11));
+        assert!(page.cards.iter().all(|c| c.state.0 != "On" && c.buttons.len() == [1, 2][["Lasting Potions", "Item Magnet", "Vein Mining", "Journey Worlds"].contains(&c.title.as_str()) as usize]));
         // The one that needs another.
-        let bank = "Lasting Potions from the Piggy Bank";
+        let bank = "From the Piggy Bank";
+        c.set_one(&mods, quality::NAME, "quality_of_life:lasting_potions", 1);
+        assert_eq!((c.mods.want.as_ref().unwrap().0.title.as_str(), c.mods.want.as_ref().unwrap().0.cards.len()), ("Lasting Potions", 1));
         assert_eq!((card(&c, bank).buttons.len(), card(&c, bank).state.0.as_str()), (0, "Needs Lasting Potions"));
         c.set_one(&mods, quality::NAME, "quality_of_life:lasting_potions", 0);
-        assert_eq!((card(&c, "Lasting Potions").state.0.as_str(), card(&c, bank).buttons.len(), card(&c, bank).state.0.as_str()), ("On", 1, "Off"));
+        assert_eq!((card(&c, bank).buttons.len(), card(&c, bank).state.0.as_str()), (1, "Off"));
+        c.quality_page();
+        assert_eq!(card(&c, "Lasting Potions").state.0, "On");
+        // The keys are among the controls while the option is on.
+        let tile = "Vein Mining: Add or Remove Tile (+ Right Click)";
+        assert!(c.mod_keys(true).is_empty());
+        c.set_one(&mods, quality::NAME, "quality_of_life:vein", 0);
+        assert_eq!(c.mod_keys(true).iter().map(|k| (k[1].as_str(), k[3].as_str())).collect::<Vec<_>>(), [("Vein Mining", "Quality of Life"), (tile, "Quality of Life")]);
+        c.set_one(&mods, quality::NAME, "quality_of_life:vein", 1);
+        assert_eq!(c.mods.want.as_ref().unwrap().0.cards.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Most Tiles", "Diagonal", "Tiles", "Vein Mining", tile]);
         assert_eq!(settings::saved(&mods)["quality_of_life:lasting_potions"], "true");
+        // The Journey options count with the one over them.
+        assert!(!c.quality_on("journey_npcs"));
+        c.quality_page();
+        c.set_one(&mods, quality::NAME, "quality_of_life:journey", 0);
+        assert!(c.quality_on("journey_npcs"));
+        c.set_one(&mods, quality::NAME, "quality_of_life:journey", 1);
+        assert_eq!(c.mods.want.as_ref().unwrap().0.cards.iter().map(|c| (c.title.as_str(), c.state.0.as_str())).collect::<Vec<_>>(), [("All Items", "On"), ("Summon NPCs", "On"), ("Summon Enemies", "On")]);
         // The list of tiles.
         c.list_page("quality_of_life:vein_list");
-        assert_eq!(c.mods.want.as_ref().unwrap().0.title, "Vein Mining: Tiles: 30 blocks");
+        assert_eq!(c.mods.want.as_ref().unwrap().0.title, "Tiles: 30 blocks");
         c.change_list("quality_of_life:vein_list", "Dirt", true);
         assert!(settings::saved(&mods)["quality_of_life:vein_list"].ends_with(",DesertFossil,Dirt"));
         c.open_quality();
         assert_eq!(c.mods.want.as_ref().unwrap().2, From::World);
         // Its keys are on the page of vanilla's controls, and are set there.
-        let keys = |c: &mut MenuClient| c.mod_keys(Some(false)).into_iter().map(|k| [k[0].clone(), k[2].clone(), k[3].clone()]).collect::<Vec<_>>();
+        let keys = |c: &mut MenuClient| c.mod_keys(true).into_iter().map(|k| [k[0].clone(), k[2].clone(), k[3].clone()]).collect::<Vec<_>>();
         let row = |key: &str, set: &str| [key, set, "Quality of Life"].map(String::from);
         assert_eq!(keys(&mut c), [row("quality_of_life:vein_mine", "~"), row("quality_of_life:vein_tile", "~")]);
         c.controls.mod_listening = Some("quality_of_life:vein_tile".into());
