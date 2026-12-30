@@ -1045,14 +1045,20 @@ impl MenuClient {
         }
     }
 
-    /// The keys of mods for the Controls page: the name, what is read there, the key, and the mod.
-    pub fn mod_keys(&mut self, again: bool) -> Vec<[String; 4]> {
+    /// The keys of mods and of Quality of Life for the Controls page: the name, what is read there, the key, and the mod. `again`: they are read anew, of games with
+    /// mods or without.
+    pub fn mod_keys(&mut self, again: Option<bool>) -> Vec<[String; 4]> {
         let Some(mods) = self.settings_folder() else { return vec![] };
-        if again {
-            self.read_mods(false);
+        match again {
+            Some(true) => self.read_mods(false),
+            Some(false) => self.mods.read = Default::default(),
+            None => {}
         }
         let of = |key: &str| {
             let name = key.split(':').next().unwrap_or_default();
+            if name == quality::NAME {
+                return quality::TITLE.to_string();
+            }
             self.mods.titles.iter().find(|m| m.name == name).map_or(name, |m| m.title.as_str()).to_string()
         };
         let now = settings::keys(&self.mods.read, &settings::saved(&mods));
@@ -1075,7 +1081,7 @@ impl MenuClient {
             eprintln!("[client] the settings of the mods cannot be written: {e}");
         }
         self.mods.keys_set = Some(settings::keys(&self.mods.read, &settings::saved(&mods)).into_iter().map(|k| k.1).collect());
-        let all = self.mod_keys(false);
+        let all = self.mod_keys(None);
         self.controls.set_mod_keys(all);
     }
     /// Escape while a key is waited for: it stays what it was.
@@ -1738,7 +1744,7 @@ mod tests {
         c.quality_page();
         let (page, shown, from, _) = c.mods.want.as_ref().unwrap();
         let Shown::Settings(_, keys) = shown else { panic!() };
-        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 16));
+        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 17));
         assert!(page.cards.iter().all(|c| c.state.0 != "On" || c.title == "Vein Mining: Diagonal"));
         // The one that needs another.
         let bank = "Lasting Potions from the Piggy Bank";
@@ -1753,6 +1759,15 @@ mod tests {
         assert!(settings::saved(&mods)["quality_of_life:vein_list"].ends_with(",DesertFossil,Dirt"));
         c.open_quality();
         assert_eq!(c.mods.want.as_ref().unwrap().2, From::World);
+        // Its keys are on the page of vanilla's controls, and are set there.
+        let keys = |c: &mut MenuClient| c.mod_keys(Some(false)).into_iter().map(|k| [k[0].clone(), k[2].clone(), k[3].clone()]).collect::<Vec<_>>();
+        let row = |key: &str, set: &str| [key, set, "Quality of Life"].map(String::from);
+        assert_eq!(keys(&mut c), [row("quality_of_life:vein_mine", "~"), row("quality_of_life:vein_tile", "~")]);
+        c.controls.mod_listening = Some("quality_of_life:vein_tile".into());
+        c.heard_key("K");
+        assert_eq!(settings::saved(&mods)["quality_of_life:vein_tile"], "K");
+        assert_eq!(c.mods.keys_set, Some(vec!["OemTilde".to_string(), "K".to_string()]));
+        assert_eq!(keys(&mut c)[1], row("quality_of_life:vein_tile", "K"));
         std::fs::remove_dir_all(d).unwrap();
     }
 

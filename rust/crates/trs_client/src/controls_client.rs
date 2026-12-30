@@ -157,7 +157,7 @@ pub struct ControlsClient {
     pub screen: Option<ControlsScreen>,
     /// `PlayerInput.ListeningTrigger`: the bind the next key sets, and the mode it is set in.
     pub listening: Option<(String, InputMode)>,
-    /// The keys of mods (`MenuClient::mod_keys`), and the one that waits for a key. They are saved with the settings of the mods, not in the profile.
+    /// The keys of mods and of Quality of Life (`MenuClient::mod_keys`), and the one that waits for a key. They are saved with the settings of the mods, not in the profile.
     pub mod_keys: Vec<[String; 4]>,
     pub mod_listening: Option<String>,
     /// The screen's clock: one vanilla tick (1000/60 ms) per update (the real frame clock is owed).

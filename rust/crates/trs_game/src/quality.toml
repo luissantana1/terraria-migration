@@ -98,11 +98,16 @@ default = true
 [[setting]]
 name = "vein_list"
 title = "Vein Mining: Tiles"
-tooltip = "What is mined that way."
+tooltip = "What is mined that way. In a world: hold the key for adding and right click a tile to add or remove it."
 of = "tiles"
 default = ["Copper", "Tin", "Iron", "Lead", "Silver", "Tungsten", "Gold", "Platinum", "Demonite", "Crimtane", "Meteorite", "Obsidian", "Hellstone", "Cobalt", "Palladium", "Mythril", "Orichalcum", "Adamantite", "Titanium", "Chlorophyte", "LunarOre", "Sapphire", "Ruby", "Emerald", "Topaz", "Amethyst", "Diamond", "AmberStoneBlock", "ExposedGems", "DesertFossil"]
 
 [[key]]
 name = "vein_mine"
 title = "Vein Mining"
+default = "OemTilde"
+
+[[key]]
+name = "vein_tile"
+title = "Vein Mining: Add or Remove Tile (+ Right Click)"
 default = "OemTilde"

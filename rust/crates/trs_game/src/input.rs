@@ -48,6 +48,11 @@ pub fn press(g: &Game, p: &Ref<player::Object>, held: &[&str]) {
     p.mouse_interface.set(false);
 }
 
+/// One that is down counts as up for the rest of this tick.
+pub fn let_go(g: &Game, key: &str) {
+    sets(g)[0].key_status.get().set(Str::new(key), false);
+}
+
 /// The buttons of `bits`, and the pointer: `x` and `y` from the middle of the view.
 pub fn hold(g: &Game, p: &Ref<player::Object>, bits: u32, x: i32, y: i32) {
     if g.main.net_mode.get() == 2 {

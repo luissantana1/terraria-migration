@@ -49,6 +49,46 @@ fn kind(g: &Game, x: i32, y: i32) -> i32 {
     if t.s_tile_header.get() & 32 != 0 { t.type_.get() as i32 } else { -1 }
 }
 
+/// The key of the list and a right click: the tile goes in, and with the next click out.
+#[test]
+fn vein_tile() {
+    deep("vein-tile", |g, set| {
+        let p = g.main.player.get().at(0).get();
+        let file = PathBuf::from(g.save_path().0.as_deref().unwrap()).join("Mods/settings.txt");
+        let t = g.grid.at(200, 310);
+        (t.s_tile_header.set(t.s_tile_header.get() | 32), t.type_.set(1));
+        let bit = 1u64 << (settings::now(g).iter().position(|k| k.0 == "quality_of_life:vein_tile").unwrap());
+        let listed = || settings::list(g, "quality_of_life:vein_list").unwrap().contains(&1);
+        // One tick; whether the click is still there for the game afterwards.
+        let tick = |key: bool, right: bool, x: i32| {
+            settings::pressed(g, if key { bit } else { 0 });
+            trs_game::input::press(g, &p, if right { &["MouseRight"] } else { &[] });
+            g.main.screen_position.set(Vector2::new_f32_f32(x as f32 * 16.0 - 100.0, 310.0 * 16.0 - 100.0));
+            (g.main.mouse_x.set(108), g.main.mouse_y.set(108));
+            mods::player_start(g, p.clone());
+            settings::tick(g);
+            g.main.mouse_right.get()
+        };
+        assert!(tick(true, true, 200) && !listed(), "Vein Mining is off");
+        tick(false, false, 200);
+        set("vein", "true");
+        assert!(tick(false, true, 200) && !listed(), "without the key");
+        tick(false, false, 200);
+        assert!(!tick(true, true, 200) && listed());
+        assert!(std::fs::read_to_string(&file).unwrap().contains(",DesertFossil,Stone"));
+        // Held on, it is still the same click, also when the key is up already.
+        assert!(!tick(true, true, 200) && !tick(false, true, 200) && listed());
+        tick(true, false, 200);
+        assert!(!tick(true, true, 200) && !listed(), "the second click");
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("vein_list"), "it is as at first");
+        // Air.
+        tick(true, false, 201);
+        let before = settings::list(g, "quality_of_life:vein_list").unwrap();
+        tick(true, true, 201);
+        assert_eq!(settings::list(g, "quality_of_life:vein_list").unwrap(), before);
+    });
+}
+
 /// In the real game the window with the settings is another program, which only writes the file.
 #[test]
 fn set_by_another_program() {

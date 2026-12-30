@@ -53,6 +53,8 @@ struct Vein {
 pub struct State {
     on: Cell<On>,
     vein: RefCell<Vein>,
+    /// The right button is still down from the click that changed the list.
+    clicked: Cell<bool>,
     /// The largest stack of a mod's kind.
     most: RefCell<HashMap<i32, i32>>,
 }
@@ -397,6 +399,46 @@ fn dig(g: &Game, p: &Player) {
     }
 }
 
+/// The key of the list is held and a tile is clicked with the right button: it goes into the list, or out of it. The click does nothing else then.
+fn vein_tile(g: &Game, p: &Player) {
+    let clicked = &g.mods.quality.clicked;
+    if !g.main.mouse_right.get() {
+        return clicked.set(false);
+    }
+    if !clicked.get() {
+        let held = settings::key(g, p, "quality_of_life:vein_tile").is_ok_and(|k| k != 0);
+        if !held || !g.main.mouse_right_release.get() || p.mouse_interface.get() || p.dead.get() || g.main.map_fullscreen.get() {
+            return;
+        }
+        clicked.set(true);
+        change_tile(g);
+    }
+    g.main.mouse_right.set(false);
+    crate::input::let_go(g, "MouseRight");
+}
+fn change_tile(g: &Game) {
+    const LIST: &str = "quality_of_life:vein_list";
+    let (m, at) = (&g.main, g.main.screen_position.get());
+    let (x, y) = (((m.mouse_x.get() as f32 + at.x) / 16.0) as i32, ((m.mouse_y.get() as f32 + at.y) / 16.0) as i32);
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 0) || !tile::active(g, g.grid.at(x, y)) {
+        return;
+    }
+    let kind = g.grid.at(x, y).type_.get() as i32;
+    let Ok(mut all) = settings::list(g, LIST) else { return };
+    let had = all.contains(&kind);
+    if had {
+        all.retain(|k| *k != kind);
+    } else {
+        all.push(kind);
+    }
+    let name = settings::tile_title(g, kind);
+    match settings::set_list(g, LIST, &all) {
+        Ok(()) if had => crate::mods::reach::message(g, &format!("{name} removed from Vein Mining"), 255, 165, 0),
+        Ok(()) => crate::mods::reach::message(g, &format!("{name} added to Vein Mining"), 80, 220, 80),
+        Err(e) => eprintln!("[QUALITY] the tile was not taken: {e}"),
+    }
+}
+
 /// Each tick of a player who lives.
 #[inline]
 pub fn player_tick(g: &Game, p: &Player) {
@@ -414,7 +456,11 @@ pub fn player_tick(g: &Game, p: &Player) {
 /// The start of each, before he uses what he holds.
 #[inline]
 pub fn player_start(g: &Game, p: &Player) {
-    if on(g).recall && mine(g, p) {
+    let on = on(g);
+    if on.recall && mine(g, p) {
         end_recall(g, p);
+    }
+    if on.vein && mine(g, p) {
+        vein_tile(g, p);
     }
 }

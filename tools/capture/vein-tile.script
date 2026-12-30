@@ -1,0 +1,47 @@
+# The keys of Vein Mining (plan 85) in the arena, with TRS_CAPTURE_SAVES=<folder with Mods/settings.txt: quality_of_life:vein true>: ~ held and a right click on a
+# placed ground tile puts it into the list, a second takes it out; then the Controls menu with both keys under Quality of Life, where
+# the second is set to K, which then does it.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+110 aim 0 40
+120 key grave down
+130 mouse right down
+134 mouse right up
+150 grab a_first
+160 mouse right down
+164 mouse right up
+180 grab b_second
+184 key grave up
+200 key escape down
+203 key escape up
+220 move 1796 988
+230 mouse left down
+233 mouse left up
+250 grab c_window
+254 move 771 540
+264 mouse left down
+267 mouse left up
+290 grab d_controls
+300 text vein
+330 grab e_keys
+334 move 840 309
+344 mouse left down
+347 mouse left up
+370 key k down
+373 key k up
+390 grab f_changed
+400 key escape down
+403 key escape up
+420 key escape down
+423 key escape up
+440 key escape down
+443 key escape up
+470 aim 0 40
+480 key k down
+490 mouse right down
+494 mouse right up
+510 grab g_with_k
+514 key k up
+520 end

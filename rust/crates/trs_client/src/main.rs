@@ -3196,7 +3196,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         if options.mods {
                                             trs_client::controls_client::name_modded(&mut t);
                                         }
-                                        menu.controls.mod_keys = if options.mods { menu.mod_keys(true) } else { vec![] };
+                                        menu.controls.mod_keys = menu.mod_keys(Some(options.mods));
                                         menu.controls.open(ui_bridge.assets(), [raw_screen.width as f32, raw_screen.height as f32], hud_screen.ui_scale, t, false);
                                     }
                                     if w.outcome.open_mod_settings {

@@ -1459,7 +1459,7 @@ impl MenuClient {
         if modded {
             controls_client::name_modded(&mut texts);
         }
-        self.controls.mod_keys = if modded { self.mod_keys(true) } else { vec![] };
+        self.controls.mod_keys = self.mod_keys(Some(modded));
         self.controls.open(assets, [screen[0] as f32, screen[1] as f32], 1.0, texts, true);
     }
 
