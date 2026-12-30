@@ -328,6 +328,10 @@ pub fn by_column(n: Npc, wide: i32, high: i32) {
     let y = n.whole(npc::FRAME_Y);
     n.tell(npc::FRAME_X, (y / high * wide) as f64); n.tell(npc::FRAME_WIDTH, -wide as f64); n.tell(npc::FRAME_Y, (y % high) as f64);
 }
+/// Before its own drawing, which counts on through the columns as its `FindFrame` did: the number again.
+pub fn one_number(n: Npc, wide: i32, high: i32) {
+    n.tell(npc::FRAME_Y, (n.whole(npc::FRAME_X) / wide * high + n.whole(npc::FRAME_Y) / n.whole(npc::FRAME_HEIGHT).max(1)) as f64);
+}
 /// `NPC.SimpleFlyMovement`.
 pub fn fly(n: Npc, to: V2, by: f32) {
     let one = |v: f32, to: f32| if v < to { let v = v + by; if v < 0.0 && to > 0.0 { v + by } else { v } } else if v > to { let v = v - by; if v > 0.0 && to < 0.0 { v - by } else { v } } else { v };

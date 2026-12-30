@@ -34,6 +34,7 @@ pub mod emote_ctx;
 pub mod entities;
 pub mod furniture;
 pub mod filters;
+pub mod fps;
 pub mod frame;
 pub mod hud_inputs;
 pub mod host_link;

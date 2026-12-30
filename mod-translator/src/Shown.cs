@@ -17,6 +17,15 @@ partial class Translation
 	}
 	/// A path that is known now: a text, the `Texture` of the class itself, and what is put together of them.
 	string PathIn(IOperation o) { o = Bare(o); return o is IPropertyReferenceOperation { Property.Name: "Texture" } p && (p.Instance == null || Bare(p.Instance) is IInstanceReferenceOperation) && (self ?? inside?.ContainingType) is { } who ? PathOf(who) : o is IBinaryOperation { OperatorKind: BinaryOperatorKind.Add } b && PathIn(b.LeftOperand) is { } x && PathIn(b.RightOperand) is { } y ? x + y : Value(o) as string; }
+	/// The picture that a class gives one of its variables when the mod is loaded; those methods are not run, only read. Null when it is not one known picture.
+	string PictureAtStart(ISymbol member)
+	{
+		if (!member.IsStatic) return null;
+		var given = new[] { "SetStaticDefaults", "Load", "PostSetupContent" }.SelectMany(n => member.ContainingType.GetMembers(n).OfType<IMethodSymbol>()).Select(Body).Where(b => b != null)
+			.SelectMany(b => b.Descendants().OfType<ISimpleAssignmentOperation>()).Where(w => w.Target is IMemberReferenceOperation r && SymbolEqualityComparer.Default.Equals(r.Member, member)).Select(w => Bare(w.Value)).ToList();
+		if (given.Count != 1 || given[0] is not IInvocationOperation { TargetMethod: { Name: "Request" } m } i || m.TypeArguments.Length != 1 || m.TypeArguments[0].Name != "Texture2D" || PathIn(i.Arguments.OrderBy(x => x.Parameter.Ordinal).First().Value) is not { } path) return null;
+		try { return PictureOf(m.ContainingType.Name == "AssetRepository" ? Mod.Name + "/" + path : path, i); } catch (Unknown) { Report.Note(Where(member), "its picture is not known: " + path); return null; }
+	}
 	string PicOf(INamedTypeSymbol t) { try { return PictureOf(PathOf(t), null); } catch (Unknown) { return "Pic(\"\", 0, 0)"; } }
 	/// `TextureAssets.Projectile[kind]`: only the mod's own are known.
 	string Pictures(string kind)
@@ -34,7 +43,7 @@ partial class Translation
 			foreach (var t in things.Where(t => Kind(t) == own && !Gone.Contains(own[3..].ToLowerInvariant() + ":" + Names[t])))
 			{
 				string pre = hook(t, "PreDraw"), post = hook(t, "PostDraw"), alpha = hook(t, "GetAlpha"); if (pre == null && post == null && (alpha == null || !shot)) continue; bool cut = pre != null && made.Values.Any(m => m.Name == pre && Cut(m));
-				string give = shot ? "p, c" : "p, The, corner(), c", mine = $"(|p, c| {pre}({give})) as fn({w}, {light}) -> bool";
+				string give = shot ? "p, c" : "p, The, corner(), c", mine = columned.TryGetValue(t, out var by) ? $"(|p, c| {{ one_number(p, {by.wide}, {by.high}); {pre}({give}) }}) as fn({w}, {light}) -> bool" : $"(|p, c| {pre}({give})) as fn({w}, {light}) -> bool";
 				// Without a PreDraw of its own its color is all that differs: it is drawn here as vanilla would, in that color.
 				if (pre == null) mine = alpha != null && shot ? $"(|p, c| {{ if let Some(own) = {alpha}(p, *c) {{ usual(p, {PicOf(t)}, own); false }} else {{ true }} }}) as fn({w}, {light}) -> bool" : null;
 				lines.Add($"({Number(own[3..].ToUpperInvariant(), Key(t))}, {K} {{ before: {(mine == null ? "None" : $"Some({mine})")}, cut: {(cut ? "true" : "false")}, after: {(post == null ? "None" : $"Some((|p, c| {post}({give})) as fn({w}, Rgb))")}, picture: {PicOf(t)} }})");

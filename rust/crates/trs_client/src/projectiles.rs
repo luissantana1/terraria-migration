@@ -299,6 +299,19 @@ pub fn misc_quad(s: &Sprite, pass_name: &str, images: &[(MiscImageId, (i32, i32)
     })
 }
 
+/// A round shield that fills the sprite's place (a picture of a mod with `flip` 4): the noise of the lunar pillars' `ForceField` in the sprite's color.
+/// The pass draws its ball 1 / 1.4 of the quad high and 1 / 2.1 wide. The sprite is in the window's own pixels already.
+pub fn shield_quad(s: &Sprite, perlin: (MiscImageId, (i32, i32)), time: f32, window: [f32; 2], after_sprites: usize) -> Option<MiscOwned> {
+    let pass = trs_present::misc_draw::misc_pass_index("ForceField")?;
+    let (d, size) = (s.dst, [s.dst[2] * 2.1, s.dst[3] * 1.4]);
+    let part = [0.0, 0.0, 600.0, 600.0];
+    let ball = Sprite { shader: ShaderId::misc(pass as u16), rot: 0.0, ..Sprite::plain(s.texture, part, [d[0] + (d[2] - size[0]) / 2.0, d[1] + (d[3] - size[1]) / 2.0, size[0], size[1]], s.color) };
+    let mut q = misc_quad(&ball, "ForceField", &[perlin], [1.0, window[0], window[1]], after_sprites, false)?;
+    let params = trs_present::misc_draw::MiscParams { time, color: [1.0; 3], source_rect: part, image_size0: [perlin.1 .0 as f32, perlin.1 .1 as f32], ..Default::default() };
+    q.registers = trs_present::misc_draw::misc_registers(pass, &params).ok()?;
+    Some(q)
+}
+
 /// A sprite through the pass `name`, whose picture vanilla makes on a sheet of its own first (`PlayerRainbowWings`, `QueenSlimeMount`): the whole sheet is
 /// the pass's picture, and the sprite takes its part.
 pub fn sheet_quad(s: &Sprite, name: &str, images: [Option<(MiscImageId, (i32, i32))>; 3], time: f32, view: [f32; 3], after_sprites: usize) -> Option<MiscOwned> {

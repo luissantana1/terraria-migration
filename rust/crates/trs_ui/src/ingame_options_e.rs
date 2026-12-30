@@ -197,7 +197,8 @@ mod tests {
         let (mut st, i) = cat_input(2);
         let out = run(&mut st, &i);
         let t = texts(&out);
-        assert_eq!(t.len(), 1 + 15);
+        assert_eq!(t.len(), 1 + 16);
+        assert_eq!(t[16], "Show FPS Off");
         assert_eq!(t[1], "menu50");
         assert_eq!(t[2], "menu51: 1920x1080");
         assert_eq!(t[3], "menu52: 50%");
@@ -230,7 +231,7 @@ mod tests {
     fn click_three_rows_gives_events() {
         // category 1: the quick trash row (row 12) cycles; category 2: the full screen row (0); category 3: the lock-on row (11)
         let (mut st, mut i) = cat_input(1);
-        let y = |row: i32, cat: i32| 300.0 + 50.0 + (480.0 - 60.0) / (if cat == 2 { 15.0 } else if cat == 3 { 16.0 } else { 15.0 }) * (row + 1) as f32;
+        let y = |row: i32, cat: i32| 300.0 + 50.0 + (480.0 - 60.0) / (if cat >= 2 { 16.0 } else { 15.0 }) * (row + 1) as f32;
         let x = (625.0 + 670.0 * 3.0 / 4.0) as i32;
         i.mouse = [x, y(12, 1) as i32];
         i.mouse_left = true;
@@ -238,11 +239,17 @@ mod tests {
         let out = run(&mut st, &i);
         assert!(out.events.contains(&E::SetOption(MenuOption::QuickTrash { disable_quick_trash: true, disable_left_shift_trash_can: false })));
         let (mut st, mut i) = cat_input(2);
-        i.mouse = [x, (300.0 + 50.0 + (480.0 - 60.0 - 2.0 * 15.0) / 15.0 * 1.0) as i32];
+        i.mouse = [x, (300.0 + 50.0 + (480.0 - 60.0 - 2.0 * 16.0) / 16.0 * 1.0) as i32];
         i.mouse_left = true;
         i.mouse_left_release = true;
         let out = run(&mut st, &i);
         assert!(out.events.contains(&E::ToggleFullScreen));
+        let (mut st, mut i) = cat_input(2);
+        i.mouse = [x, (350.0 + (420.0 / 16.0 - 2.0) * 16.0) as i32];
+        i.mouse_left = true;
+        i.mouse_left_release = true;
+        let out = run(&mut st, &i);
+        assert!(out.events.contains(&E::SetOption(MenuOption::ShowFps(true))));
         let (mut st, mut i) = cat_input(3);
         i.mouse = [x, y(11, 3) as i32];
         i.mouse_left = true;
@@ -255,8 +262,8 @@ mod tests {
     #[test]
     fn resolution_click_cycles_modes() {
         let (mut st, mut i) = cat_input(2);
-        // row 1; offset y = (480 - 60) / 15 - 2
-        let off = (480.0f32 - 60.0) / 15.0 - 2.0;
+        // row 1; offset y = (480 - 60) / 16 - 2
+        let off = (480.0f32 - 60.0) / 16.0 - 2.0;
         i.mouse = [(625.0 + 670.0 * 3.0 / 4.0) as i32, (350.0 + off * 2.0) as i32];
         i.mouse_left = true;
         i.mouse_left_release = true;

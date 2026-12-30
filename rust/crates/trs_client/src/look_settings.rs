@@ -25,6 +25,8 @@ pub struct Look {
     pub cave_parallax: f32,
     pub cursor: [u8; 4],
     pub cursor_border: [u8; 4],
+    /// `Main.showFrameRate`.
+    pub show_fps: bool,
 }
 
 const START: Look = Look {
@@ -41,6 +43,7 @@ const START: Look = Look {
     cave_parallax: 0.88,
     cursor: [255, 50, 95, 255],
     cursor_border: [64, 64, 64, 64],
+    show_fps: false,
 };
 
 static NOW: RwLock<Look> = RwLock::new(START);
@@ -65,6 +68,7 @@ pub fn set(s: &MenuSettings) {
         cave_parallax: s.cave_parallax,
         cursor: s.mouse_colour,
         cursor_border: s.mouse_border_colour,
+        show_fps: s.show_fps,
     };
     if let Ok(mut l) = NOW.write() {
         *l = look;

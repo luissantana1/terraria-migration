@@ -740,7 +740,9 @@ impl Host {
         let worn = [0, 1, 2].map(|i| armor.at(i as usize).get().type_.get());
         let sets = first || worn != self.worn_sets || self.ticks % 60 == 0;
         self.worn_sets = worn;
-        frame(&bytes(&|b| host_write::hover(g, b, sets)));
+        // Hundreds of texts: one by one they took 10 ms, a slow frame every second.
+        let hover = || bytes(&|b| host_write::hover(g, b, sets));
+        frame(&if sets { crate::given::many_texts(g, hover) } else { hover() });
         frame(&bytes(&|b| host_write::interact(g, b)));
         frame(&bytes(&|b| host_write::town(g, b, self.accepted)));
         frame(&self.list_frame);

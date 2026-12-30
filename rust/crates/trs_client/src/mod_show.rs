@@ -4,6 +4,7 @@
 use crate::background::BgMisc;
 use crate::content::Content;
 use crate::hud_inputs::HudScreen;
+use crate::projectiles::{shield_quad, MiscOwned};
 use crate::world_view::WorldView;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -21,6 +22,9 @@ pub fn picture_key(name: &str) -> String {
     if name.starts_with("Images/") { name.into() } else { format!("Mods/Pictures/{name}") }
 }
 
+/// In `flip`: not the picture but a round shield of its size.
+const SHIELD: u8 = 4;
+
 #[derive(Default)]
 pub struct ModShow {
     now: Arc<Show>,
@@ -36,6 +40,10 @@ pub struct ModShow {
     letters: bool,
     /// The pointer is on something of a mod: the wheel is for it.
     over: bool,
+    /// The noise of round shields, once one was drawn, and the time they are drawn for.
+    perlin: Option<(trs_render::MiscImageId, (i32, i32))>,
+    time: f32,
+    shields: std::cell::RefCell<Vec<MiscOwned>>,
 }
 
 /// What the window has for the pictures of items.
@@ -166,6 +174,18 @@ impl ModShow {
         (f != self.view).then(|| self.view = f.clone()).map(|_| f)
     }
 
+    /// Before the frame's first `world`: what its shields need.
+    pub fn ready(&mut self, content: &mut Content, renderer: &mut dyn Renderer, time: f32) {
+        self.time = time;
+        if self.perlin.is_none() && self.now.drawn.iter().any(|d| matches!(d.what, DrawnWhat::Sprite { flip, .. } if flip & SHIELD != 0)) {
+            self.perlin = content.misc_image(trs_present::npc_draw_boss::PERLIN, renderer);
+        }
+    }
+    /// The round shields among the sprites since the last call.
+    pub fn take_shields(&self) -> Vec<MiscOwned> {
+        self.shields.take()
+    }
+
     /// The boxes and pictures at `BEHIND` or `WORLD`. `tl`: the upper left corner of the window in the world.
     pub fn world(&self, at: i32, v: &WorldView, px: (u32, u32), content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(trs_render::TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
         if at == place::BEHIND && !modded::all().1.pictures.is_empty() {
@@ -185,9 +205,14 @@ impl ModShow {
                 DrawnWhat::Sprite { picture, part, turn, origin, flip } => {
                     let Some(id) = content.texture(&picture_key(picture), renderer) else { continue };
                     let (part, s) = (part.map(|v| v as f32), d.size.map(|s| s * zoom));
-                    let dst = [p[0] - origin[0] * s[0], p[1] - origin[1] * s[1], part[2] * s[0], part[3] * s[1]];
-                    // The color is multiplied with its alpha already.
-                    out.push(Sprite { rot: *turn, origin: *origin, flip_x: flip & 1 != 0, flip_y: flip & 2 != 0, ..Sprite::plain(id, part, dst, d.color.map(|c| c as f32 / 255.0)) });
+                    let size = [part[2] * s[0], part[3] * s[1]];
+                    if flip & SHIELD != 0 {
+                        let s = Sprite::plain(id, part, [p[0] - origin[0] * s[0], p[1] - origin[1] * s[1], size[0], size[1]], d.color.map(|c| c as f32 / 255.0));
+                        self.shields.borrow_mut().extend(self.perlin.and_then(|i| shield_quad(&s, i, self.time, [px.0 as f32, px.1 as f32], out.len())));
+                        continue;
+                    }
+                    // The origin comes to lie on `p`: the renderer takes it off. The color is multiplied with its alpha already.
+                    out.push(Sprite { rot: *turn, origin: *origin, flip_x: flip & 1 != 0, flip_y: flip & 2 != 0, ..Sprite::plain(id, part, [p[0], p[1], size[0], size[1]], d.color.map(|c| c as f32 / 255.0)) });
                 }
                 DrawnWhat::Box => out.push(Sprite::plain(trs_render::TextureId::WHITE, [0.0, 0.0, 1.0, 1.0], [p[0], p[1], d.size[0] * zoom, d.size[1] * zoom], color(d.color))),
                 DrawnWhat::Picture(name) => {

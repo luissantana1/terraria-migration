@@ -575,7 +575,8 @@ pub fn picture(at: (i32, f32, f32), id: i32, scale: f32, color: u32, name: &str)
     unsafe { draw_picture(at.0, id, at.1, at.2, scale, color as i32, name.as_ptr(), name.len() as i32) }
 }
 /// A `part` (x, y, width, height) of a picture on the window, turned about `origin`; the `color` is multiplied with its alpha already, and with an alpha of 0
-/// the picture adds up with what is behind it. `flip`: 1 left to right, 2 upside down.
+/// the picture adds up with what is behind it. `flip`: 1 left to right, 2 upside down, 4 not the picture but
+/// a round shield of its size, in this color.
 #[allow(clippy::too_many_arguments)]
 pub fn sprite(at: (i32, f32, f32), name: &str, part: [f32; 4], color: [u8; 4], turn: f32, origin: (f32, f32), scale: (f32, f32), flip: i32) {
     let with = [at.1, at.2, part[0], part[1], part[2], part[3], turn, origin.0, origin.1, scale.0, scale.1];

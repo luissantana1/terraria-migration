@@ -6,6 +6,7 @@
 //! rounding ends small waves), and only while water is in view. At the default `WaveQuality` 2 projectiles make no waves and honey and lava
 //! are not thicker than water.
 
+use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -169,7 +170,7 @@ impl Waves {
             }
             self.draw_ripples();
             let origin = tl.map(|v| (v / 4.0).floor() as i32 - 1);
-            self.step([origin[0] - self.origin[0], origin[1] - self.origin[1]]);
+            self.step([origin[0] - self.origin[0], origin[1] - self.origin[1]], Some(&v.pool));
             self.origin = origin;
         }
         let waves = set(0, (size[0] as u32, size[1] as u32), 4, self.buffer.as_flattened())?;
@@ -278,8 +279,8 @@ impl Waves {
         }
     }
 
-    /// The pass `WaterProcessor`, on the picture moved by `by`.
-    fn step(&mut self, by: [i32; 2]) {
+    /// The pass `WaterProcessor`, on the picture moved by `by`; its rows are shared out to the threads of `pool`.
+    fn step(&mut self, by: [i32; 2], pool: Option<&rayon::ThreadPool>) {
         let [w, h] = self.size;
         // What is left of a wave after a step.
         let damp = (-0.0551415533f32).exp2();
@@ -289,12 +290,11 @@ impl Waves {
             v * v.abs()
         });
         let old = &self.buffer;
-        for y in 0..h {
-            let row = &mut self.next[y * w..(y + 1) * w];
+        let line = |(y, row): (usize, &mut [[u8; 4]])| {
             let from = y as i32 + by[1];
             if from < 0 || from >= h as i32 {
                 row.fill(FLAT);
-                continue;
+                return;
             }
             let from = from as usize;
             let line = |y: usize| &old[y * w..(y + 1) * w];
@@ -314,6 +314,10 @@ impl Waves {
                 let y = moved.abs().sqrt().copysign(moved) * 0.3 + 0.5;
                 *out = [(x.clamp(0.0, 1.0) * 255.0 + 0.5) as u8, (y.clamp(0.0, 1.0) * 255.0 + 0.5) as u8, 0, 255];
             }
+        };
+        match pool {
+            Some(pool) => pool.install(|| self.next.par_chunks_mut(w).with_min_len(16).enumerate().for_each(line)),
+            None => self.next.chunks_mut(w).enumerate().for_each(line),
         }
         std::mem::swap(&mut self.buffer, &mut self.next);
     }
@@ -365,7 +369,7 @@ mod tests {
     #[test]
     fn a_push_makes_a_wave_that_dies() {
         let mut w = waves();
-        w.step([0, 0]);
+        w.step([0, 0], None);
         assert!(w.buffer.iter().all(|p| p[0].abs_diff(127) <= 1));
         w.object([128.0, 96.0], [80.0, 80.0], 0.0, [1.0, 0.0], 0.5);
         let most = |w: &Waves| w.buffer.iter().map(|p| p[0].abs_diff(127)).max().unwrap();
@@ -375,10 +379,25 @@ mod tests {
         assert!(far(&w) == 0);
         let mut reached = 0;
         for _ in 0..400 {
-            w.step([0, 0]);
+            w.step([0, 0], None);
             reached = reached.max(far(&w));
         }
         assert!(reached > 1 && most(&w) <= 3, "{reached} {}", most(&w));
+    }
+
+    /// The threads give what one gives.
+    #[test]
+    fn the_threads_change_nothing() {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
+        let (mut one, mut many) = (waves(), waves());
+        for w in [&mut one, &mut many] {
+            w.object([128.0, 96.0], [80.0, 80.0], 0.4, [1.0, 0.3], 0.8);
+        }
+        for by in [[0, 0], [5, 3], [-2, -7], [0, 1], [100, 0], [0, 0]] {
+            one.step(by, None);
+            many.step(by, Some(&pool));
+            assert!(one.buffer == many.buffer, "{by:?}");
+        }
     }
 
     /// The picture follows the camera: a wave stays at its place in the world.
@@ -388,8 +407,8 @@ mod tests {
         w.buffer[20 * 64 + 30] = [255, 127, 0, 255];
         let mut still = waves();
         still.buffer.clone_from(&w.buffer);
-        w.step([5, 3]);
-        still.step([0, 0]);
+        w.step([5, 3], None);
+        still.step([0, 0], None);
         assert_eq!(w.buffer[17 * 64 + 25], still.buffer[20 * 64 + 30]);
     }
 }

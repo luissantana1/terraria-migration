@@ -464,6 +464,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut sprites = Vec::new();
     let mut last_report = Instant::now();
     let mut frames_at_report = 0u64;
+    let mut fps = trs_client::fps::Fps::new(Instant::now());
     // The entity stand-ins' source (plan 69 7a): the snapshot dump named by TRS_SNAPSHOT_DUMP, else the fixture.
     let entities = trs_client::entities::source();
     // The NPC layer (TRS_NPCS=1): its rows replace the NPC rows of the entity stand-ins.
@@ -573,6 +574,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut achievements = trs_client::achievements_client::AchievementsClient::default();
     // Plan 72, 10a.9 decision 2: the achievement list and completion bits, kept from the progress feed (kind 0x8D).
     let mut ach_feed = trs_client::achievements_client::AchievementFeed::default();
+    let mut ach_listed = None;
     let mut options_fullscreen = false;
     let mut resolution: Option<[i32; 2]> = None;
     // `Main.PendingResolutionWidth`, `Height`: the size last asked for, or the window's own once it was resized by hand. A window that may not
@@ -785,6 +787,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         frame_began = Instant::now();
         loop_frame += 1;
+        fps.frame(frame_began);
         events.clear();
         platform.poll_events(&mut events);
         if let Some(sc) = input_script.as_mut() {
@@ -934,6 +937,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 // The awaited key of the Controls page does nothing else.
                 _ if capturing && press.is_some() => {}
+                // `DoUpdate_F10_ToggleFPS`; here it is a setting, so it is kept.
+                Event::Key { scancode: 67, pressed: true, repeat: false, .. } if !typing => {
+                    let mut s = options.settings().clone();
+                    s.show_fps = !s.show_fps;
+                    options.set_settings(s);
+                    options_save_settings = true;
+                    if let Some(a) = &mut audio {
+                        a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(12))]);
+                    }
+                }
                 // So do the keys on a page of the mods, and the awaited one of a mod.
                 _ if in_world && !escape && press.is_some() && menu.page_over_world() => {}
                 // Escape ends what is being written (`game_text`), and the game must not take the key still down.
@@ -1441,8 +1454,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             // The world's id from the scene extras (0x8F): the cavern types of the salamander's rule (plan 72, round 3, item 4).
             bestiary.world_id = sim.as_ref().and_then(|s| s.extras()).map(|e| e.world_id);
-            let lookup_ach = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
-            menu.achievements_list = ach_feed.list(&lookup_ach);
+            // The feed says the same nearly every tick, and the names take a while to find.
+            if let Some(loc) = loader.as_ref().and_then(|l| l.localization.as_ref()).filter(|_| ach_listed.as_ref() != Some(&ach_feed)) {
+                menu.achievements_list = ach_feed.list(&|k| loc.manager.get_text_value(k).ok().unwrap_or_default());
+                ach_listed = Some(ach_feed.clone());
+            }
         }
         // Unlinked (the dump): the wind of the held snapshot for the draws; the counter is advanced by ticks only (linked).
         if let (false, Some(v), Some(snap)) = (linked, world.as_mut(), snap_now) {
@@ -1694,6 +1710,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(fx) = &mut effects {
                 fx.behind(v, (dw, dh));
             }
+            mod_show.ready(&mut content, &mut renderer, t.as_secs_f32());
             if let Some(b) = &mut bg {
                 // The background's sprites come before the world tiles (7f3, `TRS_BG=1`).
                 b.draw(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
@@ -2002,6 +2019,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if let Some(v) = world.as_ref() {
             mod_show.world(terraria_rs::item::modded::place::WORLD, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
         }
+        npc_misc.extend(mod_show.take_shields());
         // The HUD follows the world's sprites; the flip covers only the world (vanilla draws its UI without the game view matrix).
         let world_sprites = sprites.len();
         // Plan 72, 10a.11 follow-up 0: the loading contact sheet and its counter are a debug tool (`TRS_DEBUG_SHEETS=1`), not part of the frame.
@@ -2407,6 +2425,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let Err(e) = drawn {
                         trs_client::debug_eprintln!("[menu] fade: {e:?}");
                     }
+                }
+            }
+            if let (true, Some(fonts)) = (options.settings().show_fps, ui_bridge.fonts()) {
+                if let Err(e) = fps.draw(&mut ui_batch, &fonts, &hud_screen, true) {
+                    trs_client::debug_eprintln!("[menu] fps: {e:?}");
                 }
             }
             let mut clouds = Vec::new();
@@ -4564,6 +4587,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         Err(e) => trs_client::debug_eprintln!("[client] mouse text: {e:?}"),
                     }
                 }
+            }
+        }
+        // `Main.DrawFPS`, over everything.
+        if let (true, Some(fonts)) = (options.settings().show_fps, ui_bridge.fonts()) {
+            if let Err(e) = fps.draw(&mut ui_batch, &fonts, &hud_screen, false) {
+                trs_client::debug_eprintln!("[client] fps: {e:?}");
             }
         }
         // The map's sounds of this frame (`PlaySound` ids of the fullscreen block and the overlay), queued after the draw.

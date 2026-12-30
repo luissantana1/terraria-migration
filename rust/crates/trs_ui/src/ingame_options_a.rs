@@ -191,7 +191,8 @@ pub fn draw_a1(c: &mut Ctx) -> Pass {
             num7 = 0.001;
         }
         1 | 2 => {
-            num13 = 14;
+            // Category 2 has a row of ours (`category2`).
+            num13 = if c.st.category == 2 { 15 } else { 14 };
             num5 = 1.0;
             num6 = 1.001;
             num7 = 0.001;
