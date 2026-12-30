@@ -46,6 +46,8 @@ pub struct Mods {
     /// Empty until the hooks are known, then never changed.
     hooks: std::cell::OnceCell<hooks::Table>,
     wearing: hooks::Wearing,
+    /// The bag of vanilla that is being opened.
+    opening: std::cell::Cell<i32>,
     /// Vanilla's lists mods have asked for (`reach::marked_so`).
     lists: std::cell::RefCell<std::collections::HashMap<String, trs_worldgen::rt::Arr<bool>>>,
     /// Who came into a world last, of those who play here.
@@ -69,6 +71,11 @@ pub struct Mods {
     pub share: share::Share,
     /// Texts for the chat, said with the next tick.
     said: std::cell::RefCell<Vec<String>>,
+}
+
+/// Whether this is the number of a mod's item.
+pub fn own_item(kind: i32) -> bool {
+    kind >= terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT as i32
 }
 
 impl Mods {
@@ -104,7 +111,7 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
 
 pub use apply::{drops, projectile_numbers, recipes, shop};
 pub use gear::{class_crit, class_damage, equip, equip_prefix, grab_range, grab_style, item_tick, pickup, mount_ability, mount_frame, mount_like, mount_number, mount_off, mount_on, mount_tick, rolls, player_dies, player_hurt, player_start, player_tick, prefix_count, prefix_part, projectile_crit, reset_player};
-pub use uses::{blade, may_strike, open_item, tile_explodes, tile_wire, use_style, use_time, uses_ammo};
+pub use uses::{blade, enter_bag, kept_out, leave_bag, may_strike, open_item, tile_explodes, tile_wire, use_style, use_time, uses_ammo};
 pub use blows::{item_modify_hit, modify_strike, player_blow, player_died, player_dodges, player_was_hurt};
 pub use hooks::*;
 pub use npcs::*;

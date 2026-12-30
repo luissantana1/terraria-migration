@@ -392,7 +392,7 @@ fn a_mod_changes_vanilla_without_code() {
         assert!(has(&g, 1, ration) && !has(&g, 3, 216) && has(&v, 3, 216));
         assert!(g.main.item_drops_db.get().global_entries.get().to_vec().iter().any(|r| r.common_drop_item_id.get() == lamp));
         let notes = g.mods.notes.borrow().join("\n");
-        assert_eq!(notes, "drops.toml: BlueSlime has no rule for Zenith alone: nothing removed");
+        assert_eq!(notes, "drops.toml: BlueSlime has no rule for Zenith: nothing removed");
         assert!(std::fs::read_to_string(d.join("Mods/last-load.txt")).unwrap().contains(&notes));
 
         // The shop.

@@ -562,6 +562,7 @@ functions! {
     player_around Player "around" "i>" (i32) ();
     sells Npc "sells" "ii>i" (i32, i32) i32;
     world_holds World "holds" "i>i" (i32) i32;
+    world_drops World "drops" "iii>i" (i32, i32, i32) i32;
     prefix_equip Prefix "equip" "i>" (i32) ();
     mount_tick Mount "tick" "i>" (i32) ();
     mount_frame Mount "frame" "iiff>i" (i32, i32, f32, f32) i32;
@@ -872,6 +873,9 @@ impl Hooks for Module {
     }
     fn world_holds(&self, g: &Game, n: i32) -> bool {
         self.asks(g, &self.calls.world_holds, (n,))
+    }
+    fn world_drops(&self, g: &Game, n: i32, npc: i32, player: i32) -> bool {
+        if self.calls.world_drops.is_none() { self.world_holds(g, n) } else { self.asks(g, &self.calls.world_drops, (n, npc, player)) }
     }
     fn sells(&self, g: &Game, npc: i32, n: i32) -> bool {
         self.asks(g, &self.calls.sells, (npc, n))

@@ -72,9 +72,13 @@ pub trait Hooks {
     }
     /// About once a second for each player: the tiles around him are counted (`biomes::tiles_around`); it says in which of its biomes he is.
     fn player_around(&self, g: &Game, p: &Player) {}
-    /// Whether what a drop with `when = "asks:n"` waits for is so now (`world_holds`).
+    /// Whether what a drop with `when = "asks:n"` waits for is so now (`world_drops`).
     fn world_holds(&self, g: &Game, n: i32) -> bool {
         false
+    }
+    /// The same for what an NPC leaves (its place, or -1) or what is in the bag this player opens (or -1); without a `world_drops` it is `world_holds`.
+    fn world_drops(&self, g: &Game, n: i32, npc: i32, player: i32) -> bool {
+        self.world_holds(g, n)
     }
     /// Whether a thing with `asks = n` in `shops.toml` is sold now.
     fn sells(&self, g: &Game, npc: i32, n: i32) -> bool {

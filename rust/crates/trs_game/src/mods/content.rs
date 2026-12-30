@@ -10,8 +10,11 @@
 //! projectiles.toml  [[change]] projectile = "WoodenArrowFriendly", title, penetrate = 3, …
 //! recipes.toml      [[recipe]] result = "test:blade", stack = 1, ingredients = [["Wood", 10]], groups = ["Wood"], station = "WorkBench", near = ["water"]
 //!                   [[remove]] result = "Torch", with = "Gel"
-//! drops.toml        [[drop]] npc = "BlueSlime" (or "all"), item, chance = [1, 20], stack = [1, 3], when = "hardmode" (see `When`)
-//!                   [[remove]] npc, item
+//! drops.toml        [[drop]] npc = "BlueSlime" (or "all"), item, chance = [1, 20], stack = [1, 3], when = "hardmode" (see `When`); each = true: as a boss's bag
+//!                   [[remove]] npc, item (also out of a choice); or from, item: not in this bag of vanilla
+//!                   [[drop]] from = "test:bag" (in the place of npc: an item, opened with a right click; of vanilla's only bags and crates, which keep
+//!                   their own), one_of = "a" (of those with the same word only one is tried) or least_one = "a" (each is tried, and one comes if none does), coins_of = "test:boss" (in the place of item: its coins)
+//!                   [[potion]] npc, item (what this boss leaves to heal with); [[start]] item, stack (what a new character has)
 //! shops.toml        [[sell]] npc = "Merchant", item, price = 500, when;  [[remove]] npc, item
 //! texts.toml        "Key.Of.The.Text" = "…"
 //! ```
@@ -48,6 +51,14 @@ pub struct Content {
     pub recipes: Vec<Recipe>,
     pub no_recipes: Vec<(i32, Option<i32>)>,
     pub drops: Vec<Drop>,
+    /// What is in bags, by the item.
+    pub bags: HashMap<i32, Vec<Inside>>,
+    /// What is taken out of vanilla's bags: the bag, the item.
+    pub no_bags: Vec<(i32, i32)>,
+    /// What bosses leave to heal with.
+    pub potions: HashMap<i32, i32>,
+    /// What a new character has, and how many.
+    pub starts: Vec<(i32, i32)>,
     /// NPC (0: all), item.
     pub no_drops: Vec<(i32, i32)>,
     pub sales: Vec<Sale>,
@@ -103,6 +114,20 @@ pub struct Drop {
     pub chance: (i32, i32),
     pub stack: (i32, i32),
     pub when: Option<When>,
+    /// As a boss's bag: only in an expert world, one for everybody who fought, and the creature's coins do not fall.
+    pub each: bool,
+}
+
+/// One thing in a bag.
+#[derive(Debug)]
+pub struct Inside {
+    /// An item, or an NPC whose coins these are.
+    pub item: Result<i32, i32>,
+    pub chance: (i32, i32),
+    pub stack: (i32, i32),
+    pub when: Option<When>,
+    /// `one_of`, or with true `least_one`.
+    pub group: Option<(String, bool)>,
 }
 
 /// When something is there: `hardmode`, `before_hardmode`, `expert`, `not_expert`, `master`, `after_plantera`, or `after:MOD:NAME`, when that mark of a mod
@@ -170,12 +195,29 @@ impl Content {
             }
             Ok(())
         })?;
-        r.file(folder, "drops.toml", &["drop", "remove"], |kind, t| {
+        r.file(folder, "drops.toml", &["drop", "remove", "potion", "start"], |kind, t| {
+            if kind == "start" {
+                let stack = t.remove("stack").map_or(Ok(1), |v| whole(&v, 1, 9999)).map_err(|e| format!("stack {e}"))?;
+                c.starts.push((r.item(t, "item")?, stack));
+                return Ok(());
+            }
+            if kind == "drop" && t.contains_key("from") {
+                let from = r.item(t, "from")?;
+                let item = if t.contains_key("coins_of") { Err(r.known(What::Npc, &needed(t, "coins_of")?)?) } else { Ok(r.item(t, "item")?) };
+                let one = Inside { item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: drop_when(t, own)?, group: text(t, "one_of")?.map(|w| (w, false)).or(text(t, "least_one")?.map(|w| (w, true))) };
+                c.bags.entry(from).or_default().push(one);
+                return Ok(());
+            }
+            if kind == "remove" && t.contains_key("from") {
+                c.no_bags.push((r.item(t, "from")?, r.item(t, "item")?));
+                return Ok(());
+            }
             let npc = if t.get("npc").and_then(Value::as_str) == Some("all") { t.remove("npc").map_or(0, |_| 0) } else { r.npc(t)?.1 };
             let item = r.item(t, "item")?;
             match kind {
                 "remove" => c.no_drops.push((npc, item)),
-                _ => c.drops.push(Drop { npc, item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: drop_when(t, own)? }),
+                "potion" => drop(c.potions.insert(npc, item)),
+                _ => c.drops.push(Drop { npc, item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: drop_when(t, own)?, each: t.remove("each").is_some_and(|v| v.as_bool() == Some(true)) }),
             }
             Ok(())
         })?;
@@ -264,12 +306,14 @@ impl Content {
         self.banners.extend(o.banners);
         self.npc_sounds.extend(o.npc_sounds);
         self.biomes.extend(o.biomes);
+        self.potions.extend(o.potions);
+        o.bags.into_iter().for_each(|(k, v)| self.bags.entry(k).or_default().extend(v));
         // What a tile leaves stays when another mod's item places it too.
         o.left.into_iter().for_each(|(k, v)| drop(self.left.entry(k).or_insert(v)));
         all(&mut self.npcs, o.npcs);
         all(&mut self.projectiles, o.projectiles);
         macro_rules! lists { ($($f:ident)*) => { $(self.$f.extend(o.$f);)* } }
-        lists!(attacks titles sets groups research recipes no_recipes drops no_drops sales no_sales texts);
+        lists!(attacks titles sets groups research recipes no_recipes drops starts no_bags no_drops sales no_sales texts);
     }
 
     /// The tile an item puts down, if a mod says it.
@@ -281,7 +325,7 @@ impl Content {
     pub fn counts(&self) -> String {
         let all = [
             (self.items.len(), "items changed"), (self.npcs.len(), "NPCs"), (self.projectiles.len(), "projectiles"), (self.recipes.len(), "recipes"),
-            (self.drops.len(), "drops"), (self.sales.len(), "in shops"), (self.no_recipes.len() + self.no_drops.len() + self.no_sales.len(), "removals"), (self.texts.len(), "texts"),
+            (self.drops.len(), "drops"), (self.bags.len(), "bags"), (self.sales.len(), "in shops"), (self.no_recipes.len() + self.no_drops.len() + self.no_sales.len(), "removals"), (self.texts.len(), "texts"),
         ];
         all.iter().filter(|a| a.0 > 0).map(|a| format!(", {} {}", a.0, a.1)).collect()
     }

@@ -58,7 +58,11 @@ made (Calamity's Abyss, laboratories and shrines; Magic Storage's Automaton stan
 
 **Townspeople** fight with `attack = { kind = "throw", shoot = "ThrowingKnife", damage = 20, knock_back = 4.0, cooldown = 30, time = 60, range = 600 }`
 (`kind` also shoot, magic, swing). A `[[sell]]` with `asks = N` is only sold when `npc_NAME_sells(npc, N)` says 1; a `[[drop]]` with `when = "asks:N"` only
-falls when `world_holds(N)` does.
+falls when `world_drops(N, npc, player)` says 1 (who leaves it, who gets it; -1: nobody).
+**Bags.** A `[[drop]]` with `from = "ITEM"` in the place of `npc` is in a bag: a right click opens a mod's item, gives what is in it and takes one away; what is said of one of vanilla's bags and
+crates comes with vanilla's own, and `[[remove]] from, item` takes something out of it. `[[remove]] npc, item` does so for a creature, also out of a choice of several. `one_of = "a"`: of all with the same word only one is tried; `least_one = "a"`: each is tried, and
+one comes if none does; `coins_of = "NPC"` in the place of `item`: its worth in coins. `[[potion]] npc, item` is what a boss leaves to heal with; `[[start]] item, stack` is what each
+new character has. `each = true` on a boss's bag: only in an expert world, one for everybody who fought, and the boss's coins stay in the bag.
 **Changing by a part.** In a `[[change]]` of an item or a projectile a number may be `{ add = 5 }` or `{ times = 0.9 }`: from what it is.
 **Vanilla's lists.** `sets = { MinionShot = true, projPet = true }` puts an item, projectile, NPC or buff into a list of `ItemID.Sets` and its like, or of
 `Main`, by its name there. One among the pets hurts what it touches only when `projectile_NAME_contact(projectile)` says 1.

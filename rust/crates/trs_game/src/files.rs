@@ -394,6 +394,13 @@ pub fn finish_character(g: &Game, new: &NewCharacter) -> Result<CharacterRow, St
             item.stack.set(n);
         }
     }
+    // What mods give a new character comes after what vanilla does.
+    for &(kind, stack) in &g.mods.loaded.content.starts {
+        if let Some(i) = (0..50).map(|n| p.inventory.get().at(n).get()).find(|i| i.type_.get() == 0) {
+            crate::given::item_set_defaults(g, &i, kind, Ref::default());
+            i.stack.set(stack);
+        }
+    }
     if let Some((kind, time)) = new.buff {
         p.buff_type.get().at(0).set(kind);
         p.buff_time.get().at(0).set(time);

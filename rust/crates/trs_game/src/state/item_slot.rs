@@ -1813,7 +1813,9 @@ pub fn try_item_swap<'a>(g: &'a Gen, mut item: Ref<item::Object>) {
 pub fn try_open_container<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: i32, mut slot: i32, mut player: Ref<player::Object>) {
     let mut item: Ref<item::Object> = inv.at((slot) as usize).get();
     player_get_item_logger::start(g, &g.player.get_item_logger.get());
+    crate::mods::enter_bag(g, item.clone());
     let mut flag: bool = item_slot::try_open_container_grant_items(g, item.clone(), player.clone());
+    crate::mods::leave_bag(g, item.clone(), player.clone(), flag);
     player_get_item_logger::stop(g, &g.player.get_item_logger.get());
     ();
     if flag {

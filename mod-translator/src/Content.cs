@@ -278,7 +278,8 @@ partial class Translation
 		int at = 0;
 		foreach (var t in things.Where(t => Kind(t) != "ModConfig").OrderBy(t => Kind(t) is "ModTile" or "ModWall" or "DamageClass" ? 0 : Kind(t) is "ModNPC" or "GlobalNPC" ? 2 : 1)) Try(t, () => {
 			Program.Part(0.35 + 0.25 * at++ / things.Count, $"values and pictures: {t.Name} ({at} of {things.Count})");
-			switch (Kind(t)) { case "ModItem": Item(t); break; case "ModProjectile": Shot(t); break; case "ModNPC": Npc(t); break; case "ModBuff": Buff(t); break; case "ModBiome": Biome(t); break; case "ModMount": Mount(t); break; case "ModPrefix": Prefix(t); break; case "GlobalNPC" when Own(t, "ModifyShop") is { IsOverride: true } sells: inFile.Add(sells); Shop(sells, null); break; case "ModPlayer" or "Mod" or "ModSystem" or "GlobalTile" or "GlobalNPC" or "GlobalProjectile" or "GlobalItem" or "GlobalBuff" or "ModCommand": break; case "GlobalWall" when RunsWhole: break; case "ModType" when Sole(t): break; case "DamageClass": Class(t); break; case "ModTile": Tile(t); break; case "ModWall": Wall(t); break; default: Report.Miss(t.Name, Kind(t) + ": this kind of class is not translated yet"); break; } });
+			switch (Kind(t)) { case "ModItem": Item(t); if (Names.TryGetValue(t, out string bagged) && Own(t, "ModifyItemLoot") is { } inBag) { inFile.Add(inBag); Loot(inBag, "from", Name + ":" + bagged, null, new()); } break; case "ModProjectile": Shot(t); break; case "ModNPC": Npc(t); break; case "ModBuff": Buff(t); break; case "ModBiome": Biome(t); break; case "ModMount": Mount(t); break; case "ModPrefix": Prefix(t); break; case "GlobalNPC" when Own(t, "ModifyShop") is { IsOverride: true } sells: inFile.Add(sells); Shop(sells, null); break; case "ModPlayer" or "Mod" or "ModSystem" or "GlobalTile" or "GlobalNPC" or "GlobalProjectile" or "GlobalItem" or "GlobalBuff" or "ModCommand": break; case "GlobalWall" when RunsWhole: break; case "ModType" when Sole(t): break; case "DamageClass": Class(t); break; case "ModTile": Tile(t); break; case "ModWall": Wall(t); break; default: Report.Miss(t.Name, Kind(t) + ": this kind of class is not translated yet"); break; } });
+		foreach (var t in things) { if (Kind(t) == "GlobalItem" && Own(t, "ModifyItemLoot") is { } bags) Try(t, () => LootOfAll(bags, "from")); if (Kind(t) == "GlobalNPC" && Own(t, "ModifyNPCLoot") is { } falls) Try(t, () => LootOfAll(falls, "npc")); if (Kind(t) == "ModPlayer" && Own(t, "AddStartingItems") is { } first) Try(t, () => Starts(first)); }
 		foreach (var t in things.Where(t => Kind(t) != "ModPlayer" || Own(t, "AddRecipes") != null)) if (Own(t, "AddRecipes") is { } m) Try(t, () => Recipes(t, m));
 	}
 
@@ -414,7 +415,7 @@ partial class Translation
 		if (v.GetValueOrDefault("townNPC") is true) Townsperson(t, o, s);
 		if (Trail(t, s) is { } tail) o["trail"] = tail; if (KindLists.Of("npc", s) is { } lists) o["sets"] = lists; foreach (var (k, x) in s) if (k is not ("[npcFrameCount]" or "[TrailingMode]" or "[TrailCacheLength]")) Report.Miss(t.Name + ".SetStaticDefaults", k + " = " + Table.Text(x));
 		if (Own(t, "SpawnChance") is { } c && Spawns(c) is { } where) o["spawn"] = where;
-		Add("npcs.toml", "npc", o); Report.Did("NPCs"); if (Own(t, "ModifyNPCLoot") is { } l) Drops(t, l);
+		Add("npcs.toml", "npc", o); Report.Did("NPCs"); if (Own(t, "ModifyNPCLoot") is { } l) Drops(t, l); if (Own(t, "BossLoot") is { } heals) Potion(t, heals);
 	}
 
 	static readonly Dictionary<string, string> Places = new() { ["Overworld"] = "\"surface\"", ["OverworldDay"] = "\"forest\", \"day\"", ["OverworldDaySlime"] = "\"forest\", \"day\"", ["OverworldNight"] = "\"forest\", \"night\"", ["OverworldNightMonster"] = "\"forest\", \"night\"", ["Underground"] = "\"underground\"", ["Cavern"] = "\"cavern\"", ["Underworld"] = "\"underworld\"",
@@ -430,7 +431,7 @@ partial class Translation
 		inFile.Add(m); Report.Note(Where(m), "how often it appears is close to, not the same as in tModLoader");
 		return new Plain($"{{ chance = [{Math.Max(1, (int)Math.Round(much / (1 + much) * 1000))}, 1000], where = [{where}] }}");
 	}
-	void Drops(INamedTypeSymbol t, IMethodSymbol m) => Loot(t, m, Names[t], null);
+	void Drops(INamedTypeSymbol t, IMethodSymbol m) => Loot(m, "npc", Name + ":" + Names[t], null, new());
 
 	void Buff(INamedTypeSymbol t)
 	{
@@ -448,7 +449,7 @@ partial class Translation
 	static readonly Dictionary<string, string> Groups = new() { ["Wood"] = "Wood", ["IronBar"] = "IronBar", ["Sand"] = "SandBlock", ["Fragment"] = "FragmentSolar", ["Fruit"] = "Apple" };
 	/// Groups of the mod's own and of tModLoader's: a recipe for each.
 	static readonly Dictionary<string, string[]> Choices = new() { ["AnyStoneBlock"] = new[] { "StoneBlock", "EbonstoneBlock", "CrimstoneBlock", "PearlstoneBlock" }, ["AnyMythrilBar"] = new[] { "MythrilBar", "OrichalcumBar" }, ["AnyGoldBar"] = new[] { "GoldBar", "PlatinumBar" }, ["AnyAdamantiteBar"] = new[] { "AdamantiteBar", "TitaniumBar" }, ["AnyCopperBar"] = new[] { "CopperBar", "TinBar" }, ["AnySilverBar"] = new[] { "SilverBar", "TungstenBar" }, ["AnyIceBlock"] = new[] { "IceBlock", "PurpleIceBlock", "RedIceBlock", "PinkIceBlock" }, ["Boss2Material"] = new[] { "ShadowScale", "TissueSample" }, ["AnyGoldCrown"] = new[] { "GoldCrown", "PlatinumCrown" }, ["AnyEvilBar"] = new[] { "DemoniteBar", "CrimtaneBar" }, ["AnyCobaltBar"] = new[] { "CobaltBar", "PalladiumBar" }, ["AnyQuiver"] = new[] { "MagicQuiver", "MoltenQuiver", "StalkersQuiver" }, ["LunarPickaxe"] = new[] { "SolarFlarePickaxe", "VortexPickaxe", "NebulaPickaxe", "StardustPickaxe" }, ["LunarHamaxe"] = new[] { "LunarHamaxeSolar", "LunarHamaxeVortex", "LunarHamaxeNebula", "LunarHamaxeStardust" }, ["HardmodeForge"] = new[] { "AdamantiteForge", "TitaniumForge" } };
-	class Making { public readonly List<string[]> Any = new(); public object Result; public object Many = 1; public List<string> With = new(), Groups = new(), Near = new(); public string Station, Lost; }
+	class Making { public readonly List<string[]> Any = new(); public object Result; public object Many = 1; public List<string> With = new(), Groups = new(), Near = new(); public string Station, Lost; public bool Rare; }
 	void Recipes(INamedTypeSymbol t, IMethodSymbol m)
 	{
 		var locals = new Dictionary<ILocalSymbol, Making>(SymbolEqualityComparer.Default);
@@ -466,12 +467,12 @@ partial class Translation
 			{
 				case "AddIngredient": string item = Vanilla("ItemID", i.Arguments.Select(x => Bare(x.Value).ConstantValue).FirstOrDefault(x => x.HasValue && x.Value is string).Value is string of ? ByClass("ModItem", of) : T()); if (item == null || a[^1] == null) Lose(Short(i.Syntax)); else r.With.Add($"[\"{item}\", {a[^1]}]"); break;
 				case "AddRecipeGroup":
-					string g = a[0] as string ?? (a[0] as Named)?.Key; if (g != null && Choices.TryGetValue(g, out var any)) { r.Any.Add(any.Select(x => $"[\"{x}\", {a[1]}]").ToArray()); break; } string one = g != null ? Groups.GetValueOrDefault(g) : null; if (one == null) Lose("the group " + Table.Text(a[0] ?? "?")); else { r.With.Add($"[\"{one}\", {a[1]}]"); r.Groups.Add(g); } break;
+					ReadGroups(); string g = a[0] as string ?? (a[0] as Named)?.Key ?? (Bare(i.Arguments.Select(x => x.Value).FirstOrDefault(x => Bare(x) is IMemberReferenceOperation) ?? i) is IMemberReferenceOperation gm ? groupOf.GetValueOrDefault(gm.Member) : null); if (g != null && (groups.TryGetValue(g, out var any) || Choices.TryGetValue(g, out any))) { r.Any.Add(any.Select(x => $"[\"{x}\", {a[1]}]").ToArray()); break; } string one = g != null ? Groups.GetValueOrDefault(g) : null; if (one == null) Lose("the group " + Table.Text(a[0] ?? "?")); else { r.With.Add($"[\"{one}\", {a[1]}]"); r.Groups.Add(g); } break;
 				case "AddTile": if (T() is Named { Key: var own } && own.StartsWith(Name + ":") && r.Station == null && !Gone.Contains("tile:" + own[(Name.Length + 1)..])) r.Station = own; else if (T() is int q && Stations.TryGetValue(q, out string st) && r.Station == null) r.Station = st; else Lose("the station " + Short(i.Syntax.ChildNodes().Last())); break;
 				case "AddCondition":
-					string near = Bare(i.Arguments[0].Value) is IFieldReferenceOperation c ? c.Field.Name switch { "NearWater" => "water", "NearLava" => "lava", "NearHoney" => "honey", "InGraveyard" => "graveyard", "InSnow" => "snow", _ => null } : null; if (i.Arguments[0].Syntax.ToString().Contains("ArsenalTierGatedRecipe")) { Report.Note(Where(m), "a recipe that has to be learned first is known from the start"); break; } if (near == null) Lose("the condition " + Short(i.Arguments[0].Syntax)); else r.Near.Add(near); break;
+					string near = Bare(i.Arguments[0].Value) is IFieldReferenceOperation c ? c.Field.Name switch { "NearWater" => "water", "NearLava" => "lava", "NearHoney" => "honey", "InGraveyard" => "graveyard", "InSnow" => "snow", _ => null } : null; if (Regex.IsMatch(i.Arguments[0].Syntax.ToString(), "ArsenalTierGatedRecipe|SchematicRecipe")) { Report.Note(Where(m), "a recipe that has to be learned first is known from the start"); break; } if (i.Arguments[0].Syntax.ToString() is "Condition.NotRemixWorld" or "Condition.NotZenithWorld") break; if (i.Arguments[0].Syntax.ToString() is "Condition.RemixWorld" or "Condition.ZenithWorld") { r.Rare = true; Report.Note(Where(m), "a recipe that is only for worlds with a secret seed is left out"); break; } if (near == null) Lose("the condition " + Short(i.Arguments[0].Syntax)); else r.Near.Add(near); break;
 				case "Register":
-					string result = Vanilla("ItemID", r.Result); if (result == null) Lose("what it makes"); if (r.Many == null) Lose("how many it makes"); if (r.With.Count + r.Any.Count == 0) Lose("nothing it is made of");
+					if (r.Rare) break; string result = Vanilla("ItemID", r.Result); if (result == null) Lose("what it makes"); if (r.Many == null) Lose("how many it makes"); if (r.With.Count + r.Any.Count == 0) Lose("nothing it is made of");
 					if (r.Lost != null) { Report.Miss(Where(m), "a recipe is left out: " + r.Lost); break; }
 					var ways = r.Any.Aggregate(new List<List<string>> { r.With }, (l, x) => l.SelectMany(y => x.Select(z => y.Append(z).ToList())).Take(16).ToList()); foreach (var way in ways) { var w = new Table { ["result"] = result, ["stack"] = r.Many, ["ingredients"] = new Plain("[" + string.Join(", ", way) + "]") }; if (r.Groups.Count > 0) w["groups"] = new Plain("[" + string.Join(", ", r.Groups.Select(Table.Text)) + "]"); if (r.Station != null) w["station"] = r.Station is "AlchemyTable" ? "Bottle" : r.Station; if (r.Near.Count > 0) w["near"] = new Plain("[" + string.Join(", ", r.Near.Select(Table.Text)) + "]");
 					Add("recipes.toml", "recipe", w); } Report.Did("recipes"); break;
@@ -480,7 +481,7 @@ partial class Translation
 			return r;
 		}
 		foreach (var s in Statements(Body(m)))
-			if (s is IExpressionStatementOperation e) { if (Of(e.Operation) == null) Report.Miss(Where(m), "not a recipe: " + Short(s.Syntax)); }
+			if (s is IExpressionStatementOperation e) { if (Bare(e.Operation) is IInvocationOperation { TargetMethod: { IsStatic: true, DeclaringSyntaxReferences.Length: 1, Parameters.Length: 0 } more } && more.Name.Contains("Recipe") && !more.Name.Contains("Edit") && !SymbolEqualityComparer.Default.Equals(more, m)) Recipes(t, more); else if (Of(e.Operation) == null) Report.Miss(Where(m), "not a recipe: " + Short(s.Syntax)); }
 			else if (s is IVariableDeclarationGroupOperation d) foreach (var x in d.Declarations.SelectMany(y => y.Declarators)) locals[x.Symbol] = x.GetVariableInitializer() is { } v ? Of(v.Value) : null;
 			else if (s is not IReturnOperation) Report.Miss(Where(m), "not translated yet: " + Short(s.Syntax));
 	}

@@ -14,6 +14,9 @@ static class ModSource
 		("NPC.cs", 1, "\t\tnetID = id;\n\t\tlifeMax = life;", "\t\tnetID = id;\n\t\tlifeMax = life; " + H + "NpcNumbers(this, id, id);"),
 		("Projectile.cs", 1, "\t\tmaxPenetrate = penetrate;", "\t\t" + H + "ProjectileNumbers(this, modKind); maxPenetrate = penetrate;"),
 		("Recipe.cs", 1, "\t\tCreateReverseWallRecipes();", "\t\t" + H + "Recipes(); CreateReverseWallRecipes();"),
+		("NPC.cs", 1, "\t\tItem.NewItem(GetItemSource_Loot(), (int)position.X, (int)position.Y, width, height, num, stack);", "\t\tItem.NewItem(GetItemSource_Loot(), (int)position.X, (int)position.Y, width, height, " + H + "BossPotion(this, num), stack);"),
+		("ItemSlot.cs", 1, "\t\tbool flag = TryOpenContainer_GrantItems(item, player);", "\t\t" + H + "EnterBag(item); bool flag = TryOpenContainer_GrantItems(item, player); " + H + "LeaveBag(item, player, flag);"),
+		("Player.cs", 1, "\tpublic void QuickSpawnItem(IEntitySource source, int item, int stack = 1)\n\t{\n\t\tif (stack > 0)", "\tpublic void QuickSpawnItem(IEntitySource source, int item, int stack = 1)\n\t{\n\t\tif (stack > 0 && !" + H + "KeptOut(item))"),
 		("ItemDropDatabase.cs", 1, "\t\tTrimDuplicateRulesForNegativeIDs();", "\t\tTrimDuplicateRulesForNegativeIDs(); " + H + "Drops(this);"),
 		("Chest.cs", 1, "\t\tfor (int num14 = 0; num14 < num; num14++)", "\t\tnum = " + H + "Shop(this, type, num); for (int num14 = 0; num14 < num; num14++)"),
 		// 14c-1: a mod's projectile is made as the one of vanilla it is like, and vanilla's code about its kind sees that one's number (`EnterProjectile` to

@@ -3,6 +3,7 @@
 use super::content::{group, projectile_field, put_in_list, put_in_set, same_sets, OF_MAIN, Near, Titled, When};
 use crate::game::Game;
 use crate::state::*;
+use std::cell::Cell;
 use terraria_rs::item::{modded, recipe::RecipeEntry, recipe_table as flags};
 use trs_worldgen::rt::{Arr, Ref};
 
@@ -105,6 +106,60 @@ pub fn holds(g: &Game, w: &When) -> bool {
     }
 }
 
+/// Takes an item out of a rule, also out of a choice and what hangs on it. True: nothing is left of the rule.
+fn without(r: &Ref<i_item_drop_rule::Object>, item: i32, found: &Cell<bool>) -> bool {
+    if r.is_null() {
+        return false;
+    }
+    let gone = || {
+        found.set(true);
+        true
+    };
+    if r.common_drop_item_id.get() == item || r.drop_one_by_one_item_id.get() == item {
+        return gone();
+    }
+    for ids in [&r.one_from_options_drop_rule_drop_ids, &r.one_from_options_not_scaled_with_luck_drop_rule_drop_ids, &r.from_options_without_repeats_drop_rule_drop_ids] {
+        let all = if ids.get().is_null() { vec![] } else { (0..ids.get().len() as usize).map(|i| ids.get().at(i).get()).collect::<Vec<_>>() };
+        if all.contains(&item) {
+            found.set(true);
+            let left: Vec<i32> = all.into_iter().filter(|i| *i != item).collect();
+            if left.is_empty() {
+                return true;
+            }
+            ids.set(Arr::from_vec(left));
+        }
+    }
+    let options = r.one_from_rules_rule_options.get();
+    if !options.is_null() {
+        let (all, n) = ((0..options.len() as usize).map(|i| options.at(i).get()).collect::<Vec<_>>(), options.len());
+        let left: Vec<_> = all.into_iter().filter(|o| !without(o, item, found)).collect();
+        if left.is_empty() && n > 0 {
+            return true;
+        }
+        if left.len() < n as usize {
+            r.one_from_rules_rule_options.set(Arr::from_vec(left));
+        }
+    }
+    if without(&r.drop_based_on_expert_mode_rule_for_normal_mode.get(), item, found) || without(&r.drop_based_on_expert_mode_rule_for_expert_mode.get(), item, found) {
+        return true;
+    }
+    for chain in [
+        &r.leading_condition_rule_chained_rules,
+        &r.common_drop_chained_rules,
+        &r.one_from_rules_rule_chained_rules,
+        &r.one_from_options_drop_rule_chained_rules,
+        &r.one_from_options_not_scaled_with_luck_drop_rule_chained_rules,
+        &r.drop_based_on_expert_mode_chained_rules,
+    ] {
+        if !chain.get().is_null() {
+            chain.get().remove_all(|c| {
+                [&c.chains_try_if_succeeded_rule_to_chain, &c.chains_try_if_failed_random_roll_rule_to_chain, &c.chains_try_if_doesnt_fill_conditions_rule_to_chain].iter().any(|x| without(&x.get(), item, found))
+            });
+        }
+    }
+    false
+}
+
 /// At the end of `ItemDropDatabase.Populate`.
 pub fn drops(g: &Game, d: Ref<item_drop_database::Object>) {
     let c = &g.mods.loaded.content;
@@ -121,16 +176,18 @@ pub fn drops(g: &Game, d: Ref<item_drop_database::Object>) {
         if npc == 0 {
             lists.push(d.global_entries.get());
         }
-        // As tModLoader's `RemoveWhere`: a rule for this item alone, not one choice among several.
-        let gone: i32 = lists.iter().map(|l| l.remove_all(|r| r.common_drop_item_id.get() == item)).sum();
-        if gone == 0 {
+        let found = Cell::new(false);
+        lists.iter().for_each(|l| drop(l.remove_all(|r| without(&r, item, &found))));
+        if !found.get() {
             let who = if npc == 0 { "all".into() } else { npcid::search_name(npc).0.as_deref().unwrap_or_default().to_string() };
-            note(g, format!("drops.toml: {who} has no rule for {} alone: nothing removed", name_of(g, item)));
+            note(g, format!("drops.toml: {who} has no rule for {}: nothing removed", name_of(g, item)));
         }
     }
     for r in &c.drops {
         let ((num, of), (least, most)) = (r.chance, r.stack);
         let rule = match &r.when {
+            None | Some(When::Vanilla(i_item_drop_rule_condition::KIND_CONDITIONS_IS_EXPERT)) if r.each => item_drop_rule::boss_bag(g, r.item),
+            Some(k) if r.each => item_drop_rule::boss_bag_by_condition(g, rule(g, k), r.item),
             Some(k) => item_drop_rule::by_condition(g, rule(g, k), r.item, of, least, most, num),
             None => common_drop::new(g, r.item, of, least, most, num),
         };

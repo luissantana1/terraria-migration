@@ -136,11 +136,12 @@ s, fields = of("main", "Statics")
 _, more = of("npc", "Statics")
 downed = [f for f in more if f[0].startswith("downed_") and f[1] == "bool"]
 taken = re.findall(r"\b[A-Z][A-Z0-9_]*\b", numbers[numbers.index("pub mod world {"):].split("\n}\n")[0])
-EVENTS = [("DD2_EVENT_ONGOING", "dd2_event:ongoing"), ("SANDSTORM_HAPPENING", "sandstorm:happening"), ("GOLEM_BOSS", "npc:golem_boss"), ("PLANT_BOSS", "npc:plant_boss"), ("MECH_QUEEN", "npc:mech_queen"), ("CRIMSON_BOSS", "npc:crimson_boss"), ("DEERCLOPS_BOSS", "npc:deerclops_boss")]
+EVENTS = [("DD2_EVENT_ONGOING", "dd2_event:ongoing"), ("SANDSTORM_HAPPENING", "sandstorm:happening"), ("GOLEM_BOSS", "npc:golem_boss"), ("PLANT_BOSS", "npc:plant_boss"), ("MECH_QUEEN", "npc:mech_queen"), ("CRIMSON_BOSS", "npc:crimson_boss"), ("DEERCLOPS_BOSS", "npc:deerclops_boss"),
+    ("LUNAR_APOCALYPSE_IS_UP", "npc:lunar_apocalypse_is_up"), ("WAVE_NUMBER", "npc:wave_number")] + [("ORE_" + n.upper(), "world_gen_saved_ore_tiers:" + n) for n in ("copper", "iron", "silver", "gold", "cobalt", "mythril", "adamantite")]
 a = numbered("world", flat(fields) + getters(s, "main", False) + [(up(f), "npc:" + f) for f, _ in sorted(downed)] + EVENTS, taken)
 l = numbered("world_list", lists(fields), first=0)
 IMMUNITY = '        // `Projectile.perIDStaticNPCImmunity`: the kind of projectile times 256 and the NPC.\n        numbers::world_list::ID_NPC_IMMUNITY => {\n            let all = unsafe { g.projectile.per_id_static_npc_immunity.r() };\n            fixed(if (0..g.projectile_id.count.get() as i32).contains(&(i >> 8)) && (i & 255) < 200 { all.at(i >> 8, i & 255).get() as i32 } else { 0 }, new)\n        }\n'
-open(f"{R}/mods/api/src/fields/world_list.rs", "a").write(f"pub const ID_NPC_IMMUNITY: i32 = {len(l)}; // read only: until when an NPC is not hit again by a kind of projectile; the place is the kind * 256 + the NPC\n")
+if "ID_NPC_IMMUNITY" not in open(f"{OUT}/world_list.rs").read(): open(f"{R}/mods/api/src/fields/world_list.rs", "a").write(f"pub const ID_NPC_IMMUNITY: i32 = {len(l)}; // read only: until when an NPC is not hit again by a kind of projectile; the place is the kind * 256 + the NPC\n")
 out.append("\npub fn world(g: &Game, field: i32, new: Option<f64>) -> Found {\n    Some(match field {\n" + "".join(arm("world", n, src.split(":")[-1], "g." + src.split(":")[0] if ":" in src else "g.main", lambda f: f"main::{f}(g)") for n, _, src in a) + "        _ => return None,\n    })\n}\n")
 out.append("pub fn world_list(g: &Game, list: i32, i: i32, new: Option<f64>) -> Found {\n    Some(match list {\n" + "".join(part("world_list", n, src, "g.main") for n, _, src in l) + IMMUNITY + "        _ => return None,\n    })\n}\n")
 open(f"{R}/crates/trs_game/src/mods/fields.rs", "w").write("".join(out))

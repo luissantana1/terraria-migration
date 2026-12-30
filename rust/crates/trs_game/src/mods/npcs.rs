@@ -420,13 +420,29 @@ pub(super) fn mark_number(g: &Game, name: &str) -> i32 {
 pub(super) fn mark_name(g: &Game, n: i32) -> String {
     g.mods.npcs.marks.borrow()[n as usize].clone()
 }
-pub fn marked(g: &Game, n: i32) -> bool {
-    mark_holds(g, &mark_name(g, n))
+/// Of a drop: `n` is the NPC that leaves it, `p` who gets it; either may be nobody.
+pub fn marked(g: &Game, mark: i32, n: Npc, p: super::hooks::Player) -> bool {
+    let name = mark_name(g, mark);
+    let who = (if n.is_null() { -1 } else { n.who_am_i.get() }, if p.is_null() { -1 } else { p.who_am_i.get() });
+    if n.is_null() {
+        return mark_holds_for(g, &name, who);
+    }
+    enter_npc(g, n.clone(), false);
+    let r = mark_holds_for(g, &name, who);
+    leave_npc(g, n);
+    r
+}
+/// The item a boss leaves to heal with: vanilla's, or what a mod says of it.
+pub fn boss_potion(g: &Game, n: Npc, vanilla: i32) -> i32 {
+    g.mods.loaded.content.potions.get(&npc_kind(g, &n)).copied().unwrap_or(vanilla)
 }
 /// A mark of the world, or (`?MOD:n`, from `asks:n`) what the mod's own code says of it.
 pub(super) fn mark_holds(g: &Game, name: &str) -> bool {
+    mark_holds_for(g, name, (-1, -1))
+}
+pub(super) fn mark_holds_for(g: &Game, name: &str, (npc, player): (i32, i32)) -> bool {
     match name.strip_prefix('?').and_then(|w| w.split_once(':')) {
-        Some((of, n)) => g.mods.who(super::hooks::Of::World, 0).iter().any(|m| m.name() == of && m.world_holds(g, n.parse().unwrap_or(-1))),
+        Some((of, n)) => g.mods.who(super::hooks::Of::World, 0).iter().any(|m| m.name() == of && m.world_drops(g, n.parse().unwrap_or(-1), npc, player)),
         None => mark(g, name) != 0,
     }
 }

@@ -83,5 +83,24 @@ namespace FullTest.More
 	/// A picture of three frames, and where it is held.
 	public class Snack : ModItem { public override string Texture => "FullTest/Things/Lash"; public override void SetStaticDefaults() { Main.RegisterItemAnimation(Type, new DrawAnimationVertical(5, 3)); ItemID.Sets.ItemNoGravity[Type] = true; Item.ResearchUnlockCount = 25; } public override void SetDefaults() { Item.width = 20; Item.height = 20; Item.expert = true; } public override Vector2? HoldoutOffset() => new Vector2(-5f, 2f); }
 	public class Only : IItemDropRuleCondition { readonly Func<bool> so; public Only(Func<bool> f) { so = f; } public bool CanDrop(DropAttemptInfo info) => so(); public bool CanShowItemDropInUI() => true; public string GetConditionDescription() => null; }
-	public class Grub : ModNPC { public override string Texture => "FullTest/Things/Spark"; public override void SetDefaults() { NPC.width = 10; NPC.height = 10; NPC.lifeMax = 20; NPC.aiStyle = 1; } public override void ModifyNPCLoot(NPCLoot npcLoot) { npcLoot.Add(ItemDropRule.ByCondition(new Only(() => NPC.downedGolemBoss), ItemID.Gel)); } }
+	public class Grub : ModNPC { public override string Texture => "FullTest/Things/Spark"; public override void SetDefaults() { NPC.width = 10; NPC.height = 10; NPC.lifeMax = 20; NPC.aiStyle = 1; } public override void ModifyNPCLoot(NPCLoot npcLoot) { npcLoot.Add(ItemDropRule.ByCondition(new Only(() => NPC.downedGolemBoss), ItemID.Gel)); npcLoot.Add(ItemDropRule.ByCondition(new Named1(info => info.npc.ai[3] == 5f), ItemID.Amber)); } public override void BossLoot(ref int potionType) { potionType = ItemID.GreaterHealingPotion; } }
+	/// What is in a bag, what a new character has, what a boss leaves to heal with.
+	public static class Rules1 { public static void AddMore(this ILoot loot, int how) { LeadingConditionRule r = new LeadingConditionRule(new Only(() => NPC.downedGolemBoss)); switch (how) { case 1: r.Add1(ItemID.Gel, 7); break; default: r.Add1(ItemID.Wood, 9); break; } r.OnFailedConditions(new CommonDrop(ItemID.Torch, 1, 4, 4)); loot.Add(r); } static void Add1(this LeadingConditionRule r, int item, int n) { r.OnSuccess(ItemDropRule.Common(item, 1, n, n)); } }
+	public class Pouch : ModItem
+	{
+		static Mod other; public override void Load() { ModLoader.TryGetMod("Nobody", out other); }
+		public override string Texture => "FullTest/Things/Lash"; public override void SetDefaults() { Item.width = 20; Item.height = 20; Item.maxStack = 99; } public override bool CanRightClick() => true;
+		public override void ModifyItemLoot(ItemLoot loot)
+		{
+			int[] some = new int[3] { ItemID.CopperBar, ItemID.TinBar, 0 }; some[2] = ModContent.ItemType<Snack>(); loot.Add(ItemDropRule.OneFromOptions(1, some)); loot.AddMore(1); loot.Add(ItemDropRule.CoinsBasedOnNPCValue(NPCID.KingSlime));
+			loot.Add(ItemDropRule.ByCondition(new Named1(info => info.player.statLife == 7), ItemID.Ruby)); if (other != null) loot.Add(ItemDropRule.Common(other.Version.Major)); if (other == null) loot.Add(ItemDropRule.Common(ItemID.Bomb, 1, 2, 2));
+		}
+	}
+	public class Named1 : IItemDropRuleCondition { readonly Func<DropAttemptInfo, bool> so; public Named1(Func<DropAttemptInfo, bool> f) { so = f; } public bool CanDrop(DropAttemptInfo info) => so(info); public bool CanShowItemDropInUI() => true; public string GetConditionDescription() => null; }
+	public class Given : ModPlayer { public override IEnumerable<Item> AddStartingItems(bool mediumCoreDeath) { if (!mediumCoreDeath) { yield return new Item(ModContent.ItemType<Pouch>(), 2); } } }
+	public class OtherBags : GlobalItem
+	{
+		static IItemDropRule Blades(ItemLoot loot) { foreach (var r in loot.Get(false)) if (r is OneFromOptionsNotScaledWithLuckDropRule o) for (int i = 0; i < o.dropIds.Length; i++) if (o.dropIds[i] == 2585) return r; return null; }
+		public override void ModifyItemLoot(Item item, ItemLoot loot) { switch (item.type) { case ItemID.KingSlimeBossBag: loot.Remove(Blades(loot)); loot.Add(ItemDropRule.Common(ItemID.Emerald, 1, 5, 5)); break; } }
+	}
 }

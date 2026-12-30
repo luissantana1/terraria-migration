@@ -30,7 +30,7 @@ partial class Translation
 			case SpecialType.System_UInt32: return "u32"; case SpecialType.System_Int64: return "i64"; case SpecialType.System_UInt64: return "u64"; case SpecialType.System_Single: return "f32"; case SpecialType.System_Double: return "f64"; case SpecialType.System_Void: return "()";
 		}
 		if (t is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } n) return "Option<" + Type(n.TypeArguments[0], at) + ">";
-		return t.ToDisplayString() switch { "Microsoft.Xna.Framework.Vector2" => "V2", "Terraria.Player" => "Player", "Terraria.NPC" => "Npc", "Terraria.Projectile" => "Projectile", "Terraria.Dust" => "Dust", "Terraria.NPC.HitInfo" or "Terraria.Player.HurtInfo" => "Hit", var s => MoreType(t, at) ?? throw new Unknown(at, "the type " + s) };
+		return t.ToDisplayString() switch { "Microsoft.Xna.Framework.Vector2" => "V2", "Terraria.Player" => "Player", "Terraria.NPC" => "Npc", "Terraria.Projectile" => "Projectile", "Terraria.Dust" => "Dust", "Terraria.NPC.HitInfo" or "Terraria.Player.HurtInfo" => "Hit", "Terraria.GameContent.ItemDropRules.DropAttemptInfo" => "Falls", var s => MoreType(t, at) ?? throw new Unknown(at, "the type " + s) };
 	}
 	static bool Nothing(ITypeSymbol t) => t.Name is "IEntitySource" or "PlayerDeathReason" || t.Name == "DamageClass" || t.AllInterfaces.Any(i => i.Name == "IEntitySource");
 	static bool Float(ITypeSymbol t) => t?.SpecialType is SpecialType.System_Single or SpecialType.System_Double;
@@ -183,6 +183,7 @@ partial class Translation
 		}
 		if (o is IObjectCreationOperation { Type.Name: "StatModifier" } mods) return mods.Arguments.Length == 0 ? "1.0f32" : string.Join(" * ", mods.Arguments.OrderBy(x => x.Parameter.Ordinal).Take(2).Select(x => $"({E(x.Value)})")) is { } product ? $"({product})" : null;
 		if (o is IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } kinds && (kinds.LeftOperand.Type?.Name == "DamageClass" || Bare(kinds.LeftOperand).Type?.Name == "DamageClass")) return Bare(kinds.LeftOperand) is IMemberReferenceOperation { Member.Name: "DamageType", Instance: { } whose } && Thing(whose.Type) is "Projectile" or "Item" && (Value(kinds.RightOperand) as Named)?.Key is "Melee" or "Ranged" or "Magic" ? $"({E(((IMemberReferenceOperation)Bare(kinds.LeftOperand)).Instance)}.is({Thing(((IMemberReferenceOperation)Bare(kinds.LeftOperand)).Instance.Type).ToLowerInvariant()}::{((Named)Value(kinds.RightOperand)).Key.ToUpperInvariant()}) == {(kinds.OperatorKind == BinaryOperatorKind.Equals ? "true" : "false")})" : throw new Unknown(o, "a comparison of kinds of damage");
+		if (o.Type?.SpecialType == SpecialType.System_Boolean && Settled(o) is { } settledSo) return settledSo ? "true" : "false";
 		if (o.ConstantValue.HasValue && o.Type != null && o.ConstantValue.Value != null) return Literal(o.ConstantValue.Value, o.Type, o);
 		if (inside?.Name == "SpawnChance" && o is IMemberReferenceOperation { Member.Name: "type", Instance: IPropertyReferenceOperation { Property.Name: "NPC" } } && Names.TryGetValue(Who, out string born)) return Number("NPC", born);
 		if (o is IMemberReferenceOperation { Member: var other }) Ours(other, o); if (MoreValue(o) is { } more) return more;
@@ -215,6 +216,7 @@ partial class Translation
 			case IFieldReferenceOperation { Instance: null } f when Full(f.Field).StartsWith("Terraria.Main."): return OfWorld(f.Field.Name, f.Type, o);
 			case IFieldReferenceOperation { Field: { Name: "X" or "Y", ContainingType.Name: "Vector2" } } v: return $"({E(v.Instance)}).{(v.Field.Name == "X" ? 0 : 1)}";
 			case IMemberReferenceOperation { Member: { ContainingType.Name: "HitModifiers" or "HurtModifiers", Name: "HitDirection" or "PvP" or "Dodgeable" or "SuperArmor" or "CooldownCounter" } } hd: return hd.Member.Name switch { "HitDirection" => E(hd.Instance) + ".direction", "PvP" or "SuperArmor" => "false", "Dodgeable" => "true", _ => E(hd.Instance) + ".cooldown" }; case IMemberReferenceOperation { Member.ContainingType.Name: "HitInfo" or "HurtInfo" } h: return E(h.Instance) + "." + (h.Member.Name switch { "Damage" => "damage", "SourceDamage" => "before()", "Knockback" => "knock_back", "Crit" => "crit", "HitDirection" => "direction", "PvP" => "pvp", "CooldownCounter" => "cooldown", "Cancelled" => "cancel", _ => throw new Unknown(o, "this of a blow") });
+			case IFieldReferenceOperation { Field: { ContainingType.Name: "DropAttemptInfo", Name: "npc" or "player" } } da: return E(da.Instance) + "." + da.Field.Name; case IFieldReferenceOperation { Field: { ContainingType.Name: "DropAttemptInfo", Name: "IsExpertMode" or "IsMasterMode" } } dm: return dm.Field.Name == "IsExpertMode" ? Is("EXPERT") : Is("MASTER");
 			case IFieldReferenceOperation { Field.ContainingType.Name: "NPCSpawnInfo" } s: return s.Field.Name switch { "Player" => "player_", "SpawnTileX" => "x_", "SpawnTileY" => "y_", _ => SpawnInfo(s.Field.Name) ?? throw new Unknown(o, "this of a place where something appears") };
 			case IPropertyReferenceOperation p:
 				string full = Full(p.Property);
@@ -397,6 +399,7 @@ partial class Translation
 			// An event of the mod for other mods, which nobody listens to.
 			case IConditionalOperation { Condition: IBinaryOperation { OperatorKind: BinaryOperatorKind.NotEquals } full } none when Bare(full.LeftOperand) is IEventReferenceOperation { Event: { IsStatic: true, DeclaringSyntaxReferences.Length: > 0 } heard } && !C.SyntaxTrees.Any(t => t.GetText().ToString().Contains(heard.Name + " +=")): return none.WhenFalse == null ? "" : S(none.WhenFalse);
 			case IThrowOperation thrown when thrown.Type == null: return "panic!(\"the mod's own mistake\");\n";
+			case IConditionalOperation c when Settled(c.Condition) is { } known: return known ? S(c.WhenTrue) : c.WhenFalse == null ? "" : S(c.WhenFalse);
 			case IConditionalOperation c: return $"if {E(c.Condition)} {Block(c.WhenTrue)}{(c.WhenFalse != null ? " else " + Block(c.WhenFalse) : "")}\n";
 			case IReturnOperation r when leave != null: return r.ReturnedValue == null ? $"break {leave};\n" : r.ReturnedValue.Type?.SpecialType == SpecialType.System_Void ? Do(r.ReturnedValue) + $"break {leave};\n" : $"break {leave} {E(r.ReturnedValue)};\n";
 			case IReturnOperation r: return r.ReturnedValue == null ? "return;\n" : r.ReturnedValue.Type?.SpecialType == SpecialType.System_Void ? Do(r.ReturnedValue) + "return;\n" : "return " + E(r.ReturnedValue) + ";\n";

@@ -148,7 +148,12 @@ public static class ModHooks
 	/// How a townsperson of a mod attacks. Whole: damage, pause, more pause, what it throws, when. Part: knock-back, speed, how much higher it aims, how wide.
 	public static extern int TownWhole(NPC npc, int what, int vanilla);
 	public static extern float TownPart(NPC npc, int what, float vanilla);
-	public static extern bool Marked(int mark);
+	public static extern bool Marked(int mark, NPC npc, Player player);
+	/// Around vanilla's opening of a bag: what mods take out of it and what they add.
+	public static extern void EnterBag(Item bag);
+	public static extern void LeaveBag(Item bag, Player player, bool opened);
+	public static extern bool KeptOut(int item);
+	public static extern int BossPotion(NPC npc, int vanilla);
 	public static GameContent.ItemDropRules.IItemDropRuleCondition WhenMarked(int mark) => new Mark { mark = mark };
 	// 14c-3c: objects that hold something, doors, banners.
 	/// The whole object of a mod at this place stands as the one of vanilla it is like until `LeaveObject`; -1: it is none.
@@ -185,7 +190,7 @@ public static class ModHooks
 public class Mark : GameContent.ItemDropRules.IItemDropRuleCondition
 {
 	public int mark;
-	public bool CanDrop(GameContent.ItemDropRules.DropAttemptInfo info) => ModHooks.Marked(mark);
+	public bool CanDrop(GameContent.ItemDropRules.DropAttemptInfo info) => ModHooks.Marked(mark, info.npc, info.player);
 	public bool CanShowItemDropInUI() => true;
 	public string GetConditionDescription() => null;
 }

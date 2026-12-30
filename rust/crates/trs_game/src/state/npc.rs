@@ -77892,7 +77892,7 @@ pub fn do_death_events_drop_boss_potions_and_hearts<'a>(g: &'a Gen, this: &Ref<n
         i32_f64((this.position.get().y as f64)),
         this.width.get(),
         this.height.get(),
-        num,
+        crate::mods::boss_potion(g, this.clone(), num),
         stack,
         false,
         0i32,

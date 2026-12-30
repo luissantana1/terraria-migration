@@ -2206,6 +2206,15 @@ pub fn world(g: &Game, field: i32, new: Option<f64>) -> Found {
         numbers::world::MECH_QUEEN => of!(new, g.npc.mech_queen),
         numbers::world::CRIMSON_BOSS => of!(new, g.npc.crimson_boss),
         numbers::world::DEERCLOPS_BOSS => of!(new, g.npc.deerclops_boss),
+        numbers::world::LUNAR_APOCALYPSE_IS_UP => of!(new, g.npc.lunar_apocalypse_is_up),
+        numbers::world::WAVE_NUMBER => of!(new, g.npc.wave_number),
+        numbers::world::ORE_COPPER => of!(new, g.world_gen_saved_ore_tiers.copper),
+        numbers::world::ORE_IRON => of!(new, g.world_gen_saved_ore_tiers.iron),
+        numbers::world::ORE_SILVER => of!(new, g.world_gen_saved_ore_tiers.silver),
+        numbers::world::ORE_GOLD => of!(new, g.world_gen_saved_ore_tiers.gold),
+        numbers::world::ORE_COBALT => of!(new, g.world_gen_saved_ore_tiers.cobalt),
+        numbers::world::ORE_MYTHRIL => of!(new, g.world_gen_saved_ore_tiers.mythril),
+        numbers::world::ORE_ADAMANTITE => of!(new, g.world_gen_saved_ore_tiers.adamantite),
         _ => return None,
     })
 }

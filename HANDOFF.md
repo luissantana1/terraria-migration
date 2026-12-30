@@ -1,4 +1,4 @@
-# Handoff: project state (2026-12-29)
+# Handoff: project state (2026-12-30)
 
 ## Start here
 
@@ -13,11 +13,17 @@ Calamity stops ("a List that is null", its list of minibosses with a life bar).
 **The last thing done:** **Cheat Sheet** works (2026-12-30): its bar of buttons (key K), item, creature and recipe browsers, clear, extra accessories, vacuum, butcher, teleports, spawn rate, minions,
 light hack, god mode and its settings, clicked through by script (`tools/capture/mods-cheats.script`); the user still has to play it. Mods with a window class of their own run whole now too
 (`AsWhole`). New for such mods: hooks for spawning, being hurt, what is worn and what an NPC leaves; files and JSON kept with the character; a light for every place (`light` in `Show`).
-Not done: its paint tools (the button opens their window, but they change no tile) with their online sharing, and its multiplayer part. `made` is 12.
+Not done: its paint tools (the button opens their window, but they change no tile) with their online sharing, and its multiplayer part.
 
-**What Calamity still leaves out (looked at, not built, 2026-12-30):** the largest gaps a player notices are two hooks the port does not call: `AddStartingItems` (a new character's starter bag) and
-`ModifyItemLoot` (what is in it, in 20 bags and crates, and its changes of vanilla's bags). Then tooltips (185), `ModSceneEffect` (music, 56), the mod's life bars (57), right click on its furniture (about 115), `SaveData`/`LoadData` (38),
-tile entities (23), and 47 recipes that should have to be learned.
+**Cheat Sheet's search, and what Calamity gives (2026-12-30, not yet played by the user):** typing in the search box took 1 to 5 seconds a letter and takes 0.02 to 0.07 now
+(`kit/Core.cs`: things were taken out of a list one at a time). Calamity: a new character has the starter bag; bags, crates and boss bags open; its changes of vanilla's bags and bosses,
+potions of bosses, 112 more recipes; the Sulphurous Sea and the four layers of the Abyss are known. The translator goes through what says what falls step by step (`mod-translator/src/Loot.cs`);
+the game got `from`, `one_of`, `least_one`, `coins_of`, `[[start]]` and `[[potion]]` in `drops.toml` (`docs/MODS.md`) and the hook `world_drops`. Check: `trs_game/tests/mods_loot.rs` with Calamity,
+`mods_full.rs` with our own mod. `made` is 13: installed mods have to be translated again.
+
+**What Calamity still leaves out:** in drops: what falls only in worlds with a secret seed, Ancient Bone Dust from every skeleton, what the Bucket Zombie shares with other zombies, two recipes made beside
+Shimmer; creatures' "one of several" weapons each fall by themselves (as often, but without the one that is sure). Then tooltips (185), `ModSceneEffect` (music, 56), the mod's life bars (57), right click on its furniture (about 115),
+`SaveData`/`LoadData` (38), tile entities (23), and 47 recipes that should have to be learned.
 
 **Before that:** mods whose windows are made of the game's own window parts (`Terraria.UI`) work, first **Recipe Browser** (2026-12-29): all its pages, search, tooltips,
 favourites, craft paths, creatures' drops, its 3 keys and 5 settings (clicked through by script; the user still has to play it). They are run whole as Point Shop is; the parts are our own

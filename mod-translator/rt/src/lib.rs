@@ -66,6 +66,22 @@ pub fn next_float() -> f32 { next_double() as f32 }
 pub fn unit(start: f32, range: f32) -> V2 { angled(start + range * next_float()) }
 pub fn circular(w: f32, h: f32) -> V2 { let v = unit(0.0, std::f32::consts::TAU) * V2(w, h); v * next_float() }
 
+/// Whether something falls in the pumpkin or the frost moon: the later the wave, the more often.
+pub fn moon_gate(player: i32, frost: bool) -> bool {
+    if of_world(if frost { world::SNOW_MOON } else { world::PUMPKIN_MOON }) == 0.0 { return false }
+    let expert = of_world(world::EXPERT) != 0.0; let wave = of_world(world::WAVE_NUMBER) as i32 + if expert { 5 } else { 0 };
+    let of = (((if frost { 28 } else { 24 }) - wave) as f64 / 2.5) as i32 - if !expert { 0 } else if frost { 2 } else { 1 };
+    roll_luck(player, of.max(1)) == 0
+}
+/// `Player.RollLuck`.
+pub fn roll_luck(p: i32, of: i32) -> i32 {
+    let luck = if p < 0 { 0.0 } else { Player(p).exact(player::LUCK) as f32 };
+    if luck > 0.0 && next_float() < luck { let least = of / 2; return random_below((least + random_below((of - least).max(1))).max(1)) }
+    if luck < 0.0 && next_float() < -luck { return random_below((of + random_below(of.max(1))).max(1)) }
+    random_below(of.max(1))
+}
+/// Whom a drop falls from and to (`DropAttemptInfo`).
+#[derive(Clone, Copy)] pub struct Falls { pub npc: Npc, pub player: Player }
 /// A blow, as `NPC.HitInfo` and `Player.HurtInfo` say it.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Hit { pub damage: i32, pub knock_back: f32, pub crit: bool, pub direction: i32, pub pvp: bool, pub source: i32, pub cooldown: i32, pub cancel: bool }

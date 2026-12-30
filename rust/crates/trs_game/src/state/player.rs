@@ -44855,7 +44855,7 @@ pub fn quick_spawn_item_i_entity_source_i32_i32<'a>(
     mut item: i32,
     mut stack: i32,
 ) {
-    if (stack > 0i32) {
+    if ((stack > 0i32) && !crate::mods::kept_out(g, item)) {
         let mut item2: Ref<item::Object> = item::new(g);
         crate::given::item_set_defaults(g, &item2, item, Default::default());
         crate::given::item_prefix_i32(g, &item2, (-1i32));

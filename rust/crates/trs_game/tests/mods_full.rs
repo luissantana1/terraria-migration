@@ -161,11 +161,64 @@ fn lists_buffs_and_methods_only_named() {
         assert!(g.main.proj_pet.get().at(kind as usize).get() && g.projectile_id_sets.minion_shot.get().at(kind as usize).get());
         assert!(mods::contact(g, biter.clone()) && projectile::damage_can_deal_damage(g, &biter));
         // A drop that waits for what the mod's code says.
-        assert!(!mods::marked(g, 0));
+        let (nobody, who) = (Ref::<npc::Object>::default(), me(g));
+        assert!(!mods::marked(g, 0, nobody.clone(), who.clone()));
         g.npc.downed_golem_boss.set(true);
-        assert!(mods::marked(g, 0));
+        assert!(mods::marked(g, 0, nobody, who));
         let snack = g.mods.loaded.items().find(|(_, i)| i.key == "full_test:snack").unwrap();
         assert_eq!((snack.1.frames, snack.1.hold), ([3, 5, 0], [-5, 2]));
         assert!(g.item_id_sets.item_no_gravity.get().at(snack.0 as usize).get());
+    });
+}
+
+#[test]
+fn what_is_in_a_bag() {
+    full("bag", |g| {
+        let pouch = number(g, What::Item, "pouch");
+        let (c, p) = (&g.mods.loaded.content, me(g));
+        assert_eq!(c.starts, [(pouch, 2)]);
+        assert_eq!(c.potions.get(&number(g, What::Npc, "grub")), Some(&499));
+        let inv = p.inventory.get();
+        (0..inv.len() as usize).for_each(|n| inv.at(n).set(trs_game::state::item::new(g)));
+        // Everything that came into the other places or lies on the ground, by kind; and it is gone.
+        let lying = |g: &Game| {
+            let mut all = std::collections::BTreeMap::new();
+            let ground = (0..400).map(|n| g.main.item.get().at(n).get().inner.get());
+            for i in ground.chain((0..inv.len() as usize).filter(|n| *n != 10).map(|n| inv.at(n).get())) {
+                if i.type_.get() > 0 && i.stack.get() > 0 {
+                    *all.entry(i.type_.get()).or_insert(0) += i.stack.get();
+                    trs_game::state::item::turn_to_air(g, &i);
+                }
+            }
+            all
+        };
+        let hold = |g: &Game, kind: i32, n: i32| {
+            trs_game::given::item_set_defaults(g, &inv.at(10).get(), kind, Default::default());
+            inv.at(10).get().stack.set(n);
+            g.main.mouse_right.set(true);
+            g.main.mouse_right_release.set(true);
+        };
+        lying(g);
+        hold(g, pouch, 2);
+        trs_game::state::item_slot::right_click(g, inv.clone(), 0, 10);
+        let got = lying(g);
+        println!("{got:?}");
+        assert_eq!(inv.at(10).get().stack.get(), 1);
+        assert_eq!([20, 703, number(g, What::Item, "snack")].iter().filter(|k| got.contains_key(k)).count(), 1);
+        assert_eq!((got.get(&8), got.get(&23), got.get(&178), got.get(&166)), (Some(&4), None, None, Some(&2)));
+        assert!([71, 72, 73].iter().any(|c| got.contains_key(c)));
+        g.npc.downed_golem_boss.set(true);
+        p.stat_life.set(7);
+        g.main.mouse_right_release.set(true);
+        trs_game::state::item_slot::right_click(g, inv.clone(), 0, 10);
+        let got = lying(g);
+        assert_eq!((got.get(&8), got.get(&23), got.get(&178), inv.at(10).get().type_.get()), (None, Some(&7), Some(&1), 0));
+        // One of vanilla's, without what the mod takes out of it.
+        for _ in 0..8 {
+            hold(g, 3318, 1);
+            trs_game::state::item_slot::right_click(g, inv.clone(), 0, 10);
+            let got = lying(g);
+            assert!(got.get(&179) == Some(&5) && got.len() > 1 && !got.contains_key(&2585), "{got:?}");
+        }
     });
 }
