@@ -139,6 +139,39 @@ macro_rules! values {
     }};
 }
 
+/// The plain values of so many things at once, in the order of `numbers` without the lists (`lately` in `rust/mods/api` reads them; it must be what `value` says).
+pub fn block(g: &Game, kind: i32, first: i32, count: i32, mut put: impl FnMut(&[f64])) -> Result<(), String> {
+    macro_rules! plain {
+        ($o:ident, $kind:expr; $($f:ident)*; $($after:ident)*) => {{
+            let (at, speed) = ($o.position.get(), $o.velocity.get());
+            put(&[at.x as f64, at.y as f64, speed.x as f64, speed.y as f64, $o.width.get().out(), $o.height.get().out(), $o.active.get().out(), $kind, $($o.$f.get().out(),)* $($o.$after.get().out()),*])
+        }};
+    }
+    for slot in first..first.saturating_add(count) {
+        match kind {
+            what::NPC => {
+                let o = an_npc(g, slot)?;
+                plain!(o, super::npc_kind(g, &o) as f64; direction target life life_max damage defense rotation scale alpha knock_back_resist life_regen;
+                    sprite_direction friendly town_npc boss no_gravity no_tile_collide net_update);
+            }
+            what::PROJECTILE => {
+                let o = a_projectile(g, slot)?;
+                plain!(o, o.type_.get() as f64; direction owner damage knock_back rotation scale alpha time_left penetrate light tile_collide frame frame_counter;
+                    sprite_direction extra_updates net_update friendly hostile hide);
+            }
+            what::WORLD => {
+                let mut all = [0.0; numbers::world::WINDY as usize + 1];
+                for f in 0..all.len() {
+                    all[f] = value(g, kind, 0, f as i32, None)?;
+                }
+                put(&all);
+            }
+            _ => return Err(format!("nothing with plain values is called by the number {kind}")),
+        }
+    }
+    Ok(())
+}
+
 /// Reads a value, after writing it when there is `new`.
 pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Result<f64, String> {
     let fixed = |name: &str| if new.is_some() { Err(format!("{name} cannot be changed")) } else { Ok(()) };

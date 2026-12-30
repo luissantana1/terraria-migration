@@ -15,10 +15,11 @@ use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::time::Duration;
 use terraria_rs::item::modded::DrawnWhat;
 use trs_worldgen::vals::Vector2;
-use wasmtime::{AsContextMut, Caller, Config, Engine, ExternType, Instance, Linker, Store, StoreLimits, StoreLimitsBuilder, TypedFunc, ValType, WasmParams, WasmResults};
+use wasmtime::{AsContextMut, Caller, Config, Engine, ExternType, Instance, Linker, Memory, Store, StoreLimits, StoreLimitsBuilder, TypedFunc, ValType, WasmParams, WasmResults};
 
 /// The clock that ends a call which does not come back: after a second.
 const BEAT: Duration = Duration::from_millis(10);
@@ -34,6 +35,8 @@ pub static TRIAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// Of one mod. More is refused, as on a computer that has no more.
 const MEMORY: usize = 256 << 20;
 
+/// How often the clock has struck: asking the system for the time at every call costs more than many a call.
+static BEATS: AtomicU64 = AtomicU64::new(0);
 /// One for all mods, with its clock; both start with the first mod that has code.
 fn engine() -> Result<&'static Engine, String> {
     static ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
@@ -44,6 +47,7 @@ fn engine() -> Result<&'static Engine, String> {
         let beat = engine.clone();
         std::thread::Builder::new().name("mods' clock".into()).spawn(move || loop {
             std::thread::sleep(BEAT);
+            BEATS.fetch_add(1, Relaxed);
             beat.increment_epoch();
         }).map_err(|e| e.to_string())?;
         Ok(engine)
@@ -116,12 +120,26 @@ const HANGS_COUNT: u32 = 34;
 struct Now {
     /// Null while no hook runs.
     game: *const Game,
-    /// When the call that runs now has to be done.
-    until: Option<Instant>,
+    /// When the call that runs now has to be done, in `BEATS`.
+    until: Option<u64>,
     /// The mod's name.
     of: String,
     shared: Rc<Shared>,
     limits: StoreLimits,
+    memory: Option<Memory>,
+    /// Where the module wants it counted up when what it has read may be old (`block`); 0: nowhere yet.
+    counts: usize,
+}
+/// What the module has read before may have changed.
+fn old_now(c: &mut impl AsContextMut<Data = Now>) {
+    let mut c = c.as_context_mut();
+    let (Some(m), at) = (c.data().memory, c.data().counts) else { return };
+    if at != 0 {
+        if let Some(n) = m.data_mut(&mut c).get_mut(at..at + 4).and_then(|b| b.try_into().ok()).map(|b: &mut [u8; 4]| b) {
+            // 0 stands for never.
+            *n = u32::from_le_bytes(*n).checked_add(1).unwrap_or(1).to_le_bytes();
+        }
+    }
 }
 
 impl Now {
@@ -143,14 +161,17 @@ fn waiting_in<R>(c: &mut Caller<'_, Now>, f: impl FnOnce(&Game) -> Result<R, Str
         }
     }
     let (shared, game) = (c.data().shared.clone(), c.data().game()? as *const Game);
-    let _back = Back(shared.clone(), shared.inside.replace((&raw mut *c).cast()));
-    // SAFETY: as in `Now::game`. `c` is not used here until `_back` has put the old way in back.
-    f(unsafe { &*game }).map_err(wasmtime::Error::msg)
+    let back = Back(shared.clone(), shared.inside.replace((&raw mut *c).cast()));
+    // SAFETY: as in `Now::game`. `c` is not used here until `back` has put the old way in back.
+    let r = f(unsafe { &*game }).map_err(wasmtime::Error::msg);
+    drop(back);
+    old_now(c);
+    r
 }
 
 /// A text in the module's memory.
 fn text(c: &mut Caller<'_, Now>, at: i32, len: i32) -> Result<String, wasmtime::Error> {
-    let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+    let memory = c.data().memory.ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
     let at = at as u32 as usize;
     let b = memory.data(&*c).get(at..at.saturating_add(len.clamp(0, 4096) as usize)).ok_or_else(|| wasmtime::Error::msg("a text outside the memory"))?;
     Ok(String::from_utf8_lossy(b).into_owned())
@@ -158,14 +179,14 @@ fn text(c: &mut Caller<'_, Now>, at: i32, len: i32) -> Result<String, wasmtime::
 
 /// Any bytes of the module's memory; at most a message's worth.
 fn bytes(c: &mut Caller<'_, Now>, at: i32, len: i32) -> Result<Vec<u8>, wasmtime::Error> {
-    let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+    let memory = c.data().memory.ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
     let (at, len) = (at as u32 as usize, len as u32 as usize);
     let b = memory.data(&*c).get(at..at.saturating_add(len)).filter(|_| len <= super::wire::LONGEST);
     b.map(<[u8]>::to_vec).ok_or_else(|| wasmtime::Error::msg("bytes outside the memory, or too many"))
 }
 
 fn into(c: &mut Caller<'_, Now>, at: i32, b: &[u8]) -> Result<(), wasmtime::Error> {
-    let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+    let memory = c.data().memory.ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
     memory.write(c, at as u32 as usize, b).map_err(|_| wasmtime::Error::msg("a text outside the memory"))
 }
 fn parts<const N: usize>(c: &mut Caller<'_, Now>, at: i32) -> Result<[f32; N], wasmtime::Error> {
@@ -221,6 +242,17 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
     }
     links! {
         get |c, what: i32, slot: i32, field: i32| reach::value(c.data().game()?, what, slot, field, None).map_err(no);
+        block |c, what: i32, first: i32, count: i32, to: i32, now: i32| {
+            c.data_mut().counts = now as u32 as usize;
+            let (g, memory) = (c.data().game()? as *const Game, c.data().memory.ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?);
+            let mut left = memory.data_mut(&mut c).get_mut(to as u32 as usize..).unwrap_or_default();
+            // SAFETY: as in `Now::game`.
+            reach::block(unsafe { &*g }, what, first, count, |v| {
+                let (now, rest) = std::mem::take(&mut left).split_at_mut_checked(8 * v.len()).unwrap_or_default();
+                now.chunks_exact_mut(8).zip(v).for_each(|(b, v)| b.copy_from_slice(&v.to_le_bytes()));
+                left = rest;
+            }).map_err(no)
+        };
         set |c, what: i32, slot: i32, field: i32, v: f64| reach::value(c.data().game()?, what, slot, field, Some(v)).map(drop).map_err(no);
         part |c, what: i32, slot: i32, list: i32, i: i32| reach::part(c.data().game()?, what, slot, list, i, None).map_err(no);
         set_part |c, what: i32, slot: i32, list: i32, i: i32, v: f64| reach::part(c.data().game()?, what, slot, list, i, Some(v)).map(drop).map_err(no);
@@ -302,7 +334,7 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
             let all = super::settings::list(c.data().game()?, &name).map_err(no)?;
             let b: Vec<u8> = all.iter().take(most.max(0) as usize).flat_map(|n| n.to_le_bytes()).collect();
-            let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+            let memory = c.data().memory.ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
             memory.write(&mut c, to as u32 as usize, &b).map_err(|_| wasmtime::Error::msg("a list outside the memory"))?;
             wasmtime::Result::Ok(all.len() as i32)
         };
@@ -319,7 +351,7 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         };
         heard |c, at: i32, most: i32| {
             let b = c.data().game()?.mods.heard.borrow().clone();
-            let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+            let memory = c.data().memory.ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
             let n = b.len().min(most.max(0) as usize);
             memory.write(&mut c, at as u32 as usize, &b[..n]).map_err(|_| wasmtime::Error::msg("a text outside the memory"))?;
             wasmtime::Result::Ok(b.len() as i32)
@@ -451,7 +483,7 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         };
         called |c, what: i32, kind: i32, inner: i32, at: i32, most: i32| {
             let name = reach::called(c.data().game()?, what, kind, inner != 0).map_err(no)?;
-            let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+            let memory = c.data().memory.ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
             memory.write(&mut c, at as u32 as usize, &name.as_bytes()[..name.len().min(most.max(0) as usize)]).map_err(|_| wasmtime::Error::msg("a text outside the memory"))?;
             wasmtime::Result::Ok(name.len() as i32)
         };
@@ -695,10 +727,12 @@ impl Code {
     pub fn start(&self, of: &str, exports: &[Export]) -> Result<Vec<(Of, Option<i32>, Rc<dyn Hooks>)>, String> {
         let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false), awake: RefCell::default(), failures: Cell::new(0) });
         let limits = StoreLimitsBuilder::new().memory_size(MEMORY).build();
-        let mut store = Store::new(engine()?, Now { game: std::ptr::null(), until: None, of: of.to_string(), shared: shared.clone(), limits });
+        let mut store = Store::new(engine()?, Now { game: std::ptr::null(), until: None, of: of.to_string(), shared: shared.clone(), limits, memory: None, counts: 0 });
         store.limiter(|n| &mut n.limits);
         store.set_epoch_deadline(LONGEST_BEATS);
         let instance = linker().and_then(|l| l.instantiate(&mut store, &self.0)).map_err(said)?;
+        let memory = instance.get_memory(&mut store, "memory");
+        store.data_mut().memory = memory;
         // What a library of Rust has to do first, if anything.
         if let Ok(f) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
             f.call(&mut store, ()).map_err(said)?;
@@ -746,17 +780,17 @@ impl Module {
             return None;
         }
         fn run<P: WasmParams, R: WasmResults>(mut c: impl AsContextMut<Data = Now>, beats: u64, g: &Game, f: &TypedFunc<P, R>, with: P) -> Result<R, wasmtime::Error> {
-            let until = Instant::now() + BEAT * beats as u32;
+            let until = BEATS.load(Relaxed) + beats;
             c.as_context_mut().set_epoch_deadline(beats);
             let before = std::mem::replace(&mut c.as_context_mut().data_mut().game, g);
             let outer = std::mem::replace(&mut c.as_context_mut().data_mut().until, Some(until));
+            old_now(&mut c);
             let r = f.call(c.as_context_mut(), with);
             c.as_context_mut().data_mut().game = before;
             c.as_context_mut().data_mut().until = outer;
             // The call this one was made in has the time that is left of its own, not of this one's.
             if let Some(outer) = outer {
-                let left = outer.saturating_duration_since(Instant::now());
-                c.as_context_mut().set_epoch_deadline((left.as_millis() / BEAT.as_millis()).max(1) as u64);
+                c.as_context_mut().set_epoch_deadline(outer.saturating_sub(BEATS.load(Relaxed)).max(1));
             }
             r
         }
@@ -778,7 +812,10 @@ impl Module {
             // SAFETY: set by `waiting`, which holds the caller for as long as this is set and does not touch it meanwhile.
             run(unsafe { &mut *inside }, beats, g, f, with)
         };
-        g.mods.share.end(&self.of, began);
+        g.mods.share.end(place, || {
+            let known = self.calls.known.iter().find(|k| Some(k.0) == place.checked_sub(&raw const self.calls as usize));
+            (self.of.clone(), known.map_or("a command", |k| k.1.as_str()).to_string())
+        }, began);
         went.map_err(|e| {
             // Itself, called by itself, may have failed first.
             if self.shared.off.get() || self.is_lame(g, place) {

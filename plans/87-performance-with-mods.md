@@ -1,0 +1,38 @@
+# Plan 87: performance with heavy mods
+
+Asked for by the user on 2026-12-30. The aim is a heavy load of mods (Calamity), not vanilla, which has room to spare.
+
+## Where the time goes (measured 2026-12-30, the user's mods, 900 ticks; a tick may take 16.7 ms)
+
+- The window needs about 4 ms a frame in a forest, a fight and a cave, about 5 ms in the fight with the mods: not the limit.
+- The game without mods: 0.2 ms a tick when quiet, 3.4 ms with 200 NPCs and 1,000 shots.
+- With the mods the crowd took about 48 ms, 36 of them in Calamity. Homing shots look at all 200 NPCs each, and every value they read was a call into the game: about 1.7 million a tick.
+
+## Round 1 (done)
+
+1. **Values come together and are kept** (`lately` in `rust/mods/api/src/lib.rs`, `block` in `mods/reach.rs`): the second question about an NPC, a shot or the world brings all its plain values, the fifth
+   NPC asked about brings all NPCs. They are asked for anew once the game has run or the thing was changed, so a mod reads what it read before.
+2. **Mods are built for speed** (`opt-level = 3` for all; before, only those that run whole). Calamity's module: 27.5 MB instead of 24.6.
+3. **Less work at each call into a mod**: its time is booked by number instead of by name, and the time limit counts the clock's beats instead of asking the system for the time.
+4. `trs_host --ticks` lists the 20 dearest functions of mods (`[FUNCTION]`).
+
+| `trs_host --ticks 900 --crowd` | Before | After | Calamity alone |
+|---|---|---|---|
+| 200 NPCs, 1,000 shots | 48.2 ms | 37.0 ms | 35.8 to 23.7 |
+| 100 NPCs | 8.6 ms | 7.9 ms | 4.9 to 4.2 |
+| quiet | 3.6 ms | 3.2 ms | 1.4 to 1.0 |
+
+"Before" is the installed Calamity on the new game. One run each; single runs differ by some percent.
+
+**Is it the same game?** Calamity built with `--features tmod_rt/check` asks for every kept value again and stops at a difference: none in 900 ticks with the crowd. Before and after make the same number
+of calls, the player ends in the same place, and the same seven functions fail (they failed before). Without mods the fingerprint of what is sent is equal. With Calamity that fingerprint differs from run
+to run even with the same build, so it says nothing there. `mods_wasm.rs` compares the values that come together with those one by one.
+
+**Installed mods gain only after they are translated again** (`made` is 15). Until then they run as before.
+
+## Not done
+
+- The crowd still takes more than twice the time a tick has. It is a load for measuring, far more than a usual fight.
+- The first tick in a world with the mods takes about a second (`player_enter` of Calamity, Cheat Sheet and Recipe Browser).
+- `projectile_all_pre_ai` and `_post_ai` are called for every shot (about 1.5 ms each in the crowd), the homing shots still take 5 ms.
+- Vanilla's own list of ideas is in `77-step-12-threads.md` (O1 to O17).

@@ -495,3 +495,31 @@ fn equipment_with_a_mistake_keeps_the_mod_out() {
         std::fs::remove_dir_all(d).unwrap();
     }
 }
+
+/// The plain values that come together (`lately` in `rust/mods/api` puts them back by their numbers) are those that come one by one.
+#[test]
+fn plain_values_together_are_those_one_by_one() {
+    use mods::reach::{self, numbers};
+    use numbers::what;
+    game("together", |g| {
+        let (n, p) = (g.main.npc.get().at(3).get(), g.main.projectile.get().at(7).get());
+        // Each value another, as far as it can.
+        for (what, slot, last) in [(what::NPC, 3, numbers::npc::NET_UPDATE), (what::PROJECTILE, 7, numbers::projectile::HIDE)] {
+            for f in (0..=last).filter(|f| *f != numbers::npc::KIND) {
+                reach::value(g, what, slot, f, Some((f * 3 % 50) as f64 + 0.5 * (f % 3) as f64)).unwrap();
+            }
+        }
+        (n.type_.set(BEAST), p.type_.set(BOLT));
+        for (what, slot, last, lists) in [
+            (what::NPC, 3, numbers::npc::NET_UPDATE, numbers::npc::AI0..=numbers::npc::LOCAL3),
+            (what::PROJECTILE, 7, numbers::projectile::HIDE, numbers::projectile::AI0..=numbers::projectile::LOCAL2),
+            (what::WORLD, 0, numbers::world::WINDY, 1..=0),
+        ] {
+            let alone: Vec<f64> = (0..=last).filter(|f| !lists.contains(f)).map(|f| reach::value(g, what, slot, f, None).unwrap()).collect();
+            let mut all = vec![];
+            reach::block(g, what, slot, 1, |v| all.extend_from_slice(v)).unwrap();
+            assert_eq!(all, alone, "of {what}");
+        }
+        assert!(reach::block(g, what::NPC, 0, 202, |_| {}).is_err() && reach::block(g, what::PLAYER, 0, 1, |_| {}).is_err());
+    });
+}

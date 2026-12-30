@@ -5,4 +5,8 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+# For testing: every value that was kept is asked for again, and the mod stops when it is old.
+[features]
+check = []
+
 [workspace]

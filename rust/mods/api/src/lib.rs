@@ -84,8 +84,12 @@ pub use numbers::{act, build as building, projectile_list, npc_list, player_list
 
 #[link(wasm_import_module = "game")]
 extern "C" {
-    fn get(what: i32, slot: i32, field: i32) -> f64;
-    fn set(what: i32, slot: i32, field: i32, v: f64);
+    #[link_name = "get"]
+    fn ask(what: i32, slot: i32, field: i32) -> f64;
+    /// The plain values (`lately`) of so many things at once; `now`: where the game counts up when they may have changed.
+    fn block(what: i32, first: i32, count: i32, to: *mut f64, now: *mut u32);
+    #[link_name = "set"]
+    fn change(what: i32, slot: i32, field: i32, v: f64);
     fn solid(x: i32, y: i32) -> i32;
     fn clear_line(x: f32, y: f32, to_x: f32, to_y: f32) -> i32;
     fn random(below: i32) -> i32;
@@ -102,7 +106,7 @@ extern "C" {
     #[link_name = "part"]
     fn list_part(what: i32, slot: i32, list: i32, i: i32) -> f64;
     #[link_name = "set_part"]
-    fn put_list_part(what: i32, slot: i32, list: i32, i: i32, v: f64);
+    fn change_part(what: i32, slot: i32, list: i32, i: i32, v: f64);
     #[link_name = "act"]
     fn does(how: i32, who: i32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32) -> i64;
     #[link_name = "rising_text"]
@@ -190,6 +194,129 @@ extern "C" {
     fn kills(npc: i32) -> i32;
     fn marked_so(kind: i32, list: *const u8, len: i32) -> i32;
     fn called(what: i32, kind: i32, inner: i32, to: *mut u8, most: i32) -> i32;
+}
+
+/// What was read lately. A mod that looks at every creature for each of its shots reads the same few values a million times a tick, and each question to the
+/// game costs more than the answer. So the second question about one thing brings all its plain values (those before its lists, `AI0` to the last `LOCAL`, and those
+/// after them), and with the fifth creature that is looked at all of them come. They count until the game has run or the thing was changed.
+mod lately {
+    use super::{npc, projectile, what, world};
+    use std::cell::UnsafeCell;
+    const fn plain(lists: std::ops::Range<i32>, last: i32) -> usize {
+        (last + 1 - (lists.end - lists.start)) as usize
+    }
+    /// Where the value lies among the plain ones.
+    #[inline(always)]
+    fn place(lists: std::ops::Range<i32>, last: i32, field: i32) -> Option<usize> {
+        if field < 0 || field > last || (field >= lists.start && field < lists.end) {
+            None
+        } else {
+            Some(if field < lists.start { field } else { field - (lists.end - lists.start) } as usize)
+        }
+    }
+    const NPC_LISTS: std::ops::Range<i32> = npc::AI0..npc::LOCAL3 + 1;
+    const PROJECTILE_LISTS: std::ops::Range<i32> = projectile::AI0..projectile::LOCAL2 + 1;
+    const NPC_VALUES: usize = plain(NPC_LISTS, npc::NET_UPDATE);
+    const PROJECTILE_VALUES: usize = plain(PROJECTILE_LISTS, projectile::HIDE);
+    const WORLD_VALUES: usize = world::WINDY as usize + 1;
+    /// Creatures that are asked about one by one before all of them come.
+    const FEW: u32 = 4;
+
+    struct Kept<const N: usize, const V: usize> {
+        /// By slot: when it was asked about, and when its values came (`NOW` then).
+        asked: [u32; N],
+        came: [u32; N],
+        /// How many were asked about, and when.
+        many: (u32, u32),
+        values: [[f64; V]; N],
+    }
+    impl<const N: usize, const V: usize> Kept<N, V> {
+        const NONE: Self = Kept { asked: [0; N], came: [0; N], many: (0, 0), values: [[0.0; V]; N] };
+        #[inline(always)]
+        unsafe fn get(&mut self, w: i32, slot: usize, field: i32, at: usize, all: bool) -> f64 {
+            if self.came[slot] == NOW.0.get().read_volatile() {
+                // `--features trs_mod/check`: is it still so?
+                #[cfg(feature = "check")]
+                if super::ask(w, slot as i32, field).to_bits() != self.values[slot][at].to_bits() {
+                    panic!("value {field} of {w} {slot} is old");
+                }
+                return self.values[slot][at];
+            }
+            self.fetch(w, slot, field, at, all)
+        }
+        #[inline(never)]
+        unsafe fn fetch(&mut self, w: i32, slot: usize, field: i32, at: usize, all: bool) -> f64 {
+            let now = NOW.0.get();
+            let n = now.read_volatile();
+            if self.many.0 != n {
+                self.many = (n, 0);
+            }
+            if self.asked[slot] != n {
+                self.asked[slot] = n;
+                self.many.1 += 1;
+                if !all || self.many.1 <= FEW {
+                    return super::ask(w, slot as i32, field);
+                }
+                self.many.1 = 0;
+                super::block(w, 0, N as i32, self.values.as_mut_ptr().cast(), now);
+                self.came = [n; N];
+            } else {
+                super::block(w, slot as i32, 1, self.values[slot].as_mut_ptr(), now);
+                self.came[slot] = n;
+            }
+            self.values[slot][at]
+        }
+        fn gone(&mut self, slot: usize) {
+            (self.asked[slot], self.came[slot]) = (0, 0);
+        }
+    }
+    struct Cell<T>(UnsafeCell<T>);
+    // SAFETY: a mod has one thread, and no reference into these outlives a call here.
+    unsafe impl<T> Sync for Cell<T> {}
+    static NOW: Cell<u32> = Cell(UnsafeCell::new(1));
+    static NPC: Cell<Kept<200, NPC_VALUES>> = Cell(UnsafeCell::new(Kept::NONE));
+    static PROJECTILE: Cell<Kept<1000, PROJECTILE_VALUES>> = Cell(UnsafeCell::new(Kept::NONE));
+    static WORLD: Cell<Kept<1, WORLD_VALUES>> = Cell(UnsafeCell::new(Kept::NONE));
+
+    #[inline]
+    pub unsafe fn get(w: i32, slot: i32, field: i32) -> f64 {
+        let s = slot as u32 as usize;
+        let (npc, projectile, world) = (&mut *NPC.0.get(), &mut *PROJECTILE.0.get(), &mut *WORLD.0.get());
+        match w {
+            what::NPC if s < 200 => {
+                if let Some(at) = place(NPC_LISTS, npc::NET_UPDATE, field) {
+                    return npc.get(w, s, field, at, true);
+                }
+            }
+            what::PROJECTILE if s < 1000 => {
+                if let Some(at) = place(PROJECTILE_LISTS, projectile::HIDE, field) {
+                    return projectile.get(w, s, field, at, false);
+                }
+            }
+            what::WORLD if (field as u32 as usize) < WORLD_VALUES => return world.get(w, 0, field, field as usize, false),
+            _ => {}
+        }
+        super::ask(w, slot, field)
+    }
+    /// It was changed.
+    pub unsafe fn gone(w: i32, slot: i32) {
+        let s = slot as u32 as usize;
+        match w {
+            what::NPC if s < 200 => (*NPC.0.get()).gone(s),
+            what::PROJECTILE if s < 1000 => (*PROJECTILE.0.get()).gone(s),
+            what::WORLD => (*WORLD.0.get()).gone(0),
+            _ => {}
+        }
+    }
+}
+use lately::get;
+unsafe fn set(what: i32, slot: i32, field: i32, v: f64) {
+    change(what, slot, field, v);
+    lately::gone(what, slot);
+}
+unsafe fn put_list_part(what: i32, slot: i32, list: i32, i: i32, v: f64) {
+    change_part(what, slot, list, i, v);
+    lately::gone(what, slot);
 }
 
 macro_rules! things {

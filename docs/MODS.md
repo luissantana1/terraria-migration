@@ -119,7 +119,8 @@ belongs to a mod that is off stays in the file and is not given to the code.
 **Shaders** are GLSL with one function, `vec4 shade(vec2 at)`; `at` goes from 0 to 1. They know `size`, `camera`, `time`, `strength`, `own` (three
 numbers from the code) and, over the screen, `scene(at)`.
 
-**Loops.** A call into the game costs about 30 billionths of a second, so a hundred thousand in a tick are 3 ms. Do not look at all NPCs from every shot:
+**Loops.** A call into the game costs about 30 billionths of a second, so a hundred thousand in a tick are 3 ms. The plain values of NPCs, shots and the world
+come together and are kept until something may have changed (`lately` in `rust/mods/api`), those by `exact` numbers and lists do not. Still, do not look at all NPCs from every shot:
 `Npc::nearest` does it in one call. `tile_all_near` is called for some five thousand tiles each tick: name the tile (`tile_Campfire_near`) instead.
 
 **Every value.** Beside the named ones (`npc::LIFE`) each plain number, switch, place and list of projectiles, NPCs, players, dust and the world can be
