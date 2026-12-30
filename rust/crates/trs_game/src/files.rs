@@ -189,6 +189,7 @@ fn read_world(g: &Game, data: &Ref<file_data::Object>, file: &Str, s: Stream, _:
     }
     npc::set_world_specific_monsters_by_world_id(g);
     crate::mods::tiles::spread(g);
+    crate::mods::pylons::find(g);
 }
 
 /// `WorldFile.SaveWorld`. Vanilla lets one save run at a time; the state belongs to one thread, so there is only ever one here. An error is shown to

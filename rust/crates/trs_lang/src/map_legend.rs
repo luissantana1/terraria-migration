@@ -84,15 +84,38 @@ fn unescape(s: &str) -> Result<String, String> {
     Ok(out)
 }
 
+static LEGEND: OnceLock<Option<MapLegend>> = OnceLock::new();
+
 /// The built-in table (the generated file), parsed once. `None` when the file was absent at build time (a clean build).
 pub fn built_in() -> Option<&'static MapLegend> {
-    static LEGEND: OnceLock<Option<MapLegend>> = OnceLock::new();
-    LEGEND.get_or_init(|| if BLOB.trim().is_empty() { None } else { MapLegend::parse(BLOB).ok() }).as_ref()
+    if !tables_present() {
+        return LEGEND.get()?.as_ref();
+    }
+    LEGEND.get_or_init(|| MapLegend::parse(BLOB).ok()).as_ref()
 }
 
 /// Whether the generated table is in this build.
 pub fn tables_present() -> bool {
-    built_in().is_some()
+    !BLOB.trim().is_empty()
+}
+
+/// What `Lang.BuildMapAtlas` names the crafting stations by: (tile, option) and the item.
+const STATIONS: [(i32, i32, i32); 34] = [
+    (13, 0, 31), (17, 0, 33), (18, 0, 36), (77, 0, 221), (86, 0, 332), (94, 0, 352), (96, 0, 345), (101, 0, 354), (106, 0, 363), (114, 0, 398), (125, 0, 487), (133, 0, 524),
+    (133, 1, 1221), (134, 0, 525), (134, 1, 1220), (215, 0, 966), (217, 0, 995), (218, 0, 996), (220, 0, 998), (228, 0, 1120), (243, 0, 1430), (247, 0, 1551), (283, 0, 2172),
+    (300, 0, 2192), (301, 0, 2193), (302, 0, 2194), (303, 0, 2195), (304, 0, 2196), (305, 0, 2197), (306, 0, 2198), (307, 0, 2203), (308, 0, 2204), (412, 0, 3549), (622, 0, 5008),
+];
+const STATION_KEYS: [(i32, i32, &str); 3] = [(16, 0, "MapObject.Anvil"), (26, 0, "MapObject.DemonAltar"), (26, 1, "MapObject.CrimsonAltar")];
+
+/// A build without the generated table: the stations at least get their names, from the texts. Called once, when those are there.
+pub fn name_stations(texts: &crate::manager::LanguageManager, lang: &crate::names::Lang) {
+    if tables_present() || LEGEND.get().is_some() {
+        return;
+    }
+    let items = STATIONS.iter().map(|&(tile, option, item)| (tile, option, lang.item_name(texts, item).key().to_string()));
+    let names = items.chain(STATION_KEYS.iter().map(|k| (k.0, k.1, k.2.to_string())));
+    let names = names.filter_map(|(tile, option, key)| Some(((tile, option), texts.get_text_value(&key).ok().filter(|t| !t.is_empty())?))).collect();
+    let _ = LEGEND.set(Some(MapLegend { names }));
 }
 
 /// `Recipe.GetRequiredTileName(tile)` (Recipe.cs 16823): the legend name of the station's tile at `GetRequiredTileStyle` (1 for

@@ -11,6 +11,7 @@ pub mod entity;
 pub mod dummies;
 pub mod figures;
 pub mod heard;
+pub mod station;
 pub mod files;
 pub mod game;
 mod furniture;

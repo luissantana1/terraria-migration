@@ -80,3 +80,8 @@ machines (tile entities) in its buildings, the happiness of its townspeople.
 **After the user's first try (2026-12-29):** a new large world with Calamity seemed to hang when it was opened: the mods' steps ran there, over a minute, with nothing to
 see. They now run at the end of the world's creation (`trs_host --finish-world`, `new_world.rs`) with the bar and each step's number; Escape stops it and leaves
 nothing. Opened, such a world takes a second. If it fails there, the steps come when the world is first opened, as before (so does a server's world).
+
+**Pylons and summon weapons (translator 14, 2026-12-30):** a `ModPylon` is a tile now (`Pylons.cs`: `pylon = { npcs = 2 }`, crystal, map sign, drop, light, rows in the
+townspeople's shops). The host keeps them in vanilla's list of pylons with kinds from 11 on (`trs_game/src/mods/pylons.rs`: one of a kind, found again after loading, its own
+teleport check); there is no tile entity behind them. Left out: the biome a pylon asks for, so it works anywhere. Not tried in multiplayer. Whole-number floats (`10.0`) are
+accepted where the game wants a whole number, which gives 22 of Calamity's summon weapons their `StaffMinionSlotsRequired` back.

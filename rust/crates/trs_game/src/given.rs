@@ -1076,9 +1076,10 @@ pub fn crafting_station(g: &Game, x: i32, y: i32) -> Station {
     let opens = !sets.does_not_open_crafting_menu_on_interact.get().at(kind).get() && (g.recipe.tile_used_in_recipes.get().at(kind).get() || sets.counts_as_water_for_crafting.get().at(kind).get());
     Station(opens.then_some((x, y)))
 }
-/// `Player.InteractWithCraftingStation`.
+/// `Player.InteractWithCraftingStation`: the client opens or closes the window (`crate::station`); either way the inventory is open then.
 pub fn open_crafting(g: &Game, at: Station) {
     let (x, y) = at.0.expect("a station");
+    crate::commands::room_for_crafting(g, &crate::state::main::get_local_player(g));
     note(g, "crafting window", &[x as f64, y as f64]);
 }
 

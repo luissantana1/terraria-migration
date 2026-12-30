@@ -380,7 +380,18 @@ fn module(g: &Game, r: Stream, from: i32) {
         5 => drop(net_creative_unlocks_module::deserialize(g, &this, r, from)),
         6 => drop(net_creative_powers_module::deserialize(g, &this, r, from)),
         7 => drop(net_creative_unlocks_player_report_module::deserialize(g, &this, r, from)),
-        8 => drop(net_teleport_pylon_module::deserialize(g, &this, r, from)),
+        8 => {
+            // `UseRequest`: one from or to a mod's pylon is ours.
+            let start = r.position();
+            if r.read_byte() == 2 {
+                let position_in_tiles = point16::Struct { x: r.read_int16(), y: r.read_int16() };
+                if crate::mods::pylons::travel(g, teleport_pylon_info::Struct { position_in_tiles, type_of_pylon: r.read_byte() }, from) {
+                    return;
+                }
+            }
+            r.set_position(start);
+            drop(net_teleport_pylon_module::deserialize(g, &this, r, from))
+        }
         9 => drop(net_particles_module::deserialize(g, &this, r, from)),
         10 => drop(net_creative_power_permissions_module::deserialize(g, &this, r, from)),
         11 => drop(banner_system_net_banners_module::deserialize(g, &this, r, from)),

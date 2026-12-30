@@ -66,6 +66,8 @@ pub enum Tex {
     TreeBranch(u16),
     /// `Images/CageTop_{n}` (`TextureAssets.CageTop[n]`): the critter cage's lid.
     CageTop(u16),
+    /// `Images/PylonCrystal_{n}`: the crystal over a pylon of a mod, by its kind.
+    PylonCrystal(u16),
     /// `Images/TileCracks` (`TextureAssets.TileCrack`).
     TileCrack,
     /// `Images/WiresNew` (`TextureAssets.WireNew`).
@@ -109,6 +111,7 @@ impl Tex {
             Tex::TreeTop(n) => format!("Images/Tree_Tops_{n}"),
             Tex::TreeBranch(n) => format!("Images/Tree_Branches_{n}"),
             Tex::CageTop(n) => format!("Images/CageTop_{n}"),
+            Tex::PylonCrystal(n) => format!("Images/PylonCrystal_{n}"),
             Tex::TileCrack => "Images/TileCracks".to_string(),
             Tex::WireNew => "Images/WiresNew".to_string(),
             Tex::Actuator => "Images/Actuator".to_string(),

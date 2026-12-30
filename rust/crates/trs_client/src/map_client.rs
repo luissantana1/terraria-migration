@@ -486,7 +486,16 @@ pub struct FullFrameIn<'a> {
     pub raw_y: &'a [f32],
 }
 
-/// `TETeleportationPylon.GetPylonItemTypeFromTileStyle(kind)`: the item of a pylon kind (style 1 to 10; the others, 4876).
+use terraria_rs::item::modded::VANILLA_PYLONS;
+/// `TeleportPylonsSystem.IsPlayerNearAPylon` for one pylon (3 by 4 tiles from `tile` on): 60 tiles around the player, who is 20 by 42 large.
+fn near_pylon(centre: [f32; 2], tile: [i32; 2]) -> bool {
+    [(10.0, 3), (21.0, 4)].iter().enumerate().all(|(n, &(half, size))| {
+        let (from, to) = (((centre[n] - half) / 16.0) as i32 - 60, ((centre[n] + half) / 16.0).ceil() as i32 - 1 + 60);
+        tile[n] <= to && tile[n] + size > from
+    })
+}
+
+/// `TETeleportationPylon.GetPylonItemTypeFromTileStyle(kind)`: the item of a pylon kind (style 1 to 10; of a mod's, its own; the others, 4876).
 pub fn pylon_item_type(kind: u8) -> i32 {
     match kind {
         1 => 4875,
@@ -499,6 +508,7 @@ pub fn pylon_item_type(kind: u8) -> i32 {
         8 => 4951,
         9 => 5652,
         10 => 5653,
+        VANILLA_PYLONS.. => terraria_rs::item::modded::all().1.tiles.iter().find(|t| t.pylon == kind && t.item > 0).map_or(4876, |t| t.item),
         _ => 4876,
     }
 }
@@ -688,7 +698,8 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
         })
         .collect();
     let pylon_tile = (mc.view.pylon_tile != [-1, -1]).then(|| [mc.view.pylon_tile[0] as i32, mc.view.pylon_tile[1] as i32]);
-    let pylon_in = PylonsIn { pylons: &icons, near: false, map_fullscreen: mc.view.fullscreen, map_pylon_tile: pylon_tile, mouse_left: f.mouse_left, mouse_left_release: f.mouse_left_release };
+    let near = f.players.first().is_some_and(|me| f.pylons.iter().any(|p| near_pylon(me.map_centre, [p.x as i32, p.y as i32])));
+    let pylon_in = PylonsIn { pylons: &icons, near, map_fullscreen: mc.view.fullscreen, map_pylon_tile: pylon_tile, mouse_left: f.mouse_left, mouse_left_release: f.mouse_left_release };
     let mut overlay = MapIconOverlay::new().add_layer(MapLayer::Pylons(pylon_in)).add_layer(MapLayer::Ping(&mut mc.ping));
 
     // The tile light of the copy (`Map[x, y].Light`, the caller's closure; outside the world it is 0).
@@ -1107,6 +1118,13 @@ mod hover_text_tests {
     /// The map type of (tile, option) in the vanilla tables.
     fn ty(tables: &MapTables, tile: usize, option: i32) -> i32 {
         i32::from(tables.tile_lookup[tile]) + option
+    }
+
+    #[test]
+    fn a_pylon_is_near_within_sixty_tiles() {
+        let me = [1000.0 * 16.0 + 10.0, 500.0 * 16.0 + 21.0]; // tiles 1000 to 1001, 500 to 502
+        assert!(near_pylon(me, [1000, 500]) && near_pylon(me, [1061, 500]) && near_pylon(me, [938, 500]) && near_pylon(me, [1000, 562]));
+        assert!(!near_pylon(me, [1062, 500]) && !near_pylon(me, [937, 500]) && !near_pylon(me, [1000, 563]) && !near_pylon(me, [1000, 436]));
     }
 
     #[test]

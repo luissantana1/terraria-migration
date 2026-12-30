@@ -4,7 +4,7 @@
 use trs_game::game::Game;
 use trs_game::mods;
 use trs_game::mods::load::What;
-use trs_game::state::{chest, item, npc, player, projectile};
+use trs_game::state::{chest, item, npc, player, projectile, teleport_pylons_system, tile_object, world_gen};
 use trs_worldgen::rt::{Rand, Ref};
 use trs_worldgen::vals::Vector2;
 
@@ -295,5 +295,58 @@ fn what_falls_and_what_is_made() {
         assert!([401, 402].iter().all(|k| of(*k)[0].required_tile.get() == 16));
         let to = g.item_id_sets.shimmer_transform_to_item.get();
         assert_eq!((to.at(178).get(), to.at(23).get()), (180, 180));
+    });
+}
+
+/// A pylon of a mod: one of its kind may stand, the list of pylons has it, it carries to another, and it falls with its item.
+#[test]
+fn a_pylon_of_its_own() {
+    full("pylon", |g| {
+        let (tile, thing) = (number(g, What::Tile, "ember_pylon"), number(g, What::Item, "ember_pylon_item"));
+        let known = g.mods.loaded.tile(tile).unwrap();
+        assert_eq!((known.like, known.light, known.pylon.map(|p| p.npcs)), (597, Some([1.0, 0.5, 0.2]), Some(0)));
+        assert_eq!((known.crystal.as_ref().map(|c| c.1), known.sign.is_some()), (Some((30, 368)), true));
+        assert_eq!(an_item(g, thing).create_tile.get(), tile);
+        assert!(g.mods.loaded.content.sales.iter().filter(|s| s.item == thing).count() > 20);
+        // Ground under both places, near the one who plays (8000, 8000 is the tile 500, 500).
+        for x in 480..620 {
+            let t = g.grid.at(x, 505);
+            t.type_.set(1);
+            t.s_tile_header.set(32);
+        }
+        let may = |x: i32| tile_object::can_place(g, x, 504, tile, 0, 1, &mut Default::default(), false, None);
+        let ticks = || (0..25).for_each(|_| mods::pylons::tick(g));
+        let list = || { let l = g.main.pylon_system.get().pylons.get(); (0..l.count()).map(|n| l.get(n)).map(|p| (p.position_in_tiles.x, p.position_in_tiles.y, p.type_of_pylon)).collect::<Vec<_>>() };
+        assert!(may(502));
+        assert!(world_gen::place_object(g, 502, 504, tile, false, 0, 0, -1, -1));
+        ticks();
+        assert_eq!(list(), [(501, 501, 11)]);
+        assert!(!may(510), "one of its kind");
+        // Vanilla makes its list anew: ours is in it again after the tick.
+        teleport_pylons_system::request_immediate_update(g, &g.main.pylon_system.get());
+        ticks();
+        assert_eq!(list(), [(501, 501, 11)]);
+        // It stays when it is looked at whether it can.
+        world_gen::tile_frame(g, 502, 504, false, false);
+        assert_eq!(g.grid.at(502, 504).type_.get() as i32, tile);
+        // From itself to itself: away a little, then back at it.
+        me(g).position.set(Vector2::new_f32_f32(8064.0, 8000.0));
+        let to = g.main.pylon_system.get().pylons.get().get(0);
+        assert!(mods::pylons::travel(g, to, 0));
+        let at = me(g).position.get();
+        assert!((at.x - (501.0 * 16.0 + 8.0)).abs() < 32.0, "{at:?}");
+        // From far away it does not carry.
+        me(g).position.set(Vector2::new_f32_f32(16000.0, 8000.0));
+        assert!(mods::pylons::travel(g, to, 0));
+        assert_eq!(me(g).position.get().x, 16000.0);
+        me(g).position.set(Vector2::new_f32_f32(8000.0, 8000.0));
+        // Broken: all of it goes, one item falls, and another may be placed.
+        world_gen::kill_tile(g, 502, 503, false, false, false);
+        world_gen::tile_frame(g, 502, 504, false, false);
+        ticks();
+        assert_eq!((list(), g.grid.at(501, 501).s_tile_header.get() & 32), (vec![], 0));
+        let fell = (0..400).map(|n| g.main.item.get().at(n).get().inner.get()).filter(|i| i.type_.get() == thing && i.stack.get() == 1).count();
+        assert_eq!(fell, 1);
+        assert!(may(510));
     });
 }

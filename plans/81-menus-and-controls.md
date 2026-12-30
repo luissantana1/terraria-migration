@@ -204,3 +204,11 @@ Not seen: the Guide's and reforging windows closing, the item flying into a ches
 - **Vanilla's difficulty menus work, nothing had to change:** world creation (Expert and Master made, `GameMode` 1 and 2 in the files) and Journey's slider (Master, Expert, Classic by click, x2.45 by
   dragging; shield and extra slot follow since `d06b5fb0`). Not looked at: the strength of the enemies themselves, and the slider after saving and loading.
 - For scripts: `cmd 103 3 3 0` makes world and character Journey (`scene.rs`: `cmd` from 98 on are the scene's).
+
+**The crafting window as in `NewCraftingUI` (2026-12-30):**
+
+- Opening it closes shop and talk (player command 32); a chest closes it. Escape closes it with the inventory.
+- A right click on a crafting station opens it for that station (`station.rs` in host and client, frame 0x9D): its name in the title, its recipes and those that need no station;
+  a second click or walking out of reach closes it.
+- Without the generated `map_legend.tsv` the stations' names come from the game's texts (`map_legend::name_stations`), no longer "(station)".
+- The pylons' signs on the large map are bright within 60 tiles of a pylon; they were always grey.

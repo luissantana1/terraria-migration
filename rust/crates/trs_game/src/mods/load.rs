@@ -161,6 +161,10 @@ pub struct Tile {
     pub light: Option<[f32; 3]>,
     pub light_below: i32,
     pub glow: Option<PathBuf>,
+    /// It carries players to other pylons, and its crystal and its sign on the map.
+    pub pylon: Option<super::pylons::Pylon>,
+    pub crystal: Option<(PathBuf, (i32, i32))>,
+    pub sign: Option<PathBuf>,
     /// What it leaves, by its name; `none`: nothing. Without the word: the item that places it.
     drop: Option<String>,
     /// Of a door that is shut: the tile it is when it is open.
@@ -1050,6 +1054,7 @@ const NOT_LIKE: [i32; 6] = [128, 269, 334, 423, 441, 468];
 const TURNS: [(i32, i32); 3] = [(10, 11), (388, 389), (387, 386)];
 
 /// With `size = [5, 3]` it is as `like` but of so many tiles, standing on the ground.
+/// A pylon is `like = "TeleportationPylon", pylon = { npcs = 2 }`, with `NAME_tile_crystal.png` (8 pictures, one below the other) and `NAME_tile_map.png`.
 /// `[[tile]] name = "ember_ore", like = "Cobalt", title = "…", min_pick = 65, hardness = 1.5, light = [0.4, 0.1, 0.0], drop = "ember_ore" (or "none"),
 /// ore = { veins = 4.0, depth = ["rock", "bottom"], size = [3, 6], length = [3, 7], old_worlds = true }`. The item that places it says `places`.
 fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
@@ -1104,9 +1109,20 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
         Ok(Ore { veins, depth: (from, to), size, length, old_worlds })
     });
     let ore = ore.transpose().map_err(|e| format!("{name}: ore: {e}"))?;
+    let pylon = t.remove("pylon").map(|v| {
+        let mut t = v.try_into::<Table>().map_err(|_| "it is not { npcs = 2 }")?;
+        let npcs = t.remove("npcs").map_or(Ok(2), |v| whole(&v, 0, 100)).map_err(|e| format!("npcs {e}"))?;
+        nothing_left(&t)?;
+        Ok::<_, String>(super::pylons::Pylon { npcs })
+    });
+    let pylon = pylon.transpose().map_err(|e| format!("{name}: pylon: {e}"))?;
+    if pylon.is_some() != (like == super::pylons::LIKE) {
+        return Err(format!("{name}: a tile like TeleportationPylon says `pylon = {{ npcs = 2 }}`, and no other does"));
+    }
+    let (crystal, sign) = (picture(folder, &format!("{name}_tile_crystal"))?, picture(folder, &format!("{name}_tile_map"))?.map(|p| p.0));
     let drop = text(&mut t, "drop")?;
     nothing_left(&t).map_err(said)?;
-    Ok(Tile { key: format!("{owner}:{name}"), like, title, size: size.transpose()?, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, light_below, glow: picture(folder, &format!("{name}_tile_glow"))?.map(|p| p.0), drop, open, ore })
+    Ok(Tile { key: format!("{owner}:{name}"), like, title, size: size.transpose()?, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, light_below, glow: picture(folder, &format!("{name}_tile_glow"))?.map(|p| p.0), pylon, crystal, sign, drop, open, ore })
 }
 
 /// `[[wall]] name = "ember_wall", like = "Stone", drop = "none"`.
@@ -1168,7 +1184,8 @@ fn picture_size(file: &Path, most: u32) -> Result<(i32, i32), String> {
 }
 
 pub(super) fn whole(v: &Value, low: i64, high: i64) -> Result<i32, String> {
-    let n = v.as_integer().ok_or("is not a whole number")?;
+    // tModLoader keeps some of these as fractions (`StaffMinionSlotsRequired`): 10.0 is 10.
+    let n = v.as_integer().or(v.as_float().filter(|f| f.fract() == 0.0 && f.abs() < 1e15).map(|f| f as i64)).ok_or("is not a whole number")?;
     if (low..=high).contains(&n) { Ok(n as i32) } else { Err(format!("is not between {low} and {high}")) }
 }
 pub(super) fn part(v: &Value) -> Result<f32, String> {

@@ -207,6 +207,7 @@ fn stands(g: &Game, kind: i32, d: &Ref<tile_object_data::Object>, (left, top): (
         t.s_tile_header.set(t.s_tile_header.get() & !ACTIVE);
         t.liquid.set(0);
     }
+    g.mods.pylons.stays.set(true);
     // The other ways it can stand (turned round, on a wall) may have another tile under the cursor.
     let ways = tile_object_data::get_alternates_count(g, d);
     let fits = (0..=ways).any(|n| {
@@ -223,6 +224,7 @@ fn stands(g: &Game, kind: i32, d: &Ref<tile_object_data::Object>, (left, top): (
         };
         tile_object::can_place(g, left + at.x as i32, top + at.y as i32, kind, 0, faces, &mut o, false, Some(0)) && (o.x_coord, o.y_coord) == (left, top)
     });
+    g.mods.pylons.stays.set(false);
     parts.iter().zip(was).for_each(|(p, d)| g.grid.at(p.0, p.1).set_data(d));
     fits
 }
@@ -302,7 +304,7 @@ pub fn lists(g: &Game) {
         }
         recipe::add_tile_counts_as(g, id, t.like);
         let data = g.tile_object_data.data.get();
-        data.set(id, data.get(t.like));
+        data.set(id, if t.pylon.is_some() { super::pylons::plan(g, data.get(t.like)) } else { data.get(t.like) });
         if let Some(size) = t.size.filter(|_| !data.get(id).is_null()) {
             data.set(id, of_size(g, data.get(id), size, t.image.as_ref().map_or(0, |i| i.1 .1)));
         }

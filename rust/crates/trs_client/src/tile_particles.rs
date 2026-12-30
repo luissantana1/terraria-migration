@@ -790,6 +790,11 @@ impl Emitter<'_, '_> {
             8 => (0.7, 0.7, 0.7),
             _ => (1.0, 1.0, 1.0),
         };
+        // A mod's: its own light.
+        let (r, g, b) = match self.world.own_at(x, y).and_then(|n| self.world.own_lights.get(n as usize - terraria_rs::item::modded::VANILLA_TILES as usize).copied().flatten()) {
+            Some([r, g, b]) => (r, g, b),
+            None => (r, g, b),
+        };
         let ch = |v: f32| (v * 255.0).min(255.0) as u8;
         let bob = ((self.env.anim.global_time_wrapped_hourly * std::f32::consts::TAU / 5.0) as f64).sin() as f32 * 4.0;
         let d = self.dust_with(x * 16 + 24 - 15, (y * 16 + 24 - 23) + bob as i32, (30, 46), 43, 254, Color::new(ch(r), ch(g), ch(b), 255), 0.5);

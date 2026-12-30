@@ -2047,6 +2047,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         trs_client::mod_items::name(loader.as_mut().and_then(|l| l.localization.as_mut()), &mut mod_names);
         // The keys the texts name, as they are set now (`Lang.InitGlobalSubstitutions`).
         if let Some(loc) = loader.as_mut().and_then(|l| l.localization.as_mut()) {
+            trs_lang::map_legend::name_stations(&loc.manager, &loc.lang);
             if loop_frame % 30 == 0 || !loc.manager.globals.contains_key("InputTrigger_Jump") {
                 let o = options.settings();
                 trs_client::controls_client::name_keys(&menu.controls.profile, &mut loc.manager, [o.disable_quick_trash, o.disable_left_shift_trash_can, o.reversed_up_down_armor_set_bonuses]);
@@ -2887,6 +2888,25 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         if let Some(s) = snap_now {
             inv_state.follow_chest(s.ui.chest);
+            for news in sim.as_ref().map_or(&[][..], |s| s.events()).iter().filter_map(|e| e.station.as_ref()) {
+                let sound = match news {
+                    trs_client::station::StationNews::OutOfReach => inv_state.leave_station(),
+                    trs_client::station::StationNews::Used(at) => {
+                        let lang = loader.as_ref().and_then(|l| l.localization.as_ref());
+                        let name = trs_client::crafting_frame::station_name(at.tile, at.style);
+                        let title = lang.and_then(|l| l.manager.get_text_value_args("CombineFormat.Crafting", &[trs_lang::format::Arg::Str(name)]).ok()).unwrap_or_default();
+                        let (sound, shuts) = inv_state.use_station(at.clone(), title, options.settings().classic_crafting_grid);
+                        creative.close();
+                        if shuts {
+                            inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_CRAFTING_WINDOW, reserved: 0, ints: [1, 0, 0] });
+                        }
+                        sound
+                    }
+                };
+                if let (Some(a), Some(n)) = (audio.as_mut(), sound) {
+                    a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(n))]);
+                }
+            }
         }
         // `Main.teamCooldown`.
         // `CoinSlot.UpdateSlotAnims`: vanilla's step a frame, at its 60 frames.
@@ -3729,6 +3749,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     // `NewCraftingUI.Open` closes the other windows; the Journey menu lies in the same place.
                                     if inv_state.crafting_visible && !gate.crafting_visible {
                                         creative.close();
+                                        inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_CRAFTING_WINDOW, reserved: 0, ints: [0; 3] });
                                     }
                                     let icon_text = out.icon_text.clone().or_else(|| out.icon_key.and_then(|k| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok())));
                                     if let Some((item, stack)) = out.banner_hover {

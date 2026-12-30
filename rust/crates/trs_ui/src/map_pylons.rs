@@ -109,8 +109,18 @@ pub struct PylonOut {
     pub lock_mouse_left: bool,
 }
 
+/// The kinds from here on are of mods.
+const OWN_KINDS: u8 = 11;
+fn sheet(assets: &Assets, kind: u8) -> Tex {
+    if kind < OWN_KINDS { assets.get(PYLON_SHEET) } else { assets.get(&format!("Images/PylonSign_{kind}")) }
+}
+
 /// `Frame`: the pylon sheet's cell of `kind` (`new SpriteFrame(11, 1, kind, 0) { PaddingY = 0 }`).
+/// A mod's has a sheet of its own ([`sheet`]).
 fn pylon_frame(kind: u8) -> SpriteFrame {
+    if kind >= OWN_KINDS {
+        return SpriteFrame::new(1, 1);
+    }
     SpriteFrame { columns: 11, rows: 1, column: kind as i32, row: 0, padding: [2, 0] }
 }
 
@@ -153,7 +163,7 @@ pub fn draw_pylon_layer(batch: &mut UiBatch, assets: &Assets, ctx: &MapOverlayDr
         let black_tile = assets.get(BLACK_TILE);
         let centre = centre_of(ctx.unclamped_draw_region(tex, pylon_position(mp), pylon_frame(0), 1.0, Alignment::CENTER));
         for p in input.pylons.iter().filter(|p| p.revealed && p.tile != mp) {
-            let other = centre_of(ctx.unclamped_draw_region(tex, pylon_position(p.tile), pylon_frame(p.kind), 1.0, Alignment::CENTER));
+            let other = centre_of(ctx.unclamped_draw_region(sheet(assets, p.kind), pylon_position(p.tile), pylon_frame(p.kind), 1.0, Alignment::CENTER));
             let (a, b) = ([centre[0] as f32, centre[1] as f32], [other[0] as f32, other[1] as f32]);
             draw_line(batch, black_tile, a, b, [0, 0, 0, 255], 6.0)?;
             draw_line(batch, black_tile, a, b, WHITE, 2.0)?;
@@ -168,7 +178,10 @@ pub fn draw_pylon_layer(batch: &mut UiBatch, assets: &Assets, ctx: &MapOverlayDr
             continue;
         }
         let pos = pylon_position(p.tile);
-        let frame = pylon_frame(p.kind);
+        let (tex, frame) = (sheet(assets, p.kind), pylon_frame(p.kind));
+        if tex.size[0] == 0 {
+            continue;
+        }
         let (hover, on_screen) = if input.map_fullscreen {
             let c = ctx.draw_clamped(batch, tex, offscreen, pos, color, frame, 1.0, 2.0, 0.5, Alignment::CENTER, BORDER_SIZE)?;
             (c.result.is_mouse_over, c.on_screen)

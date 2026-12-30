@@ -106,7 +106,16 @@ pub struct ModTile {
     pub light_below: i32,
     /// What is drawn over it as bright as it is, or empty.
     pub glow: String,
+    /// The kind of pylon it is, from [`VANILLA_PYLONS`] on, or 0; the pictures of its crystal and its sign on the map; the item it is.
+    pub pylon: u8,
+    pub crystal: String,
+    /// Of one of its 8 pictures.
+    pub crystal_size: [i32; 2],
+    pub sign: String,
+    pub item: i32,
 }
+/// `TeleportPylonType.Count`.
+pub const VANILLA_PYLONS: u8 = 11;
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModWall {
     pub key: String,
@@ -708,8 +717,8 @@ pub fn frame(all: &Mods) -> Vec<u8> {
     b.number(all.tiles.len() as i32);
     for t in &all.tiles {
         [t.like, t.light.is_some() as i32].into_iter().chain(t.light.unwrap_or_default().map(|l| l.to_bits() as i32)).for_each(|n| b.number(n));
-        [&t.key, &t.title, &t.image, &t.glow].into_iter().for_each(|s| b.text(s));
-        b.number(t.light_below);
+        [&t.key, &t.title, &t.image, &t.glow, &t.crystal, &t.sign].into_iter().for_each(|s| b.text(s));
+        [t.light_below, i32::from(t.pylon), t.crystal_size[0], t.crystal_size[1], t.item].into_iter().for_each(|n| b.number(n));
     }
     b.number(all.walls.len() as i32);
     for w in &all.walls {
@@ -805,7 +814,7 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
         })?,
         tiles: r.list(|r| {
             let (like, lit, light) = (r.number()?, r.number()? != 0, [r.part()?, r.part()?, r.part()?]);
-            Ok(ModTile { like, light: Some(light).filter(|_| lit), key: r.text()?, title: r.text()?, image: r.text()?, glow: r.text()?, light_below: r.number()? })
+            Ok(ModTile { like, light: Some(light).filter(|_| lit), key: r.text()?, title: r.text()?, image: r.text()?, glow: r.text()?, crystal: r.text()?, sign: r.text()?, light_below: r.number()?, pylon: u8::try_from(r.number()?).map_err(|e| e.to_string())?, crystal_size: [r.number()?, r.number()?], item: r.number()? })
         })?,
         walls: r.list(|r| Ok(ModWall { like: r.number()?, key: r.text()?, image: r.text()? }))?,
         worn: r.list(|r| Ok(ModWorn { at: r.number()?, own: r.number()?, like: r.number()?, image: r.text()? }))?,
@@ -860,7 +869,7 @@ mod tests {
         let buff = ModBuff { key: "test:glow".into(), like: 9, title: "G".into(), tooltip: String::new(), image: String::new() };
         let npc = ModNpc { key: "test:beast".into(), like: 1, title: "B".into(), image: "/a.png".into(), head: String::new(), boss: true, frames: 2, frame_time: 9, glow: false };
         let page = Page { npc: 697, life_max: 5, defense: 1, damage: 2, knock_back: 0.5, value: 60.0, drops: vec![PageDrop { item: 9, stack: (1, 3), rate: 0.25, notes: vec!["n".into()] }] };
-        let tile = ModTile { key: "test:ore".into(), like: 107, title: "O".into(), image: String::new(), light: Some([0.5, 0.0, 1.0]), light_below: 18, glow: "g".into() };
+        let tile = ModTile { key: "test:ore".into(), like: 107, title: "O".into(), image: String::new(), light: Some([0.5, 0.0, 1.0]), light_below: 18, glow: "g".into(), pylon: 11, crystal: "c".into(), crystal_size: [30, 64], sign: "s".into(), item: 6196 };
         let wall = ModWall { key: "test:wall".into(), like: 4, image: "/w.png".into() };
         let worn = ModWorn { at: 9, own: 52, like: 3, image: "/wings.png".into() };
         let look = MountLook { frames: 2, size: (40, 80), offset: (-3, 4), rider_offsets: vec![7, 9], minecart: true };

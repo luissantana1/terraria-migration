@@ -1100,8 +1100,6 @@ pub(crate) const UI_FIXED_SIZE: usize = UI_RECORD_AT;
 pub(crate) const UI_PYLON_ENTRY: usize = 5;
 /// Version 58: the largest pylon count the record may claim (a hard parse limit; checked before any allocation).
 pub(crate) const UI_PYLON_MAX: usize = 1024;
-/// Version 58: the number of pylon kinds (`TeleportPylonType.Count`, 11): a kind byte is below this.
-pub(crate) const UI_PYLON_KINDS: u8 = 11;
 /// Version 58: one revenge marker of the record's list: f32 `_location` x and y, i32 `_coinsValue` (zero or more).
 pub(crate) const UI_REVENGE_ENTRY: usize = 12;
 /// Version 58: the largest revenge marker count the record may claim (a hard parse limit; checked before any allocation).
@@ -1518,7 +1516,7 @@ pub struct UiPylon {
     pub x: i16,
     /// `PositionInTiles.Y`.
     pub y: i16,
-    /// `TypeOfPylon` (a `TeleportPylonType` byte, below [`UI_PYLON_KINDS`]).
+    /// `TypeOfPylon` (a `TeleportPylonType` byte; from 11 on the pylons of mods).
     pub kind: u8,
 }
 
@@ -1924,9 +1922,6 @@ impl UiSection {
         s.pylons.reserve(pylon_n);
         for _ in 0..pylon_n {
             let kind = bytes[at + 4];
-            if kind >= UI_PYLON_KINDS {
-                return Err(format!("ui pylon kind {kind} at or past {UI_PYLON_KINDS}"));
-            }
             s.pylons.push(UiPylon {
                 x: i16::from_le_bytes(bytes[at..at + 2].try_into().unwrap()),
                 y: i16::from_le_bytes(bytes[at + 2..at + 4].try_into().unwrap()),
@@ -4184,7 +4179,6 @@ mod ui_v58_tests {
         assert!(bad(&|b| b[n1 + 1 + 12] = 2), "a town flip past 1");
         assert!(bad(&|b| b[n1 + 1 + 13] = 4), "boss effects past 3");
         assert!(bad(&|b| b[UI_MAP_AT + 34] = 2), "a golf ball flag past 1");
-        assert!(bad(&|b| b[LIST_AT + 90 + 4 + 4] = UI_PYLON_KINDS), "a pylon kind at the kind count");
         assert!(bad(&|b| b[LIST_AT + 108 + 8..LIST_AT + 108 + 12].copy_from_slice(&(-1i32).to_le_bytes())), "revenge coins below 0");
     }
 

@@ -695,7 +695,10 @@ fn floating(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<Tr
         let row = (env.tile_frame_counter(597) + x + y) % 64 / 8;
         let color = color_mul(lerp_to_white(light, 0.8), 0.7);
         let halo = color_mul(color_mul([255, 255, 255, 0], 0.1), wave(env, 1.0) * 0.2 + 0.8);
-        (TreeDraw { tex: Tex::Image("Extra_181"), src: [(3 + kind) * 30, row * 46, 30, 46], origin: [15.0, 23.0], color, ..draw }, halo)
+        match w.own_pylon(x, y) {
+            Some((kind, [wide, high])) => (TreeDraw { tex: Tex::PylonCrystal(kind.into()), src: [0, row * high, wide, high], origin: [wide as f32 / 2.0, high as f32 / 2.0], color, ..draw }, halo),
+            None => (TreeDraw { tex: Tex::Image("Extra_181"), src: [(3 + kind) * 30, row * 46, 30, 46], origin: [15.0, 23.0], color, ..draw }, halo),
+        }
     } else {
         let halo = color_mul(color_mul([light[0], light[1], light[2], 0], 0.1), wave(env, 2.0) * 0.3 + 0.7);
         (TreeDraw { tex: Tex::Image("Extra_198"), src: [0, kind * 50, 50, 50], flip: t.frame_y / 72 != 0, ..draw }, halo)

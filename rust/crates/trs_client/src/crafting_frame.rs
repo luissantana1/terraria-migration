@@ -39,6 +39,12 @@ pub struct CraftFacts<'a> {
     pub crimson: bool,
 }
 
+/// `Lang.GetMapObjectName` of a crafting station that stands in the world; `style` is its `GetTileBaseOption`.
+pub fn station_name(tile: i32, style: i32) -> String {
+    let own = terraria_rs::item::modded::tile(tile).map(|t| t.title);
+    own.or_else(|| trs_lang::map_legend::built_in()?.name(tile, style).map(str::to_string)).unwrap_or_else(|| station_text(None, tile, false))
+}
+
 /// `Main.GetRecipeRequirementsText(recipe, explicitNone)` (Main.cs 43098-43125): `Lang.inter[22]`, a space, then the requirements
 /// joined by `", "` in vanilla's order (the station first, then water, honey, lava, snow, graveyard, the torch god's favour), or
 /// `Lang.inter[23]` (none) when `explicitNone` and nothing is required. The station is `Recipe.GetRequiredTileName` (the map legend

@@ -85,6 +85,7 @@ pub mod lights;
 pub mod loading;
 pub mod moon_lord;
 pub mod heard;
+pub mod station;
 pub mod looks;
 pub mod mod_items;
 pub mod mod_show;

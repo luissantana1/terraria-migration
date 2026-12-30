@@ -58,6 +58,8 @@ pub struct World {
     pub own: std::collections::HashMap<u32, (u16, u16)>,
     /// The light of the tiles of mods from `VANILLA_TILE_COUNT` on; `None`: as those they are like.
     pub own_lights: Vec<Option<[f32; 3]>>,
+    /// The kind of pylon a tile of a mod is, or 0, and the size of its crystal (one of the 8 pictures).
+    pub own_pylons: Vec<(u8, [i32; 2])>,
     /// The same tiles: left of which frame they give it (0: everywhere), and whether something shines over them (`Images/Glow_{OWN_GLOWS + n}`).
     pub own_looks: Vec<(i32, bool)>,
 }
@@ -105,6 +107,7 @@ impl World {
             header_bg: HeaderBg::default(),
             own: Default::default(),
             own_lights: vec![],
+            own_pylons: vec![],
             own_looks: vec![],
         }
     }
@@ -125,6 +128,11 @@ impl World {
             return None;
         }
         self.own.get(&((x as usize * self.height + y as usize) as u32)).map(|o| i32::from(o.0)).filter(|t| *t > 0)
+    }
+    /// The pylon of a mod that stands here.
+    pub fn own_pylon(&self, x: i32, y: i32) -> Option<(u8, [i32; 2])> {
+        let n = usize::try_from(self.own_at(x, y)? - crate::tables::VANILLA_TILE_COUNT as i32).ok()?;
+        self.own_pylons.get(n).copied().filter(|p| p.0 > 0)
     }
     pub fn set_own(&mut self, x: i32, y: i32, own: (u16, u16)) {
         let at = (x as usize * self.height + y as usize) as u32;

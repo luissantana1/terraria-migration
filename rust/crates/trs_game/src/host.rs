@@ -105,6 +105,7 @@ pub struct Host {
     sent_first: bool,
     /// The head, body and legs the armour set texts were sent for.
     worn_sets: [i32; 3],
+    station: crate::station::Followed,
     /// How many bytes the last tick's frames had.
     sent: usize,
     complained: HashSet<String>,
@@ -174,7 +175,7 @@ impl Host {
         achievements::load(&g);
         achievements::load_file(&g);
         g.tell.on.set(true);
-        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], more: vec![], sent_first: false, worn_sets: [-1; 3], sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
+        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], more: vec![], sent_first: false, worn_sets: [-1; 3], station: Default::default(), sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
     }
 
     /// The character joins the server at `address`; the client hears how it goes until the world is there. Err: the client has been told why, or is gone.
@@ -651,6 +652,7 @@ impl Host {
         self.sent_first = true;
         self.times.lap("");
         let (mut texts, mut pings, mut sky, mut sounds, mut particles) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let mut station = None;
         for e in self.g.effects.take() {
             match e.what {
                 "combat text" => {
@@ -667,6 +669,7 @@ impl Host {
                     particles.push(crate::looks::Particles { kind: n[1] as u8, at: [n[2] as f32, n[3] as f32], movement: [n[4] as f32, n[5] as f32], info: n[6] as i32, who: n[7] as u8 });
                 }
                 what if what.starts_with("GameContent.Drawing.ParticleOrchestrator.") => particles.extend(crate::looks::called(&self.g, what, &e.numbers)),
+                "crafting window" => station = crate::station::used(&self.g, e.numbers[0] as i32, e.numbers[1] as i32),
                 "ping" => pings.push([e.numbers[0] as f32, e.numbers[1] as f32]),
                 // `NetAmbienceModule.Deserialize`: a remix world's sky stays empty.
                 "sky" if !self.g.main.remix_world.get() => sky.push((e.numbers[0] as u8, e.numbers[2] as u8, e.numbers[1] as i32)),
@@ -678,6 +681,7 @@ impl Host {
                 _ => {}
             }
         }
+        let station_frame = self.station.follow(&self.me(), station);
         let events = self.g.sync.take();
         self.chat.take(&self.g, events);
         self.lists();
@@ -755,6 +759,9 @@ impl Host {
         }
         self.times.lap("nearby");
         if let Some(b) = others(g, &pings, &sky) {
+            frame(&b);
+        }
+        if let Some(b) = station_frame {
             frame(&b);
         }
         frame(&crate::looks::frame(g, &particles));

@@ -61,6 +61,11 @@ pub fn take(payload: &[u8]) -> Result<(), String> {
     files.extend((modded::VANILLA_BUFFS..).zip(&all.buffs).map(|(id, b)| picture("Buff", id, &b.image, b.like)));
     files.extend((modded::VANILLA_TILES..).zip(&all.tiles).map(|(id, t)| picture("Tiles", id, &t.image, t.like)));
     files.extend((0..).zip(&all.tiles).filter(|(_, t)| !t.glow.is_empty()).map(|(n, t): (i32, _)| (format!("Images/Glow_{}", i32::from(trs_world::OWN_GLOWS) + n), Instead::File(t.glow.clone().into()))));
+    for t in all.tiles.iter().filter(|t| t.pylon > 0) {
+        for (what, file) in [("PylonCrystal", &t.crystal), ("PylonSign", &t.sign)] {
+            files.insert(format!("Images/{what}_{}", t.pylon), if file.is_empty() { Instead::Key("Images/Extra_182".into()) } else { Instead::File(file.into()) });
+        }
+    }
     files.extend((modded::VANILLA_WALLS..).zip(&all.walls).map(|(id, w)| picture("Wall", id, &w.image, w.like)));
     for (n, i) in (0..).zip(&all.npcs) {
         files.insert(format!("Images/NPC_{}", modded::VANILLA_NPCS + n), picture("NPC", 0, &i.image, i.like).1);

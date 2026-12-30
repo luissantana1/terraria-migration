@@ -1,6 +1,6 @@
 // Our own mod of what came with plan 84's stages 2 to 6, one of each: a table of small rules, fixed damage, what is done to a blow at its end, a trail, vines, and a world that is built on.
 // It is compiled against the user's own tModLoader, for its shapes and steps are not in `shape/`.
-using System; using System.Collections.Generic; using System.Linq; using Microsoft.Xna.Framework; using Terraria; using Terraria.DataStructures; using Terraria.GameContent.Generation; using Terraria.GameContent.ItemDropRules; using Terraria.ID; using Terraria.IO; using Terraria.ModLoader; using Terraria.WorldBuilding;
+using System; using System.Collections.Generic; using System.Linq; using Microsoft.Xna.Framework; using Terraria; using Terraria.DataStructures; using Terraria.GameContent; using Terraria.GameContent.Generation; using Terraria.GameContent.ItemDropRules; using Terraria.ID; using Terraria.IO; using Terraria.ModLoader; using Terraria.WorldBuilding;
 
 namespace FullTest { public class FullTest : Mod { } }
 namespace FullTest.Rules
@@ -28,6 +28,15 @@ namespace FullTest.Things
 {
 	public class Lash : ModItem { public override void SetDefaults() { Item.damage = 20; Item.DamageType = DamageClass.Melee; Item.width = 20; Item.height = 20; Item.useTime = 20; Item.useAnimation = 20; Item.useStyle = 1; } public override void ModifyWeaponDamage(Player player, ref StatModifier damage) { damage.Base += 4f; damage *= 1.5f; damage.Flat += 3f; } }
 	public class Spark : ModProjectile { public override void SetStaticDefaults() { ProjectileID.Sets.TrailCacheLength[Type] = 7; ProjectileID.Sets.TrailingMode[Type] = 2; } public override void SetDefaults() { Projectile.width = 10; Projectile.height = 10; Projectile.friendly = true; Projectile.timeLeft = 60; } public override void AI() { Projectile.ai[1] = Projectile.oldPos.Length + ProjectileID.Sets.TrailCacheLength[Projectile.type]; } }
+	/// A pylon of the mod's own, and the item that places it: like Calamity's, with the item and the light said by properties of a class above it, and sold in snow.
+	public class EmberPylonItem : ModItem { public override string Texture => "FullTest/Things/Lash"; public override void SetDefaults() { Item.DefaultToPlaceableTile(ModContent.TileType<EmberPylon>()); } }
+	public abstract class BasePylon : ModPylon { public abstract int AssociatedItem { get; } public virtual Color LightColor => Color.White; public override void SetStaticDefaults() { Main.tileLighted[Type] = true; Main.tileFrameImportant[Type] = true; RegisterItemDrop(AssociatedItem); } }
+	public class EmberPylon : BasePylon
+	{
+		public override int AssociatedItem => ModContent.ItemType<EmberPylonItem>(); public override Color LightColor => new Color(1f, 0.5f, 0.2f);
+		public override NPCShop.Entry GetNPCShopEntry() => new NPCShop.Entry(AssociatedItem, Condition.InSnow);
+		public override bool ValidTeleportCheck_NPCCount(TeleportPylonInfo pylonInfo, int defaultNecessaryNPCCount) => true;
+	}
 	public class GlowVines : ModTile { public override void SetStaticDefaults() { Main.tileCut[Type] = true; Main.tileLavaDeath[Type] = true; AddMapEntry(new Color(40, 160, 90)); } }
 	/// Three more with a platinum coin in the piggy bank, four more with one at the third place of the vault.
 	public class Saver : ModItem { public override string Texture => "FullTest/Things/Lash"; public override void SetDefaults() { Item.damage = 20; Item.DamageType = DamageClass.Melee; } public override void ModifyWeaponDamage(Player player, ref StatModifier damage) { if (player.bank.item.Any((Item i) => i.type == ItemID.PlatinumCoin)) damage.Flat += 3f; if (player.bank4.item[2].type == ItemID.PlatinumCoin) damage.Flat += 4f; } }

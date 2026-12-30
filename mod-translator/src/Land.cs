@@ -13,7 +13,7 @@ partial class Translation
 	/// Where the texts of a class stand, without the name of the text.
 	string TextsOf(INamedTypeSymbol t)
 	{
-		string group = Kind(t) switch { "ModNPC" => "NPCs", "ModItem" => "Items", "ModProjectile" => "Projectiles", "ModBuff" => "Buffs", "ModTile" => "Tiles", "ModPrefix" => "Prefixes", "ModBiome" => "Biomes", "ModPlayer" => "Players", "ModSystem" => "Systems", var k => k?[3..] + "s" };
+		string group = Kind(t) switch { "ModNPC" => "NPCs", "ModItem" => "Items", "ModProjectile" => "Projectiles", "ModBuff" => "Buffs", "ModTile" or "ModPylon" => "Tiles", "ModPrefix" => "Prefixes", "ModBiome" => "Biomes", "ModPlayer" => "Players", "ModSystem" => "Systems", var k => k?[3..] + "s" };
 		for (var c = t; c != null && c.DeclaringSyntaxReferences.Length > 0; c = c.BaseType) if (c.GetMembers("LocalizationCategory").OfType<IPropertySymbol>().FirstOrDefault() is { } p) { if (Only(p.GetMethod) is { } e && Told(e, null, 1) is string own) group = own; break; }
 		return $"Mods.{Mod.Name}.{group}.{t.Name}.";
 	}

@@ -146,6 +146,9 @@ pub const PLAYER_LOCAL_CMD_NPC_INTERACT: u16 = 27;
 pub const PLAYER_LOCAL_CMD_HOUSE_EVICT: u16 = 28;
 /// Kind 29 `HOUSE_ASSIGN` (as kind 28): a click with an NPC on the cursor, tile `ints[0]`, `ints[1]`, NPC slot `ints[2]` (-1: the housing query).
 pub const PLAYER_LOCAL_CMD_HOUSE_ASSIGN: u16 = 29;
+/// Kind 32 `CRAFTING_WINDOW`: `ints[0]` 0, the crafting window opened (`NewCraftingUI.Open`: a shop and who is talked to close); 1, the crafting
+/// grid was closed at its station (`CraftingUI.OpenCloseFilter`: the inventory closes too).
+pub const PLAYER_LOCAL_CMD_CRAFTING_WINDOW: u16 = 32;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 

@@ -91,6 +91,8 @@ pub struct TickEvents {
     /// What the server lets cross the sky.
     pub sky: Vec<crate::online::InSky>,
     pub sounds: Vec<crate::sound_effects::FxSound>,
+    /// A crafting station was used or left.
+    pub station: Option<crate::station::StationNews>,
     pub particles: Vec<(i32, trs_present::particles::Settings)>,
 }
 
@@ -115,6 +117,7 @@ impl TickEvents {
             sky: f.others.as_mut().map(|o| std::mem::take(&mut o.sky)).unwrap_or_default(),
             sounds: f.heard.as_mut().map(|h| std::mem::take(&mut h.sounds)).unwrap_or_default(),
             particles: f.looks.as_mut().map(|l| std::mem::take(&mut l.particles)).unwrap_or_default(),
+            station: f.station.take(),
             icon_cache: f.interact.as_ref().filter(|i| i.cache_updated).map(|i| i.cache_item_id),
             changed: Changed {
                 nearby: f.nearby.take(),

@@ -570,7 +570,8 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     all.buffs = l.buffs().map(|(_, b)| modded::ModBuff { key: b.key.clone(), like: b.like, title: b.title.clone(), tooltip: b.tooltip.clone(), image: file(&b.image) }).collect();
     all.npcs = l.npcs().map(|(_, n)| modded::ModNpc { key: n.key.clone(), like: n.like, title: n.title.clone(), image: file(&n.image), head: file(&n.head), boss: n.boss, frames: n.frames, frame_time: n.frame_time, glow: n.glow }).collect();
     all.pages = pages(g);
-    all.tiles = l.tiles().map(|(_, t)| modded::ModTile { key: t.key.clone(), like: t.like, title: t.title.clone(), image: file(&t.image), light: t.light, light_below: t.light_below, glow: t.glow.as_ref().map_or(String::new(), |p| p.to_string_lossy().into_owned()) }).collect();
+    let said = |p: &Option<std::path::PathBuf>| p.as_ref().map_or(String::new(), |p| p.to_string_lossy().into_owned());
+    all.tiles = l.tiles().map(|(id, t)| modded::ModTile { key: t.key.clone(), like: t.like, title: t.title.clone(), image: file(&t.image), light: t.light, light_below: t.light_below, glow: said(&t.glow), pylon: super::pylons::kinds(l).find(|k| k.1 == id).map_or(0, |k| k.0), crystal: file(&t.crystal), crystal_size: t.crystal.as_ref().map_or([0; 2], |c| [c.1 .0, c.1 .1 / 8]), sign: said(&t.sign), item: super::tiles::left(g, super::load::What::Tile, id).max(0) }).collect();
     all.walls = l.walls().map(|(_, w)| modded::ModWall { key: w.key.clone(), like: w.like, image: file(&w.image) }).collect();
     let gear = &c.gear;
     all.worn = gear.worn.clone();

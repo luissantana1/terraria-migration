@@ -22,6 +22,7 @@ pub mod load;
 pub mod manage;
 pub mod npcs;
 pub mod objects;
+pub mod pylons;
 pub mod reach;
 pub mod saves;
 pub mod settings;
@@ -56,6 +57,7 @@ pub struct Mods {
     entered: std::cell::RefCell<hooks::Player>,
     npcs: npcs::Npcs,
     pub tiles: tiles::Tiles,
+    pub pylons: pylons::State,
     pub gear: gear::State,
     objects: objects::Objects,
     pub around: biomes::Around,
@@ -129,6 +131,7 @@ pub use tiles::{
 pub fn after(g: &Game) {
     show::tick(g);
     settings::tick(g);
+    pylons::tick(g);
 }
 
 /// The classes have started: a mod's things stand in vanilla's lists where the ones they are like stand, and the mods' code listens from now on.

@@ -316,7 +316,7 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
                 w.write_i16(pylon.position_in_tiles.y);
                 w.write_u8(pylon.type_of_pylon as u8);
                 crate::net::send_to_server(g, w);
-            } else {
+            } else if !crate::mods::pylons::travel(g, pylon, p.who_am_i.get()) {
                 teleport_pylons_system::handle_teleport_request(g, &system, pylon, p.who_am_i.get());
             }
             sound(g, 11);
@@ -359,6 +359,9 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
             }
         }
         26 => player::quick_stack_all_chests(g, p),
+        32 if !m.player_inventory.get() => return false,
+        32 if a == 1 => ingame_ui_windows::close_all(g, true),
+        32 => room_for_crafting(g, p),
         27 => {
             let all = g.npc_interactions.all.get();
             if p.talk_npc.get() == -1 || a < 0 || a >= all.count() {
@@ -393,6 +396,14 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
         _ => return false,
     }
     true
+}
+
+/// `NewCraftingUI.Open`: the other windows close, a shop among them, and the inventory opens. Not over a chest or the Guide's window, which stay.
+pub fn room_for_crafting(g: &Game, p: &Ref<player::Object>) {
+    if !g.main.player_inventory.get() || p.chest.get() == -1 && !g.main.in_guide_craft_menu.get() {
+        ingame_ui_windows::close_all(g, true);
+    }
+    g.main.player_inventory.set(true);
 }
 
 /// What only a game with others knows: hostile or not (`Main.DrawPVPIcons`).

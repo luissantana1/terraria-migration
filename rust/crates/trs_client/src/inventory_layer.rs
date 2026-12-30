@@ -143,6 +143,10 @@ pub struct InventoryState {
     /// The window's panel, search box and categories, and `GridToggleMouseOverCrafting` and the chest toggle's.
     pub crafting_window: crate::crafting_window::CraftingWindow,
     pub toggle_over: [bool; 2],
+    /// The station whose recipes alone are shown (`NewCraftingUI._filter`, `CraftingUI._lastFilter`), and what the window is called then.
+    pub station: Option<(crate::station::Station, String)>,
+    /// `NewCraftingUI._openedWithoutFilter`.
+    opened_without_station: bool,
     /// `Main.InGuideCraftMenu` of the last frame: the crafting window goes with it.
     in_guide: bool,
     /// `player.chest` of the last frame ([`InventoryState::follow_chest`]).
@@ -160,6 +164,7 @@ impl InventoryState {
         if std::mem::take(&mut self.crafting_visible) {
             self.crafting_window.close();
             self.pips.fast_scroll = true;
+            self.station = None;
         }
     }
 
@@ -171,6 +176,41 @@ impl InventoryState {
         self.crafting_ui.reset();
         self.crafting_ui.selected = self.crafting_pips.recipe;
         self.crafting_window.open();
+        self.opened_without_station = self.station.is_none();
+    }
+
+    /// `OpenCloseFilter` of the two kinds of crafting window, for a station that was used; `title` is what the window is called for it. Gives the
+    /// sounds, and whether the inventory closes with it.
+    pub fn use_station(&mut self, s: crate::station::Station, title: String, classic: bool) -> (Option<i32>, bool) {
+        if classic {
+            // The game opened the inventory for it already; a grid is up only when the inventory was open before.
+            let open = self.pips.use_grid && !self.pips.page_banners;
+            self.pips.use_grid = !open;
+            self.pips.page_banners = false;
+            self.station = (!open).then_some((s, title));
+            return (Some(if open { 11 } else { 10 }), open);
+        }
+        let same = self.station.as_ref().is_some_and(|(now, _)| now.same(&s));
+        if !self.crafting_visible {
+            self.station = Some((s, title));
+            self.open_crafting();
+            return (Some(10), false);
+        }
+        if same && !self.opened_without_station {
+            self.close_crafting();
+            return (Some(11), false);
+        }
+        self.station = (!same).then_some((s, title));
+        self.crafting_ui.reset();
+        (Some(12), false)
+    }
+
+    /// `CanRemainOpen` is false: a window closes, the classic grid shows everything again.
+    pub fn leave_station(&mut self) -> Option<i32> {
+        self.station.take()?;
+        let open = self.crafting_visible;
+        self.close_crafting();
+        open.then_some(11)
     }
 
     /// Every frame, with the inventory open or not: `Player.OpenChest` closes the crafting grid and the crafting window, which hide a chest's slots.
@@ -997,7 +1037,12 @@ pub fn draw_inventory(
     if let Some(c) = cr {
         let n = t.inventory.len().min(INVENTORY_SLOTS);
         match recipe_frame(c, &t.inventory[..n]) {
-            Ok(rf) => rec_frame = Some(rf),
+            Ok(mut rf) => {
+                if let Some((s, _)) = &state.station {
+                    rf.available.retain(|&r| c.book.entries.get(r).is_some_and(|e| s.accepts(e)));
+                }
+                rec_frame = Some(rf)
+            }
             Err(i) => out.recipe_error = Some(i),
         }
     }
@@ -1467,8 +1512,13 @@ pub fn draw_layer(
         // `Player.ToggleInv`: the window goes with the inventory, and so does the grid (`DrawInterface_Resources_Buffs`), which would hide a shop.
         state.close_crafting();
         state.pips.use_grid = false;
+        state.station = None;
         return Ok(InventoryOut::default());
     }
+    // `RecipeFilter.GetWindowDescription` stands where "Crafting" does.
+    let named: Option<Vec<String>> = cr.zip(state.station.as_ref()).map(|(c, (_, title))| c.inter.iter().enumerate().map(|(n, s)| if n == 25 { title.clone() } else { s.clone() }).collect());
+    let of_station = cr.map(|c| CraftFacts { inter: named.as_deref().unwrap_or(c.inter), ..*c });
+    let cr = of_station.as_ref();
     batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(ui_scale)))?;
     let out = draw_inventory(batch, assets, fonts, state, t, pf, f, text, g, cont, bn, cr)?;
     batch.end()?;
@@ -1829,6 +1879,28 @@ mod tests {
         st.pips.use_grid = true;
         st.follow_chest(-1);
         assert!(st.pips.use_grid);
+    }
+
+    #[test]
+    fn a_station_opens_the_crafting_window_for_itself_and_closes_it_again() {
+        use trs_ui::crafting_pips::PipsEvent;
+        let at = |tile: i32| crate::station::Station { tile, style: 0, water: false, stands_for: vec![tile] };
+        let shown = |st: &InventoryState| (st.crafting_visible, st.station.as_ref().map(|(s, _)| s.tile));
+        let mut st = InventoryState::new();
+        assert_eq!((st.use_station(at(16), "Anvil".into(), false), shown(&st)), ((Some(10), false), (true, Some(16))));
+        assert_eq!((st.use_station(at(17), "Furnace".into(), false), shown(&st)), ((Some(12), false), (true, Some(17))), "another station");
+        assert_eq!((st.use_station(at(17), "Furnace".into(), false), shown(&st)), ((Some(11), false), (false, None)), "the same again");
+        // Opened by its button: the station only narrows it, and using it again shows everything.
+        apply_visible_events(&mut st, &[PipsEvent::ToggleNewCrafting]);
+        st.use_station(at(16), "Anvil".into(), false);
+        assert_eq!((st.use_station(at(16), "Anvil".into(), false), shown(&st)), ((Some(12), false), (true, None)));
+        st.use_station(at(16), "Anvil".into(), false);
+        assert_eq!((st.leave_station(), shown(&st)), (Some(11), (false, None)), "out of reach");
+        assert_eq!(st.leave_station(), None);
+        // The classic grid closes with the inventory.
+        assert_eq!((st.use_station(at(16), "Anvil".into(), true), st.pips.use_grid), ((Some(10), false), true));
+        assert_eq!((st.leave_station(), st.pips.use_grid), (None, true));
+        assert_eq!((st.use_station(at(17), "Furnace".into(), true), st.pips.use_grid, st.station.is_none()), ((Some(11), true), false, true));
     }
 
     #[test]

@@ -176,6 +176,7 @@ impl TileFeed {
         let mods = terraria_rs::item::modded::all().1;
         if world.own_lights.len() != mods.tiles.len() {
             world.own_lights = mods.tiles.iter().map(|t| t.light).collect();
+            world.own_pylons = mods.tiles.iter().map(|t| (t.pylon, t.crystal_size)).collect();
             world.own_looks = mods.tiles.iter().map(|t| (t.light_below, !t.glow.is_empty())).collect();
         }
         if let Some(chunks) = &block.delta {
