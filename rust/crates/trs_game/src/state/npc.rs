@@ -49978,7 +49978,8 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         npc::try_adding_repeated_buff(g, this, 120i32, 180i32, 10i32);
     }
     if ((((!this.homeless.get() && (g.main.net_mode.get() != 1i32)) && this.town_npc.get())
-        && (flag || ((this.type_.get() == 37i32) && unsafe { g.main.tile_dungeon.r() }.at((g.grid.at(num6, num7).type_.get() as i32) as usize).get())))
+        && ((flag || crate::mods::goes_home(g, this.clone(), num6, num7, floor_x, floor_y))
+            || ((this.type_.get() == 37i32) && unsafe { g.main.tile_dungeon.r() }.at((g.grid.at(num6, num7).type_.get() as i32) as usize).get())))
         && !npc::ai_007_town_entities_is_in_a_good_resting_spot(g, this, num6, num7, floor_x, floor_y))
     {
         let mut flag7: bool = true;
@@ -78044,8 +78045,10 @@ pub fn drop_eo_w_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut from_check_de
 }
 
 /// `NPC.DropTombstoneTownNPC` (NPC.cs:79234).
-#[inline]
 pub fn drop_tombstone_town_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut death_text: Str) {
+    if (crate::mods::quality(g, 0i32) != 0i32) {
+        return;
+    }
     if (g.main.net_mode.get() != 1i32) {
         let mut num: f32 = 0.1f32;
         if (g.rand().next_i32(2i32) == 0i32) {

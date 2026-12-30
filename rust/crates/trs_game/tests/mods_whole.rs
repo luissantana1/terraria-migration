@@ -195,11 +195,11 @@ fn settings_keys_and_messages() {
         place(&mut g);
         let g = &g;
         assert_eq!((settings::setting(g, "hearth:crowd"), settings::setting(g, "hearth:sky")), (Ok(4.5), Ok(1.0)), "what is not one of the choices does not count");
-        assert_eq!(settings::now(g), [("hearth:flare".to_string(), "LeftShift".to_string())]);
+        assert_eq!(settings::now(g)[0], ("hearth:flare".to_string(), "LeftShift".to_string()));
         // The server's word on the shared one only.
         settings::take_shared(g, b"hearth:crowd\t3\nhearth:window\tfalse\n");
         assert_eq!((settings::setting(g, "hearth:crowd"), settings::setting(g, "hearth:window")), (Ok(3.0), Ok(1.0)));
-        assert_eq!(settings::shared(g), b"hearth:crowd\t3\n");
+        assert!(settings::shared(g).starts_with(b"hearth:crowd\t3\nquality_of_life:"));
 
         // Held down it is one flare; alone the mod hears itself.
         let flares = || show::now(g).drawn.iter().find_map(|d| match &d.what { show::DrawnWhat::Text(t) => t.strip_prefix("Flares: ")?.split(' ').next()?.parse::<i32>().ok(), _ => None }).unwrap();

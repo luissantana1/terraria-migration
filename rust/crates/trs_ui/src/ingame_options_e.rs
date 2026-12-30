@@ -171,8 +171,8 @@ mod tests {
         let out = run(&mut st, &i);
         // the title and vanilla's 18 rows (labels, 5 sliders, 7 toggles)
         assert_eq!(count(&out, is_text), 1 + 18);
-        // 4 tabs + controls, achievements, back, quit are BorderStringBig
-        assert_eq!(count(&out, |d| matches!(d, OptionsDraw::BorderStringBig { .. })), 8);
+        // 4 tabs + controls, quality of life (ours), achievements, back, quit are BorderStringBig
+        assert_eq!(count(&out, |d| matches!(d, OptionsDraw::BorderStringBig { .. })), 9);
         // five bars: music, sound, ambient, zoom, ui scale
         assert_eq!(count(&out, is_sprite), 5 * BAR);
         assert_eq!(count(&out, |d| matches!(d, OptionsDraw::InvBg { .. })), 3);
@@ -355,8 +355,8 @@ mod link_tests {
     }
 
     /// Hand values (IngameOptions.cs 371-372, 1437-1457) for 1920 x 1080, English, category 0 (the default state): origin
-    /// (625, 300), size (670, 480). Tabs: vector4 = (625 + 167.5, 300 + 50) = (792.5, 350) and vector5 = (0, 380 / 8) =
-    /// (0, 47.5), so 2900 + n is at (792.5, 350 + 47.5 * (n + 1)) for n in 0..=7. Right column: vector6 = (625 + 502.5, 350)
+    /// (625, 300), size (670, 480). Tabs: vector4 = (625 + 167.5, 300 + 50) = (792.5, 350) and vector5 = (0, 380 / 9),
+    /// as there is one row more than vanilla's (quality of life), so 2900 + n is at (792.5, 350 + 380 / 9 * (n + 1)) for n in 0..=8. Right column: vector6 = (625 + 502.5, 350)
     /// = (1127.5, 350) (the wide-text override is off, and category 0's -70 / +70 pairs net to zero); vector7 = (0, 420 / 18),
     /// with num13 = 17. The label rows 0, 4, 5, 8 and 9 are skipped, so the loop records 2930 + k for the 12 other rows below
     /// 17, the first at num25 = 1 (row 1, the music volume): (1127.5, 350 + 2 * 23.333...). Stored values at UI scales
@@ -365,17 +365,18 @@ mod link_tests {
     fn tabs_and_rows_record_their_hand_positions_at_three_ui_scales() {
         let mut st = IngameOptionsState::default();
         let out = run(&mut st, &input());
-        let tabs: Vec<LinkPointOut> = out.link_points.iter().copied().filter(|p| (2900..2908).contains(&p.id)).collect();
-        assert_eq!(tabs.len(), 8);
+        let tabs: Vec<LinkPointOut> = out.link_points.iter().copied().filter(|p| (2900..2909).contains(&p.id)).collect();
+        assert_eq!(tabs.len(), 9);
+        let step = 380.0f32 / 9.0;
         for (n, p) in tabs.iter().enumerate() {
             assert_eq!(p.id, 2900 + n as i32);
             assert!((p.position[0] - 792.5).abs() < 1e-3, "{:?}", p.position);
-            assert!((p.position[1] - (350.0 + 47.5 * (n as f32 + 1.0))).abs() < 1e-3, "{:?}", p.position);
+            assert!((p.position[1] - (350.0 + step * (n as f32 + 1.0))).abs() < 1e-3, "{:?}", p.position);
         }
-        // tab 2900 (n = 0) at (792.5, 397.5): stored = position * UIScale (1.0, 1.5 and 2.0 give 397.5, 596.25 and 795.0 in y)
+        // tab 2900 (n = 0): stored = position * UIScale
         for scale in [1.0f32, 1.5, 2.0] {
             let s = tabs[0].stored(scale);
-            assert!((s[0] - 792.5 * scale).abs() < 1e-2 && (s[1] - 397.5 * scale).abs() < 1e-2, "scale {scale}: {s:?}");
+            assert!((s[0] - 792.5 * scale).abs() < 1e-2 && (s[1] - (350.0 + step) * scale).abs() < 1e-2, "scale {scale}: {s:?}");
         }
 
         let rows: Vec<LinkPointOut> = out.link_points.iter().copied().filter(|p| (2930..2960).contains(&p.id)).collect();
@@ -389,7 +390,7 @@ mod link_tests {
             let s = rows[0].stored(scale);
             assert!((s[0] - want_x).abs() < 1e-2 && (s[1] - want_y).abs() < 1e-2, "scale {scale}: {s:?}");
         }
-        assert_eq!(out.shortcuts.first(), Some(&ShortcutsOut::IngameOptionsButtonsLeft(8)));
+        assert_eq!(out.shortcuts.first(), Some(&ShortcutsOut::IngameOptionsButtonsLeft(9)));
         assert!(out.shortcuts.contains(&ShortcutsOut::IngameOptionsButtonsRight(17)));
         assert_eq!(out.shortcuts.last(), Some(&ShortcutsOut::IngameOptionsButtonsRight(12)));
     }

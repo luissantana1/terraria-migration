@@ -749,6 +749,7 @@ pub fn rolls(g: &Game, i: Item, vanilla: Arr<i32>) -> Arr<i32> {
 #[inline]
 pub fn player_tick(g: &Game, p: Player) {
     g.mods.who(Of::Player, 0).iter().for_each(|m| m.player_tick(g, &p));
+    crate::quality::player_tick(g, &p);
 }
 /// The start of his tick, also when he is dead.
 #[inline]
@@ -764,6 +765,7 @@ pub fn player_start(g: &Game, p: Player) {
         super::tiles::near(g, &p);
     }
     all.iter().for_each(|m| m.player_start(g, &p));
+    crate::quality::player_start(g, &p);
 }
 #[inline]
 pub fn item_tick(g: &Game, i: Ref<crate::state::world_item::Object>) {

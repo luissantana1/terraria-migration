@@ -12,6 +12,7 @@ pub fn uses_ammo(g: &Game, p: Player, i: Item) -> bool {
 }
 pub fn use_time(g: &Game, p: Player, i: Item, frames: i32) -> i32 {
     let speed = g.mods.who(Of::Item, i.type_.get()).iter().fold(1.0, |s, m| s * m.use_speed(g, &p));
+    let frames = crate::quality::use_time(g, &i, frames);
     if speed == 1.0 || frames <= 0 { frames } else { ((frames as f32 / speed) as i32).max(1) }
 }
 #[inline]

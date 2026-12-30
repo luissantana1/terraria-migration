@@ -1,0 +1,34 @@
+# Quality of Life (plan 85) in the arena: the page opened in the world, the item magnet switched on, a gold bar 15 tiles away comes. The open window stops the clock of the events.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+120 key escape down
+123 key escape up
+140 move 1796 988
+150 mouse left down
+153 mouse left up
+166 move 771 580
+180 grab a_window
+184 mouse left down
+187 mouse left up
+210 grab b_page
+214 text magnet
+230 grab c_magnet
+234 move 668 309
+240 mouse left down
+243 mouse left up
+260 grab d_clicked
+264 key escape down
+267 key escape up
+280 key escape down
+283 key escape up
+300 key 1 down
+302 key 1 up
+304 drop 240 0 19 7
+440 grab e_a
+470 grab e_b
+490 grab e_c
+510 grab e_d
+620 grab f_pulled
+624 end

@@ -6378,7 +6378,7 @@ pub fn can_be_pushed_by_wind<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool
 /// `Player.CanConsumeConsumableItem` (Player.cs:5493).
 #[inline]
 pub fn can_consume_consumable_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
-    return true;
+    return crate::mods::uses_up(g, this.clone(), item.clone());
 }
 
 /// `Player.CanDefendWithPaladinsShield` (Player.cs:38552).
@@ -11705,6 +11705,9 @@ pub fn drop_selected_item_interrupt_actions_that_use_animations<'a>(g: &'a Gen, 
 
 /// `Player.DropTombstone` (Player.cs:39501).
 pub fn drop_tombstone<'a>(g: &'a Gen, this: &Ref<player::Object>, mut coins_owned: i64, mut death_text: Str, mut hit_direction: i32) {
+    if (crate::mods::quality(g, 0i32) != 0i32) {
+        return;
+    }
     if (g.main.net_mode.get() != 1i32) {
         let mut num: f32 = Default::default();
         {
@@ -14652,7 +14655,7 @@ pub fn get_item_grab_range_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     {
         num = (num + 240i32);
     }
-    return num;
+    return (num + crate::mods::quality(g, 3i32));
 }
 
 /// `Player.GetItemGrabRange` (Player.cs:35478).
@@ -17705,8 +17708,20 @@ pub fn has_npc_banner_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut banne
 }
 
 /// `Player.HasUnityPotion` (Player.cs:42715).
-#[inline]
 pub fn has_unity_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    if (crate::mods::quality(g, 2i32) != 0i32) {
+        {
+            let mut mod_at: i32 = 0i32;
+            while (mod_at < this.bank.get().max_items.get()) {
+                if ((unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get().type_.get() == 2997i32)
+                    && (unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get().stack.get() > 0i32))
+                {
+                    return true;
+                }
+                mod_at += 1;
+            }
+        }
+    }
     {
         let mut i: i32 = 0i32;
         while (i < 58i32) {
@@ -20275,7 +20290,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         num9 += 1;
                     }
                 }
-                if (item.stack.get() > 0i32) {
+                if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
                     item.stack.set(item.stack.get() - 1);
                 }
             }
@@ -20376,7 +20391,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         num12 += 1;
                     }
                 }
-                if (item.stack.get() > 0i32) {
+                if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
                     item.stack.set(item.stack.get() - 1);
                 }
             }
@@ -20390,7 +20405,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 } else if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
                     net_message::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
-                if (item.stack.get() > 0i32) {
+                if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
                     item.stack.set(item.stack.get() - 1);
                 }
             }
@@ -20414,7 +20429,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
-                if (item.stack.get() > 0i32) {
+                if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
                     item.stack.set(item.stack.get() - 1);
                 }
             } else {
@@ -20511,7 +20526,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     flag7 = flag8.expect("InvalidOperationException");
                 }
                 if flag7 {
-                    if (item.stack.get() > 0i32) {
+                    if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
                         item.stack.set(item.stack.get() - 1);
                     }
                     if (item.stack.get() <= 0i32) {
@@ -38957,7 +38972,52 @@ pub fn pick_sentry_landing_spot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
 }
 
 /// `Player.PickTile` (Player.cs:54494).
+#[inline]
 pub fn pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut pick_power: i32, mut deal_damage_as_if_base_number_is: i32) {
+    let mut mod_kind: i32 = crate::mods::vein_before(g, this.clone(), x, y);
+    player::pick_tile_of_vanilla(g, this, x, y, pick_power, deal_damage_as_if_base_number_is);
+    if (mod_kind >= 0i32) {
+        crate::mods::vein_after(g, this.clone(), x, y, pick_power, mod_kind);
+    }
+}
+
+/// `Player.PickTile_DetermineDamage` (Player.cs:54566).
+#[inline]
+pub fn pick_tile_determine_damage<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut x: i32,
+    mut y: i32,
+    mut pick_power: i32,
+    mut tile_target: TileRef<'a>,
+    mut respect_transforming_tiles: bool,
+    buffer_index: &mut i32,
+    damage: &mut i32,
+) {
+    (*buffer_index) = hit_tile::hit_object(g, &this.hit_tile.get(), x, y, 1i32);
+    (*damage) = player::get_pickaxe_damage(g, this, x, y, pick_power, (*buffer_index), tile_target);
+    if !world_gen::can_kill_tile_i32_i32(g, x, y) {
+        (*damage) = 0i32;
+    }
+    if g.main.get_good_world.get() {
+        (*damage) = ((*damage) * 2i32);
+    }
+    if (respect_transforming_tiles
+        && player::does_pick_target_transform_on_kill(g, this, this.hit_tile.get(), (*damage), x, y, pick_power, (*buffer_index), tile_target))
+    {
+        (*damage) = 0i32;
+    }
+}
+
+/// `Player.PickTileOfVanilla` (Player.cs:54494).
+pub fn pick_tile_of_vanilla<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut x: i32,
+    mut y: i32,
+    mut pick_power: i32,
+    mut deal_damage_as_if_base_number_is: i32,
+) {
     let mut tile: TileRef<'a> = g.grid.at(x, y);
     if ((tile.type_.get() as i32) == 504i32) {
         return;
@@ -39023,34 +39083,6 @@ pub fn pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
     }
     if (damage != 0i32) {
         hit_tile::prune(g, &this.hit_tile.get());
-    }
-}
-
-/// `Player.PickTile_DetermineDamage` (Player.cs:54566).
-#[inline]
-pub fn pick_tile_determine_damage<'a>(
-    g: &'a Gen,
-    this: &Ref<player::Object>,
-    mut x: i32,
-    mut y: i32,
-    mut pick_power: i32,
-    mut tile_target: TileRef<'a>,
-    mut respect_transforming_tiles: bool,
-    buffer_index: &mut i32,
-    damage: &mut i32,
-) {
-    (*buffer_index) = hit_tile::hit_object(g, &this.hit_tile.get(), x, y, 1i32);
-    (*damage) = player::get_pickaxe_damage(g, this, x, y, pick_power, (*buffer_index), tile_target);
-    if !world_gen::can_kill_tile_i32_i32(g, x, y) {
-        (*damage) = 0i32;
-    }
-    if g.main.get_good_world.get() {
-        (*damage) = ((*damage) * 2i32);
-    }
-    if (respect_transforming_tiles
-        && player::does_pick_target_transform_on_kill(g, this, this.hit_tile.get(), (*damage), x, y, pick_power, (*buffer_index), tile_target))
-    {
-        (*damage) = 0i32;
     }
 }
 
@@ -44028,7 +44060,7 @@ pub fn quick_buff<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             num = 3600i32;
         }
         player::add_buff(g, this, item.buff_type.get(), num, false);
-        if item.consumable.get() {
+        if (item.consumable.get() && crate::mods::uses_up(g, this.clone(), item.clone())) {
             item.stack.set(item.stack.get() - 1);
             if (item.stack.get() <= 0i32) {
                 item::turn_to_air(g, &item);
@@ -44074,6 +44106,20 @@ pub fn quick_buff<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     }
                 }
                 j += 1;
+            }
+        }
+    }
+    if (crate::mods::quality(g, 2i32) != 0i32) {
+        {
+            let mut mod_at: i32 = 0i32;
+            while ((mod_at < this.bank.get().max_items.get()) && (player::count_buffs(g, this) != g.player.max_buffs.get())) {
+                let mut mod_item: Ref<item::Object> = unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get();
+                let mut mod_buff: i32 = Default::default();
+                if player::quick_buff_should_use_item(g, this, mod_item.clone(), &mut mod_buff) {
+                    legacy_sound_style = mod_item.use_sound.get();
+                    player::quick_buff_use_item_for_buff(g, this, mod_item.clone(), mod_buff);
+                }
+                mod_at += 1;
             }
         }
     }
@@ -44136,6 +44182,21 @@ pub fn quick_buff_pick_best_food_item<'a>(g: &'a Gen, this: &Ref<player::Object>
                     }
                 }
                 k += 1;
+            }
+        }
+    }
+    if (crate::mods::quality(g, 2i32) != 0i32) {
+        {
+            let mut mod_at: i32 = 0i32;
+            while (mod_at < this.bank.get().max_items.get()) {
+                let mut mod_item: Ref<item::Object> = unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get();
+                let mut mod_food: i32 =
+                    (if item::get_is_air(g, &mod_item) { 0i32 } else { player::quick_buff_find_food_priority(g, this, mod_item.buff_type.get()) });
+                if (((mod_food > 0i32) && (mod_food >= num)) && ((item.is_null() || (item.buff_time.get() < mod_item.buff_time.get())) || (mod_food > num))) {
+                    item = mod_item.clone();
+                    num = mod_food;
+                }
+                mod_at += 1;
             }
         }
     }
@@ -44243,7 +44304,7 @@ pub fn quick_buff_use_item_for_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, 
         num = 3600i32;
     }
     player::add_buff(g, this, btype, num, false);
-    if item.consumable.get() {
+    if (item.consumable.get() && crate::mods::uses_up(g, this.clone(), item.clone())) {
         item.stack.set(item.stack.get() - 1);
         if (item.stack.get() <= 0i32) {
             item::turn_to_air(g, &item);
@@ -44506,7 +44567,6 @@ pub fn quick_heal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
 }
 
 /// `Player.QuickHeal_GetItemToUse` (Player.cs:5546).
-#[inline]
 pub fn quick_heal_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     let mut life_difference: i32 = (this.stat_life_max2.get() - this.stat_life.get());
     let mut best_item: Ref<item::Object> = Default::default();
@@ -44536,6 +44596,21 @@ pub fn quick_heal_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) ->
                     unsafe { this.bank4.get().item.r() }.at((j) as usize).get(),
                 );
                 j += 1;
+            }
+        }
+    }
+    if (crate::mods::quality(g, 2i32) != 0i32) {
+        {
+            let mut mod_at: i32 = 0i32;
+            while (mod_at < this.bank.get().max_items.get()) {
+                player::quick_heal_get_item_to_use_try_choosing_item(
+                    g,
+                    life_difference,
+                    &mut best_item,
+                    &mut best_difference,
+                    unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get(),
+                );
+                mod_at += 1;
             }
         }
     }
@@ -44601,7 +44676,6 @@ pub fn quick_mana<'a>(g: &'a Gen, this: &Ref<player::Object>) {
 }
 
 /// `Player.QuickMana_GetItemToUse` (Player.cs:5626).
-#[inline]
 pub fn quick_mana_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     {
         let mut i: i32 = 0i32;
@@ -44628,6 +44702,21 @@ pub fn quick_mana_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) ->
                     return unsafe { this.bank4.get().item.r() }.at((j) as usize).get();
                 }
                 j += 1;
+            }
+        }
+    }
+    if (crate::mods::quality(g, 2i32) != 0i32) {
+        {
+            let mut mod_at: i32 = 0i32;
+            while (mod_at < this.bank.get().max_items.get()) {
+                if ((((unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get().stack.get() > 0i32)
+                    && (unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get().type_.get() > 0i32))
+                    && (unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get().heal_mana.get() > 0i32))
+                    && ((this.potion_delay.get() == 0i32) || !unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get().potion.get()))
+                {
+                    return unsafe { this.bank.get().item.r() }.at((mod_at) as usize).get();
+                }
+                mod_at += 1;
             }
         }
     }
@@ -50353,6 +50442,9 @@ pub fn take_damage_from_jellyfish<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
 
 /// `Player.TakeUnityPotion` (Player.cs:42737).
 pub fn take_unity_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    if (crate::mods::quality(g, 1i32) != 0i32) {
+        return;
+    }
     {
         let mut i: i32 = 0i32;
         while (i < 58i32) {
@@ -63255,6 +63347,7 @@ pub fn update_equips<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         this.trident.set(true);
     }
     player::refresh_auto_kiting_from_item_type_and_slot(g, this, player::get_held_item(g, this).type_.get(), player::get_selected_item(g, this));
+    crate::mods::bank_items(g, this.clone());
     let mut flag: bool = false;
     {
         let mut j: i32 = 0i32;

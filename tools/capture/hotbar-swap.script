@@ -1,0 +1,30 @@
+# Hotbar Swap (plan 85) in the arena, with TRS_CAPTURE_SAVES=<folder with Mods/settings.txt: quality_of_life:hotbar_swap true>: a gold bar in the bag goes to
+# slot 3 and back out, to the empty slot 8, a number typed into the chat moves nothing. Without the option the keys only choose the slot.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+101 give 2 4 1
+102 give 20 19 12
+103 give 21 22 30
+120 key escape down
+123 key escape up
+140 move 49 157
+150 grab a_before
+160 key 3 down
+180 key 3 up
+190 grab b_three
+200 move 103 157
+210 key 8 down
+212 key 8 up
+225 grab c_eight
+230 move 49 157
+235 key enter down
+238 key enter up
+250 key 5 down
+251 text 5
+254 key 5 up
+270 grab d_chat
+280 key escape down
+283 key escape up
+300 end

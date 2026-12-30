@@ -564,6 +564,22 @@ fn chests(r: &mut Room, a: usize, b: usize) {
     };
     let (here, server, there) = (kind(&r.seat(a).g), kind(&r.s.g), kind(&r.seat(b).g));
     r.expect(&format!("what was put in is everywhere: {here:?} {server:?} {there:?}"), here.0 != 0 && here == server && here == there);
+    // The key of a hotbar slot over it, with that option on (plan 85; TRS_PAIR_SAVES says so): the two change places for everybody.
+    if trs_game::mods::settings::setting(&r.seat(a).g, "quality_of_life:hotbar_swap") == Ok(1.0) {
+        let p = r.me(a);
+        let of = |i: trs_worldgen::rt::Ref<trs_game::state::item::Object>| (i.type_.get(), i.stack.get());
+        r.give(a, 3, 3, 77);
+        r.run(20);
+        commands::run(&r.seat(a).g, &p, 31, [3, free, 3]);
+        r.answer();
+        r.run(20);
+        let (h, s, t) = (kind(&r.seat(a).g), kind(&r.s.g), kind(&r.seat(b).g));
+        r.expect(&format!("the swap is everywhere: {h:?} {s:?} {t:?}"), h == (3, 77) && h == s && h == t);
+        let slot = r.seats[a].as_ref().unwrap().slot as usize;
+        let third = |g: &Game| of(g.main.player.get().at(slot).get().inventory.get().at(3).get());
+        let bar = [third(&r.seat(a).g), third(&r.s.g)];
+        r.expect(&format!("the hotbar has what was in the chest: {bar:?}"), bar == [here; 2]);
+    }
     let p = r.me(a);
     p.chest.set(-1);
     r.run(20);

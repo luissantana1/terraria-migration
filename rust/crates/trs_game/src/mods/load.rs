@@ -342,11 +342,12 @@ impl Loaded {
     pub fn buffs(&self) -> impl Iterator<Item = (i32, &Buff)> {
         (VANILLA_BUFFS..).zip(self.buffs.iter().map(|&(m, i)| &self.mods[m].buffs[i]))
     }
+    /// The mods', and after them the port's own.
     pub fn settings(&self) -> impl Iterator<Item = &super::settings::Setting> {
-        self.mods.iter().flat_map(|m| &m.settings)
+        self.mods.iter().flat_map(|m| &m.settings).chain(&crate::quality::all().0)
     }
     pub fn keys(&self) -> impl Iterator<Item = &super::settings::Key> {
-        self.mods.iter().flat_map(|m| &m.keys)
+        self.mods.iter().flat_map(|m| &m.keys).chain(&crate::quality::all().1)
     }
     pub fn talks(&self) -> impl Iterator<Item = &super::settings::Talk> {
         self.mods.iter().flat_map(|m| &m.talks)

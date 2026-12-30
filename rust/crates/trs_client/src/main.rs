@@ -766,6 +766,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut autosave_last = Instant::now();
     let mut block_mouse = trs_client::input_send::BlockMouse::default();
     let mut hotbar_prev_key: Option<i32> = None;
+    // The slot the pointer was on in the last frame.
+    let mut pointed: Option<trs_client::slot_clicks::Slot> = None;
     // Step 11c: the slot sent last and the ticks seen since. Until the snapshot shows it, a wheel step counts from it, not from the old slot.
     let mut hotbar_sent: Option<(i32, usize)> = None;
     // The buff type under the mouse this frame (147 is the banner buff: `Main.bannerMouseOver`), -1 for none.
@@ -866,7 +868,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
         }
         no_text |= key_was_captured;
-        if let Some(names) = menu.mods.keys_set.take().filter(|_| in_world && menu.plays_with_mods()) {
+        if let Some(names) = menu.mods.keys_set.take().filter(|_| in_world) {
             mod_show.set_keys(names);
         }
         if in_world && menu.page_over_world() {
@@ -1101,7 +1103,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key)
                 });
                 let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
-                let hotbar = hotbar.or(script_hotbar);
+                let mut hotbar = hotbar.or(script_hotbar);
+                // Over an item the key goes with its slot.
+                let over = pointed.take().filter(|_| inventory.open());
+                if let Some(rec) = over.zip(hotbar).and_then(|(at, key)| trs_client::slot_clicks::hotbar_key(&at, key)) {
+                    inv_route.queue.push(rec);
+                    hotbar = None;
+                }
                 hotbar_sent = hotbar.map(|slot| (slot, 0)).or(hotbar_sent);
                 if let Some(t) = tick_log.as_mut() {
                     t.note_hotbar(hotbar);
@@ -3194,6 +3202,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     if w.outcome.open_mod_settings {
                                         menu.open_mod_settings();
                                     }
+                                    if w.outcome.open_quality {
+                                        menu.open_quality();
+                                    }
                                     if w.outcome.open_achievements {
                                         let texts = trs_client::achievements_client::texts(&lookup);
                                         achievements.open_in_game([raw_screen.width, raw_screen.height], hud_screen.ui_scale, ui_bridge.assets(), texts, ach_feed.list(&lookup));
@@ -3688,6 +3699,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                             disable_left_shift_trash: s.disable_left_shift_trash_can,
                                         };
                                         let at = trs_client::slot_clicks::Slot { context, slot: slot as i32, item };
+                                        pointed = Some(at);
                                         hud.cursor_override = trs_client::slot_clicks::cursor(&at, keys, &windows, t.inventory.iter().take(50).map(|s| &s.item), sec.rows.iter().map(|r| &r.rec));
                                         let buttons = trs_client::slot_clicks::Buttons {
                                             left_press: hud_screen.mouse_left && hud_screen.mouse_left_release,

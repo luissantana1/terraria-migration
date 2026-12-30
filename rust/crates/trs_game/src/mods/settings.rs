@@ -68,8 +68,10 @@ pub struct State {
     values: RefCell<BTreeMap<String, f64>>,
     /// The settings that are lists: the names, and the numbers of those that are there.
     lists: RefCell<BTreeMap<String, (Vec<String>, Vec<i32>)>>,
-    /// How many times something had been saved when they were read.
-    seen: Cell<u64>,
+    /// How many times something had been saved, and how the file was, when they were read.
+    seen: Cell<(u64, Stamp)>,
+    /// Ticks until the file is looked at.
+    look: Cell<u32>,
     /// The bits of the keys now, and those that have just gone down.
     down: Cell<u64>,
     fresh: Cell<u64>,
@@ -118,6 +120,13 @@ pub(super) fn read_key(owner: &str, mut t: Table) -> Result<Key, String> {
     let default = needed(&mut t, "default").map_err(|e| format!("{name}: {e}"))?;
     nothing_left(&t).map_err(|e| format!("{name}: {e}"))?;
     Ok(Key { key: format!("{owner}:{name}"), title, default })
+}
+/// The port's own options, written as a mod's (`crate::quality`).
+pub fn built_in(owner: &str, text: &str) -> Result<(Vec<Setting>, Vec<Key>), String> {
+    let mut all: Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+    let mut rows = |name: &str| -> Result<Vec<Table>, String> { all.remove(name).map_or(Ok(vec![]), |v| v.try_into().map_err(|e: toml::de::Error| e.to_string())) };
+    let (settings, keys) = (rows("setting")?, rows("key")?);
+    Ok((settings.into_iter().map(|t| read_setting(owner, t)).collect::<Result<_, _>>()?, keys.into_iter().map(|t| read_key(owner, t)).collect::<Result<_, _>>()?))
 }
 pub(super) fn read_talk(owner: &str, mut t: Table) -> Result<Talk, String> {
     let name = good_name(&mut t)?;
@@ -245,7 +254,18 @@ pub fn saved(mods: &Path) -> BTreeMap<String, String> {
     let text = std::fs::read_to_string(mods.join(FILE)).unwrap_or_default();
     text.lines().filter_map(|l| l.split_once('\t')).map(|(k, v)| (k.to_string(), v.to_string())).collect()
 }
-/// How many times something was saved: a game that runs reads it anew then. The menu and a mod's code write from threads of their own.
+/// When a file was written, and how long it is.
+type Stamp = Option<(std::time::SystemTime, u64)>;
+/// The window with the settings is a program of its own beside the one that plays: only the file tells of what was set there.
+fn stamp(g: &Game) -> Stamp {
+    let saves = g.save_path();
+    let m = std::fs::metadata(folder(saves.0.as_deref().unwrap_or_default())?.join(FILE)).ok()?;
+    Some((m.modified().ok()?, m.len()))
+}
+fn times() -> u64 {
+    *SAVED.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// How many times this program saved something: a game that runs reads it anew then. A mod's code writes from a thread of its own.
 static SAVED: Mutex<u64> = Mutex::new(0);
 
 /// `None`: as the mod says it. What belongs to a mod that is off stays.
@@ -257,6 +277,7 @@ pub fn save(mods: &Path, key: &str, v: Option<String>) -> std::io::Result<()> {
         Some(v) => drop(all.insert(key.to_string(), v)),
         None => drop(all.remove(key)),
     }
+    trs_saveguard::create_dir_all(mods)?;
     trs_saveguard::write(&mods.join(FILE), all.iter().map(|(k, v)| format!("{k}\t{v}\n")).collect::<String>())
 }
 /// The value of each setting, with what was saved.
@@ -267,9 +288,14 @@ pub fn keys(l: &Loaded, saved: &BTreeMap<String, String>) -> Vec<(String, String
     l.keys().map(|k| (k.key.clone(), saved.get(&k.key).cloned().unwrap_or_else(|| k.default.clone()))).collect()
 }
 
+/// Where they are kept, of a game that has these saves: the same place with mods and without.
+pub fn folder(saves: &str) -> Option<std::path::PathBuf> {
+    let saves = Path::new(saves);
+    (!saves.as_os_str().is_empty()).then(|| super::manage::mods_of(saves).unwrap_or_else(|| saves.join("Mods")))
+}
 fn of_file(g: &Game) -> BTreeMap<String, String> {
     let saves = g.save_path();
-    super::manage::mods_of(Path::new(saves.0.as_deref().unwrap_or_default())).map(|m| saved(&m)).unwrap_or_default()
+    folder(saves.0.as_deref().unwrap_or_default()).map(|m| saved(&m)).unwrap_or_default()
 }
 /// The keys as they are set.
 pub fn now(g: &Game) -> Vec<(String, String)> {
@@ -282,7 +308,7 @@ pub fn start(g: &Game) {
 /// `joined`: what the server's counts for stays as it said it.
 fn read(g: &Game, joined: bool) {
     let (l, s) = (&g.mods.loaded, &g.mods.settings);
-    s.seen.set(*SAVED.lock().unwrap_or_else(|e| e.into_inner()));
+    s.seen.set((times(), stamp(g)));
     let file = of_file(g);
     let mut new = values(l, &file);
     for i in l.settings().filter(|i| !(joined && i.shared)) {
@@ -296,6 +322,7 @@ fn read(g: &Game, joined: bool) {
         new.insert(i.key.clone(), s.values.borrow().get(&i.key).copied().unwrap_or(i.default));
     }
     s.values.replace(new);
+    crate::quality::changed(g);
 }
 /// The numbers in a setting that is a list.
 pub fn list(g: &Game, key: &str) -> Result<Vec<i32>, String> {
@@ -354,6 +381,8 @@ pub fn take_shared(g: &Game, b: &[u8]) {
             all.insert(s.key.clone(), v);
         }
     }
+    drop(all);
+    crate::quality::changed(g);
 }
 
 // ---- Keys
@@ -389,7 +418,12 @@ pub fn pressed(g: &Game, down: u64) {
 }
 /// After a tick: what was new is not any more, and what the player has set meanwhile counts.
 pub fn tick(g: &Game) {
-    if g.mods.settings.seen.get() != *SAVED.lock().unwrap_or_else(|e| e.into_inner()) {
+    let s = &g.mods.settings;
+    let (times_then, stamp_then) = s.seen.get();
+    // The file four times a second.
+    let look = s.look.get() == 0;
+    s.look.set(if look { 14 } else { s.look.get() - 1 });
+    if times_then != times() || look && stamp_then != stamp(g) {
         read(g, g.main.net_mode.get() == 1);
     }
     g.mods.settings.fresh.set(0);

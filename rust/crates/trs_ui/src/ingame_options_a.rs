@@ -79,7 +79,7 @@ pub fn draw_a1(c: &mut Ctx) -> Pass {
     c.st.no_sound = false;
     let flag5 = c.inp.can_invite_social;
     let num8 = if flag5 { 1 } else { 0 };
-    let num9 = 5 + num8 + 2 + i32::from(c.inp.mods);
+    let num9 = 5 + num8 + 2 + 1 + i32::from(c.inp.mods);
     let mut vector4 = [origin[0] + size[0] / 4.0, origin[1] + (num4 * 5 / 2) as f32];
     let vector5 = [0.0f32 / (num9 + 1) as f32, (size[1] - (num4 * 5) as f32) / (num9 + 1) as f32];
     if wide {
@@ -129,6 +129,15 @@ pub fn draw_a1(c: &mut Ctx) -> Pass {
         if click {
             c.st.close(c.inp, false, c.out);
             c.out.events.push(E::OpenKeybinds);
+        }
+    }
+    num11 += 1;
+    // Ours (user, 2026-12-30).
+    if draw_left_side(c, "Quality of Life", num11, vector4, vector5) {
+        c.st.left_hover = num11;
+        if click {
+            c.st.close(c.inp, false, c.out);
+            c.out.events.push(E::OpenQuality);
         }
     }
     num11 += 1;

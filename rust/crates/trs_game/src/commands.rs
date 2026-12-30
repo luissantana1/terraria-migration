@@ -206,6 +206,17 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
             g.control_key.set(keys.1);
             keep(g, p, a, &inv);
         }
+        // The key of a hotbar slot (the third number) while the player points at an item: `quality::hotbar_swap`, or vanilla's choice of the slot.
+        31 => {
+            if !(0..10).contains(&c) {
+                return false;
+            }
+            let inv = if m.player_inventory.get() && matches!(a, 0..=4 | 32) { slots(g, p, a) } else { None };
+            match inv {
+                Some(inv) if (0..inv.len()).contains(&b) && crate::quality::hotbar_swap(g, p, &inv, a, b as usize, c as usize) => {}
+                _ => return run(g, p, 24, [c, 0, 0]),
+            }
+        }
         // The eyes beside the equipment.
         7 => match a {
             0 if (0..p.hide_visible_accessory.get().len()).contains(&b) => {

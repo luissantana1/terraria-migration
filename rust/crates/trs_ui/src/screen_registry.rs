@@ -151,6 +151,7 @@ const UI_SCREENS: &[(&str, ScreenKind, &str, &str)] = &[
     ("mods_play", ScreenKind::MenuUiState, "cards", ""),
     ("mods_multiplayer", ScreenKind::MenuUiState, "cards", ""),
     ("mods_settings", ScreenKind::MenuUiState, "cards", ""),
+    ("quality_of_life", ScreenKind::MenuUiState, "cards", ""),
     ("mods_controls", ScreenKind::MenuUiState, "controls_screen", ""),
     ("bestiary", ScreenKind::IngameUiState, "bestiary_screen", ""),
     ("emotes", ScreenKind::IngameUiState, "emote_menu", ""),
@@ -377,7 +378,7 @@ mod tests {
             }
         }
         let want: BTreeSet<String> =
-            ["achievements", "character_backup_confirmation", "character_select", "manage_controls", "mods_controls", "mods_manage", "mods_multiplayer", "mods_play", "mods_settings", "world_select"].iter().map(|s| s.to_string()).collect();
+            ["achievements", "character_backup_confirmation", "character_select", "manage_controls", "mods_controls", "mods_manage", "mods_multiplayer", "mods_play", "mods_settings", "quality_of_life", "world_select"].iter().map(|s| s.to_string()).collect();
         assert_eq!(seen, want, "the strings the built code sends");
     }
 

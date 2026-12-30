@@ -23,6 +23,7 @@ pub mod looks;
 pub mod mods;
 pub mod net;
 pub mod state;
+pub mod quality;
 pub mod scene;
 pub mod sync;
 pub mod tell;

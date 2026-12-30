@@ -30,13 +30,13 @@ pub(crate) fn run(ctx: &mut FrameCtx) -> bool {
 }
 
 /// `Main.cs` 50816-50890: mode 11, the settings screen. Rows 0 to 6 open the pages (rows 3 and 5 are the pages 26 and 1127 of
-/// other parts); row 7 (back) returns to the main menu (0) and saves the settings.
+/// other parts); row 7 is ours, the quality of life page, and vanilla's back row is one lower: row 8 returns to the main menu (0) and saves the settings.
 fn settings(ctx: &mut FrameCtx) {
     ctx.items.y_start = 210;
     ctx.items.spacing = 37;
-    ctx.items.count = 8;
-    ctx.item(7).y_offset = 8;
-    for i in 0..8 {
+    ctx.items.count = 9;
+    ctx.item(8).y_offset = 8;
+    for i in 0..9 {
         ctx.item(i).scale = 0.75;
     }
 
@@ -58,9 +58,16 @@ fn settings(ctx: &mut FrameCtx) {
             ctx.set_mode(target);
         }
     }
+    // Ours (user, 2026-12-30).
+    ctx.item(7).text = Some("Quality of Life".into());
+    if ctx.state.selected_menu == 7 {
+        ctx.sound(10);
+        ctx.set_mode(mode::MENU_UI_STATE);
+        ctx.events.push(MenuEvent::OpenMenuUiScreen("quality_of_life"));
+    }
     let t = ctx.menu(5);
-    ctx.item(7).text = Some(t);
-    if hit(ctx, 7) {
+    ctx.item(8).text = Some(t);
+    if hit(ctx, 8) {
         ctx.sound(11);
         ctx.set_mode(mode::MAIN);
         ctx.events.push(MenuEvent::SaveSettings);
@@ -412,8 +419,12 @@ mod tests {
         let f = run_at(&mut s, &keyed(), mode::SETTINGS, 0, false);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(112)));
         assert!(f.events.contains(&MenuEvent::PlaySound(10)));
-        assert_eq!(f.chain_count, 8);
+        assert_eq!(f.chain_count, 9);
         assert_eq!(f.items.spacing, 37);
+
+        let mut s = MenuState::default();
+        let f = run_at(&mut s, &keyed(), mode::SETTINGS, 7, false);
+        assert!(f.events.contains(&MenuEvent::OpenMenuUiScreen("quality_of_life")));
 
         let mut s = MenuState::default();
         let f = run_at(&mut s, &keyed(), mode::SETTINGS, 3, false);
@@ -421,7 +432,7 @@ mod tests {
         assert!(f.events.contains(&MenuEvent::PlaySound(11)));
 
         let mut s = MenuState::default();
-        let f = run_at(&mut s, &keyed(), mode::SETTINGS, 7, true);
+        let f = run_at(&mut s, &keyed(), mode::SETTINGS, 8, true);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(0)));
         assert!(f.events.contains(&MenuEvent::SaveSettings));
         assert!(f.events.contains(&MenuEvent::PlaySound(11)));
