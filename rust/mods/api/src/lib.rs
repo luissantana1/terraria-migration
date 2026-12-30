@@ -141,6 +141,8 @@ extern "C" {
     fn put_biome(player: i32, name: *const u8, len: i32, on: i32);
     fn talk(text: *const u8, len: i32);
     fn say(text: *const u8, len: i32);
+    #[link_name = "throw"]
+    fn stop(why: *const u8, len: i32);
     fn setting(name: *const u8, len: i32) -> f64;
     #[link_name = "list_setting"]
     fn list_into(name: *const u8, len: i32, to: *mut i32, most: i32) -> i32;
@@ -821,6 +823,13 @@ pub fn talks(text: &str) {
 /// A line on the game's console.
 pub fn tell(text: &str) {
     unsafe { say(text.as_ptr(), text.len() as i32) }
+}
+
+/// `throw` in C#: this call ends here. In the `ai` of a creature or a shot it also takes that one away, as vanilla does with what throws; the function goes on for the
+/// others. (A `panic!` leaves the function out until the next start.)
+pub fn throw(why: &str) -> ! {
+    unsafe { stop(why.as_ptr(), why.len() as i32) }
+    unreachable!()
 }
 
 /// What the player has set (`settings.toml`): 1 or 0 of a switch, the place in the list of a choice.

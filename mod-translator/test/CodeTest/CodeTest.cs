@@ -56,7 +56,7 @@ namespace CodeTest
 		public override void KillTile(int i, int j, int type, ref bool fail, ref bool effectOnly, ref bool noItem) { if (fail || effectOnly || Main.netMode == 2 || !Keys2.Dig.Current || !TileID.Sets.Ore[type]) return; Main.LocalPlayer.GetModPlayer<Digger>()?.Start(i, j, type); }
 		public override void NearbyEffects(int i, int j, int type, bool closer) { if (type == 215 && closer) Main.LocalPlayer.AddBuff(2, 10); }
 	}
-	public class Counted : GlobalNPC { public override bool InstancePerEntity => true; private int age; private List<int> lives = new(); public override void PostAI(NPC npc) { if (++age % 60 == 0) lives.Add(npc.life); if (lives.Count > 5) lives.RemoveAt(0); } }
+	public class Counted : GlobalNPC { public override bool InstancePerEntity => true; private int age; private List<int> lives = new(); public override void PostAI(NPC npc) { if (npc.lifeMax < -5) throw new System.InvalidOperationException("no life"); if (++age % 60 == 0) lives.Add(npc.life); if (lives.Count > 5) lives.RemoveAt(0); } }
 	public class Where : ModCommand { public override string Command => "where"; public override CommandType Type => CommandType.Chat; public override void Action(CommandCaller caller, string input, string[] args) { caller.Reply(args.Length > 0 ? string.Join("-", args).ToUpper() : $"{(int)(caller.Player.Center.X / 16f)}"); } }
 	/// One of each there is; which answers shows only when it runs.
 	public abstract class Dial : ModType { public int Turned; public abstract string Says { get; } public virtual int Worth => 1; public virtual bool On { get; set; } public virtual void Turn(int by) => Turned += by; public bool Is<T>() where T : Dial => this is T; }
@@ -85,6 +85,9 @@ namespace CodeTest
 		private int slow = (Main.maxTilesX > 0 ? 2 : 3);
 		public override void UpdateBadLifeRegen() { int lost = 0; Lose(Player.statLife > 0, 2); Lose(Player.statLife < 0, 100); Player.lifeRegen -= lost; void Lose(bool so, int much) { if (!so) return; lost += much * slow; } }
 	}
+	/// Every `Load` comes before the first `OnModLoad`, whatever the classes are called.
+	public class After : ModSystem { public override void OnModLoad() { Before.All.Add(2); } }
+	public class Before : ModSystem { public static List<int> All; public override void Load() { All = new List<int> { 1 }; } }
 	public class Checks : ModSystem
 	{
 		private static readonly int[] none = new int[0]; private static void Is(bool so, int which) { if (!so) none[which] = 1; }

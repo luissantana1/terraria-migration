@@ -17,7 +17,7 @@ pub struct Call<F>(pub Option<F>);
 impl<F> Default for Call<F> { fn default() -> Call<F> { Call(None) } }
 impl<F> Nul for Call<F> { fn null() -> Call<F> { Call(None) } fn is_null(&self) -> bool { self.0.is_none() } }
 impl<F: Clone + PartialEq> Hashed for Call<F> { fn print(&self) -> u64 { self.0.is_some() as u64 } }
-impl<F> Call<F> { pub fn it(self) -> F { self.0.expect("a function that is null") } }
+impl<F> Call<F> { pub fn it(self) -> F { crate::more::or_throw(self.0, crate::more::NULL) } }
 
 /// `StringBuilder`.
 #[derive(Clone, Debug, Default)]
@@ -94,7 +94,8 @@ pub fn shield(on: bool) { let s = SHIELD.get(); SHIELD.set((s.0, on)) }
 /// `UseColor` (0) and `UseSecondaryColor` (1).
 pub fn shield_color(n: usize, c: Rgb) { let mut s = SHIELD.get(); s.0[n] = c; SHIELD.set(s) }
 pub fn sprite_at(p: Pic, to: V2, part: Option<Rect>, c: Rgb, turn: f32, origin: V2, scale: V2, flip: i32) {
-    if LAYER.get() == 0 || p.is_null() { return }
+    // What was worked out from nothing (0 / 0) is no place: a real screen shows nothing of it.
+    if LAYER.get() == 0 || p.is_null() || ![to.0, to.1, turn, origin.0, origin.1, scale.0, scale.1].iter().all(|v| v.is_finite()) { return }
     DRAWN.set(DRAWN.get() + 1); let r = part.unwrap_or(Rect(0, 0, p.1, p.2)); let k = point();
     // Adding up: its light only, and nothing of what is behind it is covered.
     let c = if ADDS.get() { let v = |v: u8| (v as u32 * c.3 as u32 / 255) as u8; [v(c.0), v(c.1), v(c.2), 0] } else { [c.0, c.1, c.2, c.3] };

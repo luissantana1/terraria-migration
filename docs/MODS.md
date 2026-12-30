@@ -148,7 +148,9 @@ In `settings.toml` `group = "…"` is written over the settings that share it, a
 **`awake()`** is called once, before anything else of the module. After a mistake in it, it is called again, so it can go on behind the step that failed (count the steps in a `static`).
 
 **Limits.** A call may take one second (`player_draw`: ten; `world_generate` and `player_enter`: a minute), a mod may use 256 MB. A function that fails or takes longer is
-left out until the next start and the chat says so once; the rest of the mod and the game go on. After 100 of them (one that hangs counts as 34) the
+left out until the next start and the chat says so once; the rest of the mod and the game go on. What the mod itself throws (`trs_mod::throw`, or asking for a
+creature, shot or player that no list has, as `Main.npc[-1]` in C#) leaves nothing out: it ends that one call, and in the `ai` functions the game takes that one creature or
+shot away, as vanilla does. (Only for modules built by `tools/build-mod.sh` or the translator, which show their `__stack_pointer`.) After 100 left-out functions (one that hangs counts as 34) the
 whole mod is switched off. Code reaches the game only through the API: no files, no network.
 
 **Without the mod** a world and a character still open: its things wait beside the save (`.mods`) and come back with it. Its tiles look like the ones they

@@ -277,9 +277,29 @@ fn hits_death_drops_marks_and_shops() {
     });
 }
 
+/// What the mod's own code throws costs that one creature, as in vanilla, and not the function: also after many times, each with much on the module's stack.
+#[test]
+fn what_a_mod_throws_costs_that_one_only() {
+    use trs_worldgen::rt::{attempt, Flow};
+    game("throws", |g| {
+        let went = |n: &Ref<npc::Object>, how: f32| {
+            n.local_ai.get().at(0).set(how);
+            attempt(|| { mods::pre_ai(g, n.clone()); Flow::<()>::Next }).is_some()
+        };
+        for round in 0..100 {
+            let (a, b) = (beast(g, 0, 21), beast(g, 1, 21));
+            assert!(!went(&a, 1.0) && !went(&a, 2.0), "round {round}: vanilla's loop hears of it");
+            assert!(went(&b, 0.0) && b.local_ai.get().at(1).get() == 1.0, "round {round}: the others go on");
+        }
+        assert!(g.mods.lame.borrow().len() == 1 && g.mods.failed.borrow().is_empty(), "said once");
+        let n = beast(g, 2, 21);
+        assert!(went(&n, 3.0) && n.type_.get() == 3, "its kind is only a number until its defaults are set");
+    });
+}
+
 #[test]
 fn a_function_that_fails_or_hangs_is_left_out() {
-    // The blue slime's reaches for an NPC that cannot be, the zombie's does not come back.
+    // The blue slime's stops with a mistake, the zombie's does not come back.
     for kind in [1, 3] {
         game(&format!("fails{kind}"), move |g| {
             let (n, other) = (beast(g, 0, kind), beast(g, 1, 2));

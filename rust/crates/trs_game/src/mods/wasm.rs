@@ -117,6 +117,15 @@ struct Shared {
     awake: RefCell<Option<TypedFunc<(), ()>>>,
     /// How much of `MOST_FAILURES` is used up.
     failures: Cell<u32>,
+    /// Where the module's own stack stands (`__stack_pointer`, if it shows it). A call that stops in its middle leaves it where it was, so it is put back.
+    stack: Cell<Option<wasmtime::Global>>,
+}
+/// What the mod's own code throws (`throw`), in the words of a mistake.
+const THROWN: &str = "thrown by the mod";
+/// Whether the mod itself would stop there in the real game too: it throws, or it asks for one that no list has. Not a gap of the translation.
+fn of_its_own(e: &wasmtime::Error) -> bool {
+    let what = e.root_cause().to_string();
+    what.starts_with(THROWN) || super::reach::is_nobody(&what)
 }
 /// A function that fails is left out from then on, as tModLoader gives up one creature and not the mod; with so many of them the mod is switched off.
 const MOST_FAILURES: u32 = 100;
@@ -515,6 +524,10 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let g = c.data().game()?;
             reach::a_player(g, player).and_then(|p| super::biomes::set_biome(g, &p, &name, on != 0)).map_err(no)
         };
+        throw |c, at: i32, len: i32| {
+            let t = text(&mut c, at, len)?;
+            Err::<(), _>(wasmtime::Error::msg(format!("{THROWN}: {t}")))
+        };
         say |c, at: i32, len: i32| {
             let t = text(&mut c, at, len)?;
             println!("[MODS] {}: {t}", c.data().of);
@@ -739,7 +752,7 @@ impl Code {
 
     /// The module for one game, and who listens to what in it.
     pub fn start(&self, of: &str, exports: &[Export]) -> Result<Vec<(Of, Option<i32>, Rc<dyn Hooks>)>, String> {
-        let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false), awake: RefCell::default(), failures: Cell::new(0) });
+        let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false), awake: RefCell::default(), failures: Cell::new(0), stack: Cell::new(None) });
         let limits = StoreLimitsBuilder::new().memory_size(MEMORY).build();
         let mut store = Store::new(engine()?, Now { game: std::ptr::null(), until: None, of: of.to_string(), shared: shared.clone(), limits, memory: None, counts: 0 });
         store.limiter(|n| &mut n.limits);
@@ -747,6 +760,7 @@ impl Code {
         let instance = linker().and_then(|l| l.instantiate(&mut store, &self.0)).map_err(said)?;
         let memory = instance.get_memory(&mut store, "memory");
         store.data_mut().memory = memory;
+        shared.stack.set(instance.get_global(&mut store, "__stack_pointer"));
         // What a library of Rust has to do first, if anything.
         if let Ok(f) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
             f.call(&mut store, ()).map_err(said)?;
@@ -761,7 +775,7 @@ impl Code {
             things[n].2.put(&instance, &mut store, e).map_err(said)?;
         }
         let store = Rc::new(RefCell::new(store));
-        Ok(things.into_iter().map(|(of_, kind, calls)| (of_, kind, Rc::new(Module { store: store.clone(), shared: shared.clone(), of: of.to_string(), calls, lame: RefCell::default() }) as Rc<dyn Hooks>)).collect())
+        Ok(things.into_iter().map(|(of_, kind, calls)| (of_, kind, Rc::new(Module { store: store.clone(), shared: shared.clone(), of: of.to_string(), calls, lame: RefCell::default(), threw: RefCell::default() }) as Rc<dyn Hooks>)).collect())
     }
 }
 
@@ -773,6 +787,8 @@ struct Module {
     calls: Calls,
     /// Functions that have failed, by where they lie, and for what is asked for every creature or shot the kind it failed with: one boss does not cost all the others.
     lame: RefCell<Vec<(usize, Option<(bool, i32)>)>>,
+    /// Functions of which it was said that the mod itself threw in them.
+    threw: RefCell<Vec<usize>>,
 }
 
 /// The kind of the creature or the shot that is just looked at.
@@ -799,7 +815,11 @@ impl Module {
             let before = std::mem::replace(&mut c.as_context_mut().data_mut().game, g);
             let outer = std::mem::replace(&mut c.as_context_mut().data_mut().until, Some(until));
             old_now(&mut c);
+            let stack = c.as_context().data().shared.stack.get().map(|s| (s, s.get(c.as_context_mut())));
             let r = f.call(c.as_context_mut(), with);
+            if let (Err(_), Some((s, was))) = (&r, stack) {
+                let _ = s.set(c.as_context_mut(), was);
+            }
             c.as_context_mut().data_mut().game = before;
             c.as_context_mut().data_mut().until = outer;
             // The call this one was made in has the time that is left of its own, not of this one's.
@@ -830,6 +850,22 @@ impl Module {
             let known = self.calls.known.iter().find(|k| Some(k.0) == place.checked_sub(&raw const self.calls as usize));
             (self.of.clone(), known.map_or("a command", |k| k.1.as_str()).to_string())
         }, began);
+        // As in the real game, where vanilla catches it and takes that one creature or shot away; the function goes on for the others.
+        if went.as_ref().is_err_and(of_its_own) && self.shared.stack.get().is_some() {
+            if !self.threw.borrow().contains(&place) {
+                self.threw.borrow_mut().push(place);
+                let known = self.calls.known.iter().find(|k| Some(k.0) == place.checked_sub(&raw const self.calls as usize)).map_or("a command", |k| k.1.as_str());
+                let text = format!("The mod {} threw in {known}, which costs only that one: {}", self.of, went.err().map_or(String::new(), said));
+                println!("[MODS] {text}");
+                g.mods.lame.borrow_mut().push((self.of.clone(), text));
+            }
+            let c = &self.calls;
+            let moving = [&raw const c.pre_ai as usize, &raw const c.ai as usize, &raw const c.post_ai as usize, &raw const c.projectile_pre_ai as usize, &raw const c.projectile_ai as usize, &raw const c.projectile_post_ai as usize];
+            if inside.is_null() && moving.contains(&place) {
+                trs_worldgen::rt::throw("a mod's own exception");
+            }
+            return None;
+        }
         went.map_err(|e| {
             // Itself, called by itself, may have failed first.
             if self.shared.off.get() || self.is_lame(g, place) {
@@ -850,7 +886,7 @@ impl Module {
                 let text = format!("The mod {} failed in {known}, which is left out until the next start: {}", self.of, said(e));
                 let mut lame = g.mods.lame.borrow_mut();
                 // The chat hears of the first one of each mod.
-                if lame.iter().any(|l| l.0 == self.of) { println!("[MODS] {text}") } else { super::tell(g, text.clone()) }
+                if lame.iter().any(|l| l.0 == self.of && l.1.contains("left out")) { println!("[MODS] {text}") } else { super::tell(g, text.clone()) }
                 lame.push((self.of.clone(), text));
             }
         })

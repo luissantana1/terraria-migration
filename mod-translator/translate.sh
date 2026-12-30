@@ -24,6 +24,8 @@ HOST="${TRS_HOST:-$PORT/rust/target/release/trs_host}"
 # One at a time: they share the folder of what is built.
 mkdir -p "$H/work" "$W" "$OUT"; [ -n "${TRS_LOCKED-}" ] || { exec 7> "$H/work/lock"; flock 7; }
 export TRS_LOCKED=1 TRS_OUT="$OUT"
+# The game puts the stack of the mod back after what it throws.
+export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="-Clink-arg=--export=__stack_pointer"
 # How far it is, once a second: `step FROM TO SECONDS WORDS`, the part of the whole that the step is, and how long it takes about. The reading says itself
 # how much is done (TRS_PART); of the rest only the time is known, so that bar slows down when it takes longer. A mod that is needed has a part of the whole.
 # What it is at within the step is in that file too; else it is SAYS and for how long.

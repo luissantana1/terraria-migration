@@ -65,7 +65,13 @@ impl Mul<f32> for Rgb { type Output = Rgb; fn mul(self, t: f32) -> Rgb { let c =
 /// `ItemDefinition`, `TileDefinition` and the like: a kind in a mod's settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Definition(pub Option<i32>);
-impl Definition { pub fn kind(self) -> i32 { self.0.expect("a definition that is null") } }
+/// What C# throws there. The game takes it as the mod's own (`trs_mod::throw`); nothing may be borrowed while it is thrown, as nothing runs behind it.
+pub(crate) const NULL: &str = "NullReferenceException"; const EMPTY: &str = "InvalidOperationException: nothing in it";
+#[inline(always)]
+pub(crate) fn or_throw<T>(v: Option<T>, what: &str) -> T { match v { Some(v) => v, None => trs_mod::throw(what) } }
+#[cold]
+pub(crate) fn outside(i: i32, n: i32) -> ! { trs_mod::throw(&format!("ArgumentOutOfRangeException: {i} of {n}")) }
+impl Definition { pub fn kind(self) -> i32 { or_throw(self.0, NULL) } }
 impl Nul for Definition { fn null() -> Self { Definition(None) } fn is_null(&self) -> bool { self.0.is_none() } }
 
 // ---- Texts
@@ -76,7 +82,7 @@ impl Nul for Str { fn null() -> Str { Str(None) } fn is_null(&self) -> bool { se
 impl Str {
     pub fn of(s: &str) -> Str { Str(Some(s.into())) }
     /// Of one that is null nothing can be asked.
-    pub fn text(&self) -> &str { self.0.as_deref().expect("a text that is null") }
+    pub fn text(&self) -> &str { or_throw(self.0.as_deref(), NULL) }
     pub fn or_empty(&self) -> &str { self.0.as_deref().unwrap_or("") }
     pub fn is_empty(&self) -> bool { self.or_empty().is_empty() }
     pub fn is_blank(&self) -> bool { self.or_empty().trim().is_empty() }
@@ -133,7 +139,7 @@ macro_rules! shared {
         impl<$($t),*> PartialEq for $name<$($t),*> { fn eq(&self, b: &Self) -> bool { match (&self.0, &b.0) { (Some(a), Some(b)) => Rc::ptr_eq(a, b), (None, None) => true, _ => false } } }
         impl<$($t),*> $name<$($t),*> {
             #[track_caller]
-            fn holds(&self) -> &RefCell<$inner> { self.0.as_ref().expect(concat!("a ", stringify!($name), " that is null")) }
+            fn holds(&self) -> &RefCell<$inner> { or_throw(self.0.as_deref(), concat!("NullReferenceException: a ", stringify!($name))) }
             fn from(v: $inner) -> Self { $name(Some(Rc::new(RefCell::new(v)))) }
         }
         impl<$($t: Clone + PartialEq),*> Hashed for $name<$($t),*> { fn print(&self) -> u64 { self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const () as u64) } }
@@ -161,15 +167,15 @@ impl<T: Clone> List<T> {
     pub fn put(&self, i: i32, v: T) { self.within(i); self.holds().borrow_mut()[i as usize] = v }
     /// Asked before it is taken in hand: what stops there would never put it back.
     #[track_caller]
-    fn within(&self, i: i32) { let n = self.count(); assert!((0..n).contains(&i), "index out of bounds: the len is {n} but the index is {i}") }
+    fn within(&self, i: i32) { if !(0..self.count()).contains(&i) { outside(i, self.count()) } }
     #[track_caller]
     pub fn add(&self, v: T) { self.holds().borrow_mut().push(v) }
     #[track_caller]
     pub fn add_all(&self, v: List<T>) { let v = v.all(); self.holds().borrow_mut().extend(v) }
     #[track_caller]
-    pub fn insert(&self, i: i32, v: T) { self.holds().borrow_mut().insert(i as usize, v) }
+    pub fn insert(&self, i: i32, v: T) { if i != self.count() { self.within(i) } self.holds().borrow_mut().insert(i as usize, v) }
     #[track_caller]
-    pub fn remove_at(&self, i: i32) { self.holds().borrow_mut().remove(i as usize); }
+    pub fn remove_at(&self, i: i32) { self.within(i); self.holds().borrow_mut().remove(i as usize); }
     #[track_caller]
     pub fn clear(&self) { self.holds().borrow_mut().clear() }
     #[track_caller]
@@ -223,9 +229,9 @@ impl<T: Clone + PartialOrd> List<T> {
     #[track_caller]
     pub fn sort(&self) { self.holds().borrow_mut().sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)) }
     #[track_caller]
-    pub fn most(&self) -> T { self.all().into_iter().reduce(|a, b| if b > a { b } else { a }).expect("the most of nothing") }
+    pub fn most(&self) -> T { self.all().into_iter().reduce(|a, b| if b > a { b } else { a }).unwrap_or_else(|| trs_mod::throw(EMPTY)) }
     #[track_caller]
-    pub fn least(&self) -> T { self.all().into_iter().reduce(|a, b| if b < a { b } else { a }).expect("the least of nothing") }
+    pub fn least(&self) -> T { self.all().into_iter().reduce(|a, b| if b < a { b } else { a }).unwrap_or_else(|| trs_mod::throw(EMPTY)) }
 }
 impl<T: Clone + Default + Add<Output = T>> List<T> { pub fn sum(&self) -> T { self.all().into_iter().fold(T::default(), |a, b| a + b) } }
 
@@ -240,11 +246,11 @@ impl<T: Clone> Queue<T> {
     #[track_caller]
     pub fn add(&self, v: T) { self.holds().borrow_mut().push_back(v) }
     #[track_caller]
-    pub fn next(&self) -> T { self.holds().borrow_mut().pop_front().expect("the next of an empty queue") }
+    pub fn next(&self) -> T { let v = self.holds().borrow_mut().pop_front(); or_throw(v, EMPTY) }
     #[track_caller]
     pub fn try_next(&self) -> Option<T> { self.holds().borrow_mut().pop_front() }
     #[track_caller]
-    pub fn peek(&self) -> T { self.holds().borrow().front().cloned().expect("the next of an empty queue") }
+    pub fn peek(&self) -> T { let v = self.holds().borrow().front().cloned(); or_throw(v, EMPTY) }
     #[track_caller]
     pub fn push(&self, v: T) { self.holds().borrow_mut().push_front(v) }
     #[track_caller]
@@ -332,11 +338,11 @@ impl<K: Hashed, V: Clone> Dict<K, V> {
     #[track_caller]
     pub fn get(&self, k: K) -> Option<V> { let s = self.holds().borrow(); s.place(&k).map(|i| s.all[i].as_ref().unwrap().1.clone()) }
     #[track_caller]
-    pub fn at(&self, k: K) -> V { self.get(k).expect("a dictionary has no such key") }
+    pub fn at(&self, k: K) -> V { or_throw(self.get(k), "KeyNotFoundException") }
     #[track_caller]
     pub fn put(&self, k: K, v: V) { self.holds().borrow_mut().put(k, v); }
     #[track_caller]
-    pub fn add(&self, k: K, v: V) { assert!(self.try_add(k, v), "a dictionary has this key already") }
+    pub fn add(&self, k: K, v: V) { if !self.try_add(k, v) { trs_mod::throw("ArgumentException: a dictionary has this key already") } }
     #[track_caller]
     pub fn try_add(&self, k: K, v: V) -> bool { let mut s = self.holds().borrow_mut(); s.place(&k).is_none() && s.put(k, v) }
     #[track_caller]

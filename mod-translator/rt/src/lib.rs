@@ -147,7 +147,7 @@ struct Cells<const N: usize>(std::cell::UnsafeCell<[u64; N]>);
 unsafe impl<const N: usize> Sync for Cells<N> {}
 impl<const N: usize> Cells<N> {
     const fn new(b: u64) -> Cells<N> { Cells(std::cell::UnsafeCell::new([b; N])) }
-    fn at(&self, slot: i32) -> &AtomicU64 { assert!((slot as usize) < N, "slot {slot} of {N}"); unsafe { AtomicU64::from_ptr((self.0.get() as *mut u64).add(slot as usize)) } }
+    fn at(&self, slot: i32) -> &AtomicU64 { if slot as usize >= N { more::outside(slot, N as i32) } unsafe { AtomicU64::from_ptr((self.0.get() as *mut u64).add(slot as usize)) } }
 }
 const _: () = assert!(align_of::<u64>() == align_of::<AtomicU64>());
 

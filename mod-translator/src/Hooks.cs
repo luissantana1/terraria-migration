@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis; using Microsoft.CodeAnalysis.Operations;
 
 partial class Translation
 {
-	static readonly string[] Stages = { "_begin", "_load(", "_on_mod_load", "static_", "_set_static_defaults", "_post_setup_content", "_post_add_recipes" };
+	static readonly string[] Stages = { "_begin", "_load(", "_on_mod_load(", "static_", "_set_static_defaults", "_post_setup_content", "_post_add_recipes" };
 	static readonly HashSet<string> Things5 = new() { "ModItem", "ModProjectile", "ModNPC", "ModBuff", "ModPlayer", "ModBiome", "ModMount", "ModPrefix" };
 	/// Lines of `player_start`, `player_enter`, and what is done once, before anything else.
 	readonly List<string> starts = new(), enters = new(), awakes = new();
@@ -146,7 +146,8 @@ partial class Translation
 		if (making.Count + madeLast.Count > 0) put("world_step(n: i32) -> i32", $"match n {{\n{string.Concat(making.Concat(madeLast).Select((s, i) => $"{i} => {{ {s} }}\n"))}_ => return 0,\n}}\n1");
 		if (awakes.Count > 0)
 		{
-			static int Stage(string s) => Array.FindIndex(Stages, x => s.Contains(x)) is var n && n < 0 ? 0 : n; var all1 = awakes.OrderBy(Stage).ToList();
+			// As tModLoader: every `Load` before the first `OnModLoad`, whose name has the other's in it.
+			static int Stage(string s) => s.Contains("_on_mod_load(") ? 2 : Array.FindIndex(Stages, x => s.Contains(x)) is var n && n < 0 ? 0 : n; var all1 = awakes.OrderBy(Stage).ToList();
 			statics["AWAKE"] = $"static AWAKE: Kept<1> = Kept::new();\n#[no_mangle]\npub extern \"C\" fn awake() {{\nlet all: [fn(); {all1.Count}] = [\n{string.Join("\n", all1.Select(a => $"|| {{ {a} }},"))}\n];\nwhile let Some(step) = all.get(AWAKE.get::<i32>(0) as usize) {{ AWAKE.set(0, AWAKE.get::<i32>(0) + 1); step(); }}\n}}";
 		}
 	}

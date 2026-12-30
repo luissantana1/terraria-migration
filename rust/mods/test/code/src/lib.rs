@@ -49,10 +49,22 @@ pub extern "C" fn buff_glow_npc(n: i32, _: i32) {
     Npc(n).put(npc::LIFE_REGEN, -8);
 }
 
-/// Broken: there is no such NPC.
+/// Broken.
 #[no_mangle]
 pub extern "C" fn npc_BlueSlime_ai(_: i32) {
-    Npc(5000).put(npc::LIFE, 1);
+    panic!("broken");
+}
+/// Throws itself, asks for one that no list has, both with much on its stack, or becomes another kind.
+#[no_mangle]
+pub extern "C" fn npc_Skeleton_ai(n: i32) {
+    let n = Npc(n);
+    let much = std::hint::black_box([n.0; 20_000]);
+    match n.get(npc::LOCAL0) as i32 {
+        1 => trs_mod::throw("Exception"),
+        2 => Npc(much[0] - much[1] - 1).put(npc::LIFE, 1),
+        3 => n.put(npc::KIND, 3),
+        _ => n.add(npc::LOCAL1, 1.0),
+    }
 }
 /// Stuck.
 #[no_mangle]

@@ -20,6 +20,10 @@ fn at(x: f32, y: f32) -> Vector2 {
 fn slot<T: 'static>(all: trs_worldgen::rt::Arr<Ref<T>>, i: i32, most: i32, name: &str) -> Result<Ref<T>, String> {
     if (0..most.min(all.len())).contains(&i) { Ok(all.at(i as usize).get()) } else { Err(format!("there is no {name} {i}")) }
 }
+/// Whether `slot` said so: in C# an index outside of the array.
+pub fn is_nobody(said: &str) -> bool {
+    said.strip_prefix("there is no ").and_then(|s| s.split_once(' ')).is_some_and(|(of, i)| ["projectile", "NPC", "player"].contains(&of) && i.parse::<i32>().is_ok())
+}
 /// The last of each is nobody, as in vanilla: whom a creature without a target aims at.
 pub fn a_projectile(g: &Game, i: i32) -> Result<Ref<projectile::Object>, String> {
     slot(g.main.projectile.get(), i, 1001, "projectile")
@@ -208,6 +212,10 @@ pub fn search_npcs(g: &Game, all: bool, to: &mut [u8]) -> Result<(), String> {
 }
 const NPC_VALUES: usize = (numbers::npc::NET_UPDATE + 1 - (numbers::npc::LOCAL3 + 1 - numbers::npc::AI0)) as usize;
 
+fn new_kind(v: f64, count: i32, of: &str) -> Result<i32, String> {
+    if (0..count).contains(&(v as i32)) { Ok(v as i32) } else { Err(format!("there is no kind {v} of {of}")) }
+}
+
 /// Reads a value, after writing it when there is `new`.
 pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Result<f64, String> {
     let fixed = |name: &str| if new.is_some() { Err(format!("{name} cannot be changed")) } else { Ok(()) };
@@ -220,7 +228,10 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 EXTRA_UPDATES extra_updates; NET_UPDATE net_update; FRIENDLY friendly; HOSTILE hostile; HIDE hide;
                 { AI0 ai 0; AI1 ai 1; AI2 ai 2; LOCAL0 local_ai 0; LOCAL1 local_ai 1; LOCAL2 local_ai 2; }
                 numbers::projectile::KIND => {
-                    fixed("the kind")?;
+                    // Only the number, as in C#: the rest comes with its defaults.
+                    if let Some(v) = new {
+                        o.type_.set(new_kind(v, g.projectile_id.count.get() as i32, "projectile")?);
+                    }
                     o.type_.get() as f64
                 }
             }
@@ -233,7 +244,9 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 NO_GRAVITY no_gravity; NO_TILE_COLLIDE no_tile_collide; NET_UPDATE net_update;
                 { AI0 ai 0; AI1 ai 1; AI2 ai 2; AI3 ai 3; LOCAL0 local_ai 0; LOCAL1 local_ai 1; LOCAL2 local_ai 2; LOCAL3 local_ai 3; }
                 numbers::npc::KIND => {
-                    fixed("the kind")?;
+                    if let Some(v) = new {
+                        o.type_.set(new_kind(v, g.npcid.count.get() as i32, "NPC")?);
+                    }
                     super::npc_kind(g, &o) as f64
                 }
             }

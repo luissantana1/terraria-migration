@@ -398,7 +398,7 @@ partial class Translation
 				}));
 			// An event of the mod for other mods, which nobody listens to.
 			case IConditionalOperation { Condition: IBinaryOperation { OperatorKind: BinaryOperatorKind.NotEquals } full } none when Bare(full.LeftOperand) is IEventReferenceOperation { Event: { IsStatic: true, DeclaringSyntaxReferences.Length: > 0 } heard } && !C.SyntaxTrees.Any(t => t.GetText().ToString().Contains(heard.Name + " +=")): return none.WhenFalse == null ? "" : S(none.WhenFalse);
-			case IThrowOperation thrown when thrown.Type == null: return "panic!(\"the mod's own mistake\");\n";
+			case IThrowOperation thrown when thrown.Type == null: return $"trs_mod::throw(\"{(thrown.Exception == null ? "again" : Bare(thrown.Exception).Type?.Name)}\");\n";
 			case IConditionalOperation c when Settled(c.Condition) is { } known: return known ? S(c.WhenTrue) : c.WhenFalse == null ? "" : S(c.WhenFalse);
 			case IConditionalOperation c: return $"if {E(c.Condition)} {Block(c.WhenTrue)}{(c.WhenFalse != null ? " else " + Block(c.WhenFalse) : "")}\n";
 			case IReturnOperation r when leave != null: return r.ReturnedValue == null ? $"break {leave};\n" : r.ReturnedValue.Type?.SpecialType == SpecialType.System_Void ? Do(r.ReturnedValue) + $"break {leave};\n" : $"break {leave} {E(r.ReturnedValue)};\n";

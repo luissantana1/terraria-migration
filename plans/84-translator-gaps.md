@@ -85,3 +85,13 @@ nothing. Opened, such a world takes a second. If it fails there, the steps come 
 townspeople's shops). The host keeps them in vanilla's list of pylons with kinds from 11 on (`trs_game/src/mods/pylons.rs`: one of a kind, found again after loading, its own
 teleport check); there is no tile entity behind them. Left out: the biome a pylon asks for, so it works anywhere. Not tried in multiplayer. Whole-number floats (`10.0`) are
 accepted where the game wants a whole number, which gives 22 of Calamity's summon weapons their `StaffMinionSlotsRequired` back.
+
+**Functions that failed (translator 17, 2026-12-30, asked for by the user):** six of Calamity's functions were switched off in the stress run (200 NPCs, 1,000 shots of all kinds). The mod's
+own code is not touched; the causes were ours:
+- *Order of the set-up:* every `Load` now comes before the first `OnModLoad`, as in tModLoader; Calamity's list of small bosses was missing. (`_on_mod_load(` has `_load(` in it.)
+- *A picture at a place that is no number* (0 / 0) is not drawn. One such spark had switched off `player_draw`, all of Calamity's extra drawing.
+- *`NPC.type = …`* and `Projectile.type = …` change the number, as in C# (the Eater of Worlds in its harder form, the medium Perforator, the pet Chibii Doggo).
+- *Exceptions of the mod itself:* `throw`, null, an index outside of a list, a missing key, a slot such as `npc[-1]` go to the game (`game::throw`), which takes that one creature or shot away as
+  vanilla's loop does, and the function goes on for the others. The game puts the module's stack back (`__stack_pointer`, shown by a link argument in `translate.sh`).
+After it: no function left out in 600 ticks of the stress run and of a usual fight; vanilla the same as before. A gap of the translation that ends in a null now also takes the creature away,
+where it stood still before: the log says `threw in`.
