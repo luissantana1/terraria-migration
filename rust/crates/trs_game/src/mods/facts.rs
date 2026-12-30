@@ -129,7 +129,7 @@ fn of_item(g: &Game, n: i32) -> Option<Vec<i32>> {
         i.bait.get(), i.fishing_pole.get(), i.dye.get() as i32, i.hair_dye.get() as i32, i.make_npc.get() as i32, i.mount_type.get(), i.material.get() as i32, i.quest_item.get() as i32, i.sentry.get() as i32, i.shoot.get(),
         i.expert.get() as i32, 0, i.rare.get(), i.value.get(), i.max_stack.get(), i.not_ammo.get() as i32, class, color(i.color.get()), i.alpha.get(), (i.use_style.get() == 9) as i32,
         i.shop_special_currency.get(), i.width.get(), i.height.get(), i.use_style.get(), i.use_time.get(), i.use_animation.get(), i.crit.get(), i.mana.get(), i.knock_back.get().to_bits() as i32, i.tile_boost.get(),
-        group, order, wants, mod_of_item(g, n),
+        group, order, wants, mod_of_item(g, n), i.expert_only.get() as i32,
     ])
 }
 fn of_npc(g: &Game, n: i32) -> Option<Vec<i32>> {
@@ -143,7 +143,7 @@ fn of_npc(g: &Game, n: i32) -> Option<Vec<i32>> {
     Some(vec![
         t, i.net_id.get(), i.life_max.get(), i.damage.get(), i.defense.get(), color(i.color.get()), i.alpha.get(), if (0..frames.len()).contains(&t) { frames.at(t as usize).get() } else { 1 }, i.town_npc.get() as i32, i.boss.get() as i32,
         i.friendly.get() as i32, if sorted.contains_key(&n) { sorted.get(&n) } else { -1 }, if stars.contains_key(&n) { stars.get(&n) } else { 0 }, npc::type_to_default_head_index(g, t), i.width.get(), i.height.get(), i.value.get().to_bits() as i32,
-        mod_of(g, g.mods.loaded.npc(t).map(|i| i.key.as_str())),
+        mod_of(g, g.mods.loaded.npc(t).map(|i| i.key.as_str())), i.knock_back_resist.get().to_bits() as i32,
     ])
 }
 
@@ -199,7 +199,59 @@ pub fn facts(g: &Game, name: &str, n: i32) -> Result<Vec<i32>, String> {
         }
         return Ok(vec![1]);
     }
+    // What a mod lets count for player `n` as if he wore it: `prefix`, `armor` or `equip`, then the item and its prefix.
+    if let Some(of) = name.strip_prefix("wear:") {
+        let mut v = of.split(':');
+        let (how, kind, prefix) = (v.next().unwrap_or_default(), v.next().and_then(|v| v.parse().ok()).unwrap_or(0), v.next().and_then(|v| v.parse().ok()).unwrap_or(0));
+        if kind <= 0 {
+            return Ok(vec![]);
+        }
+        let (p, i) = (a_player(g, n)?, item::new(g));
+        crate::given::item_set_defaults(g, &i, kind, Default::default());
+        if prefix > 0 {
+            crate::given::item_prefix_i32(g, &i, prefix);
+        }
+        match how {
+            "prefix" => player::grant_prefix_benefits(g, &p, i),
+            "armor" => player::grant_armor_benefits(g, &p, i),
+            "equip" => {
+                // It is shown: what is set for the place it borrows does not hide it.
+                let hides = p.hide_visible_accessory.get();
+                let was = hides.at(3).get();
+                hides.at(3).set(false);
+                player::apply_equip_functional(g, &p, 3, i);
+                hides.at(3).set(was);
+            }
+            _ => return Err(format!("nothing is worn as {how}")),
+        }
+        return Ok(vec![1]);
+    }
+    // With numbers as the bits of an `f32`: `light:r:g:b` on every tile; `slope:x:y:vx:vy:w:h:down` gives place and speed; `hurts:x:y:w:h`; `flash:style:x:y:w:h`.
+    if let Some((what, of)) = name.split_once(':').filter(|w| matches!(w.0, "light" | "slope" | "hurts" | "flash")) {
+        let v: Vec<i32> = of.split(':').filter_map(|v| v.parse().ok()).collect();
+        let f = |i: usize| f32::from_bits(v[i] as u32);
+        let at = |i: usize| trs_worldgen::vals::Vector2 { x: f(i), y: f(i + 1) };
+        return Ok(match (what, v.len()) {
+            ("light", 3) => {
+                super::show::light(g, [f(0), f(1), f(2)]);
+                vec![1]
+            }
+            ("slope", 7) => {
+                let r = collision::slope_collision(g, at(0), at(2), f(4) as i32, f(5) as i32, f(6), false, false);
+                [r.x, r.y, r.z, r.w].map(|v| v.to_bits() as i32).into()
+            }
+            ("hurts", 4) => vec![collision::any_hurting_tiles(g, at(0), f(2) as i32, f(3) as i32) as i32],
+            ("flash", 5) => {
+                let r = trs_worldgen::vals::Rectangle { x: f(1) as i32, y: f(2) as i32, width: f(3) as i32, height: f(4) as i32 };
+                main::teleport_effect(g, r, f(0) as i32, 0, 1.0, 0, Default::default());
+                vec![1]
+            }
+            _ => return Err(format!("{name:?} lacks a number")),
+        });
+    }
     match name {
+        // The tiles of a whole column from the top, -1 where there is none.
+        "column" => Ok((0..g.main.max_tiles_y.get()).map(|y| super::reach::tile(g, n, y)).collect()),
         // How many there are: items, NPCs, tiles, projectiles, recipes, words (prefixes), mods, the place of the mod's own is not said.
         "counts" => {
             let l = &g.mods.loaded;

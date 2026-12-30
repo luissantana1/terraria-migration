@@ -346,6 +346,7 @@ impl WorldView {
         };
         self.light_env.water_style = self.water_style;
         self.light_env.draw_invisible_walls = self.env.show_invisible;
+        self.light_env.added = terraria_rs::item::modded::show().light;
         let Some(engine) = &mut self.lighting else {
             self.env.light = None;
             return;

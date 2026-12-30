@@ -3,6 +3,7 @@
 //   dotnet bin/tmod.dll translate FILE.tmod WORK OUT IDS SHAPE [REFS]        OUT: the mod's folder with code/; WORK: its C# as read
 //   dotnet bin/tmod.dll needs FILE.tmod WORK OUT FOLDERS                     the mods it needs, from these folders (one in a line), those they need first; ends with 4 when one is missing
 //   dotnet bin/tmod.dll show LIBRARY.dll TYPE                                a class of a library as C#, to see how tModLoader does something
+//   dotnet bin/tmod.dll way LIBRARY.dll...                                    which of them run as a whole
 //   dotnet bin/tmod.dll whole LIBRARY.dll OUT                                its program for rt/src/whole.rs, and what is missing for it
 //   dotnet bin/tmod.dll pack FOLDER OUT.tmod NAME VERSION TITLE AUTHOR [NEEDS]   a .tmod of the files of a folder (for the test mod); .png become .rawimg
 using System; using System.Buffers.Binary; using System.Collections.Generic; using System.IO; using System.IO.Compression; using System.Linq; using System.Reflection.PortableExecutable; using System.Text;
@@ -19,6 +20,7 @@ static class Program
 				case "look" when a.Length == 2: Look(TmodFile.Read(a[1])); return 0;
 				case "needs" when a.Length == 5: return Needs.Print(a[1], a[2], a[3], a[4].Split('\n', StringSplitOptions.RemoveEmptyEntries));
 				case "show" when a.Length == 3: Console.WriteLine(new CSharpDecompiler(a[1], new DecompilerSettings { ThrowOnAssemblyResolveErrors = false }).DecompileTypeAsString(new ICSharpCode.Decompiler.TypeSystem.FullTypeName(a[2]))); return 0;
+				case "way": foreach (string l in a.Skip(1)) Console.WriteLine((Translation.AsWhole(l) ? "whole  " : "pieces ") + Path.GetFileName(l)); return 0;
 				case "whole" when a.Length == 3: var w = new Whole(a[1], Translation.Kit, new[] { Path.GetDirectoryName(typeof(object).Assembly.Location) }); File.WriteAllBytes(a[2], w.Build(Translation.Snake, new (string, string, string, int)[0])); foreach (var m in w.Missing) Console.WriteLine(m.Key + " <- " + string.Join(", ", m.Value.Take(5))); return 0;
 				case "translate" when a.Length is 6 or 7: return Translate(a[1], a[2], a[3], a[4], a[5], a.ElementAtOrDefault(6));
 				case "pack" when a.Length is 7 or 8: TmodFile.Write(a[2], a[3], a[4], a[5], a[6], Directory.EnumerateFiles(a[1], "*", SearchOption.AllDirectories).ToDictionary(f => Path.ChangeExtension(Path.GetRelativePath(a[1], f), f.EndsWith(".png") ? ".rawimg" : Path.GetExtension(f)), f => f.EndsWith(".png") ? RawImg(File.ReadAllBytes(f)) : File.ReadAllBytes(f)), a.ElementAtOrDefault(7)?.Split(',') ?? new string[0]); return 0;
@@ -81,7 +83,7 @@ static class Program
 		if (Environment.GetEnvironmentVariable("TMOD_ERRORS") is { } where) { File.WriteAllLines(where, c.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString())); return 0; }
 		var x = new Translation(t, c, ids, to, needs); string refused = Path.Combine(work, "refused.tsv"); if (File.Exists(refused)) foreach (string[] l in File.ReadLines(refused).Select(l => l.Split('\t')).Where(l => l.Length == 2)) x.Refused[l[0]] = l[1];
 		string strange = Path.Combine(work, "strange.tsv"); if (File.Exists(strange)) x.Strange.UnionWith(File.ReadLines(strange));
-		string unwanted = Path.Combine(work, "unwanted.tsv"); if (File.Exists(unwanted)) foreach (string[] l in File.ReadLines(unwanted).Select(l => l.Split('\t')).Where(l => l.Length == 3)) x.Unwanted[System.Text.RegularExpressions.Regex.Unescape(l[0])] = (l[1], l[2]); Directory.CreateDirectory(Path.Combine(to, "code", "src")); x.EarlySounds(source); x.Content(); bool whole = Translation.AsWhole(library); string code = whole ? x.WholeCode(library, known.Select(Path.GetDirectoryName).Append(fx).Distinct()) : x.Code(); Part(0.90, "writing its code down"); if (!whole) x.OnlyUsed(code); x.WriteFiles(Path.GetFileName(file), code); x.Finish(); Part(0.95, "writing the report");
+		string unwanted = Path.Combine(work, "unwanted.tsv"); if (File.Exists(unwanted)) foreach (string[] l in File.ReadLines(unwanted).Select(l => l.Split('\t')).Where(l => l.Length == 3)) x.Unwanted[System.Text.RegularExpressions.Regex.Unescape(l[0])] = (l[1], l[2]); Directory.CreateDirectory(Path.Combine(to, "code", "src")); x.EarlySounds(source); bool whole = x.RunsWhole = Translation.AsWhole(library); x.Content(); string code = whole ? x.WholeCode(library, known.Select(Path.GetDirectoryName).Append(fx).Distinct()) : x.Code(); Part(0.90, "writing its code down"); if (!whole) x.OnlyUsed(code); x.WriteFiles(Path.GetFileName(file), code); x.Finish(); Part(0.95, "writing the report");
 		if (code != null)
 		{
 			string bin = Path.Combine(to, "code", "src", "houses.bin"); if (x.Houses != null) { File.WriteAllBytes(bin, x.Houses); code = "static HOUSES: &[u8] = include_bytes!(\"houses.bin\");\n" + code; } else File.Delete(bin);

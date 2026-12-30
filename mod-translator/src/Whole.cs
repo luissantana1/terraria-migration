@@ -12,12 +12,14 @@ class Whole
 
 	readonly SimpleCompilation c; readonly IModule mod, kit; readonly Dictionary<string, ITypeDefinition> stands = new(), helps = new(); readonly Mapper map;
 	/// What it needs and nobody has, and who asks for it.
-	public readonly SortedDictionary<string, SortedSet<string>> Missing = new(StringComparer.Ordinal); public readonly SortedSet<string> Foreign = new(StringComparer.Ordinal); public int Methods => methods.Count(m => m.Of.ParentModule == mod); public readonly List<string> Kinds = new();
+	public readonly SortedDictionary<string, SortedSet<string>> Missing = new(StringComparer.Ordinal); public readonly SortedSet<string> Foreign = new(StringComparer.Ordinal); public int Methods => methods.Count(m => m.Of.ParentModule == mod); public readonly List<string> Kinds = new(); /* `GlobalNPC.PreAI`: what of the kit's the mod does itself. */ public readonly HashSet<string> Does = new();
 
 	class Mapper : TypeVisitor
 	{
 		readonly Dictionary<string, ITypeDefinition> to; public Mapper(Dictionary<string, ITypeDefinition> t) => to = t;
 		public override IType VisitTypeDefinition(ITypeDefinition t) => to.TryGetValue(t.ReflectionName, out var s) ? s : t;
+		// A list with two directions is one of ours.
+		public override IType VisitArrayType(ArrayType t) => t.Dimensions == 2 && to.TryGetValue("Core.Grid`1", out var g) ? new ParameterizedType(g, new[] { t.ElementType.AcceptVisitor(this) }) : base.VisitArrayType(t);
 		public override IType VisitOtherType(IType t) => t.Kind == TypeKind.Unknown && to.TryGetValue(t.ReflectionName, out var s) ? s : base.VisitOtherType(t);
 	}
 	IType Map(IType t) => t.AcceptVisitor(map);
@@ -129,9 +131,11 @@ class Whole
 	int Form(IType raw)
 	{
 		var t = Map(raw); string n = Name(t); if (forms.TryGetValue(n, out var f)) return f.Id; int kind = Code(t) switch { KnownTypeCode.String => 1, KnownTypeCode.Int32 => 2, KnownTypeCode.Single => 3, KnownTypeCode.Double => 4, KnownTypeCode.Boolean => 5, KnownTypeCode.Int64 => 9, _ => t is ArrayType ? 8 : -1 };
-		var d = t.GetDefinition(); if (kind < 0 && d != null) kind = d.ReflectionName == "System.Collections.Generic.List`1" || stands.GetValueOrDefault("System.Collections.Generic.List`1") == d ? 6 : stands.GetValueOrDefault("System.Collections.Generic.Dictionary`2") == d ? 7 : d.Kind == TypeKind.Class && d.ParentModule == mod ? 0 : -1; if (kind < 0) return -1;
+		var d = t.GetDefinition(); if (kind < 0 && d != null) kind = d.ReflectionName == "System.Collections.Generic.List`1" || stands.GetValueOrDefault("System.Collections.Generic.List`1") == d ? 6 : stands.GetValueOrDefault("System.Collections.Generic.Dictionary`2") == d ? 7 : d.Kind == TypeKind.Class && d.ParentModule == mod ? 0 : d.ParentModule == kit && d.Namespace == "Terraria.ModLoader.Config" && d.Name.EndsWith("Definition") ? 10 : -1; if (kind < 0) return -1;
 		var i = Made(t); forms[n] = f = new Shape { Id = i.Id, Kind = kind }; if (kind is 0 or 6 or 7 && d.Methods.FirstOrDefault(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0) is { } c1) f.Ctor = Get(c1.Specialize(new TypeParameterSubstitution(t.TypeArguments, null))).Id + 1;
 		if (t is ArrayType a) f.Of[0] = Form(a.ElementType); else if (kind is 6 or 7) for (int k = 0; k < t.TypeArguments.Count; k++) f.Of[k] = Form(t.TypeArguments[k]); else if (kind == 0) foreach (var x in i.Fields) { string name = x.Key[(x.Key.IndexOf("::") + 2)..]; if (name.StartsWith("<")) name = name[1..name.IndexOf('>')]; f.Fields.Add((name, Form(x.Value.Type), x.Value.At)); }
+		// What is no variable but two methods: `<` gives it, `>` takes it.
+		if (kind == 0) foreach (var p in d.Properties.Where(p => !p.IsStatic && p.CanGet && p.CanSet && p.Getter.Accessibility == Accessibility.Public && p.Setter.Accessibility == Accessibility.Public && p.Parameters.Count == 0 && !d.Fields.Any(x => x.Name == "<" + p.Name + ">k__BackingField"))) { int of = Form(p.ReturnType); f.Fields.Add(("<" + p.Name, of, -2 - Get(p.Getter).Id)); f.Fields.Add((">" + p.Name, of, -2 - Get(p.Setter).Id)); }
 		return f.Id;
 	}
 	bool Native(IMethod m) => !m.HasBody && m.ParentModule == kit && m.IsStatic;
@@ -174,7 +178,7 @@ class Whole
 			var of = Chain(t).Select(x => x.GetDefinition()).FirstOrDefault(d => d != null && d.ParentModule == kit && Marked(d, "MadeAttribute")); if (of == null) continue; if (of.GetAttributes().First(x => x.AttributeType.Name == "MadeAttribute").FixedArguments is { Length: > 0 } only && only[0].Value is string need && !Marked(t, need)) continue;
 			foreach (var m in t.Methods.Where(m => m.IsOverride && !m.IsAccessor))
 			{
-				var known = Chain(t).Select(x => x.GetDefinition()).Where(d => d != null && d.ParentModule == kit).SelectMany(d => d.Methods).Where(x => x.Name == m.Name).ToList(); if (known.Count == 0) { string what = of.Name + "." + m.Name; if (!Missing.TryGetValue(what, out var by)) Missing[what] = by = new(StringComparer.Ordinal); by.Add(t.Name); }
+				Does.Add(of.Name + "." + m.Name); var known = Chain(t).Select(x => x.GetDefinition()).Where(d => d != null && d.ParentModule == kit).SelectMany(d => d.Methods).Where(x => x.Name == m.Name).ToList(); if (known.Count == 0) { string what = of.Name + "." + m.Name; if (!Missing.TryGetValue(what, out var by)) Missing[what] = by = new(StringComparer.Ordinal); by.Add(t.Name); }
 				else if (known.Any(x => x.GetAttributes().Any(a => a.AttributeType.Name == "NeverAttribute"))) Never.Add(t.Name + "." + m.Name);
 			}
 			if (t.Methods.FirstOrDefault(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0) is { } ctor) { makes.Add((Made(t), Get(ctor), of.Name + ":" + (Rank(t, of) ?? inner(t.Name)))); Kinds.Add(of.Name); }
@@ -283,7 +287,8 @@ class Whole
 			{
 				// What .NET sets itself: only what the kit says (`string.Empty`).
 				if (f.IsStatic && !Mine(d)) { if (helps.TryGetValue(d.ReflectionName, out var said) && said.Properties.FirstOrDefault(y => y.Name == fn) is { Getter: { } known }) return (0, Map(known.ReturnType), known, null, x); if (!Small.Contains(d.ReflectionName)) break; }
-				if (d.Fields.FirstOrDefault(y => y.Name == fn) is { } v) { var vt = Map(v.Type.AcceptVisitor(x.GetSubstitution())); if (v.IsStatic) return (Static(Name(x) + "::" + fn, vt), vt, null, null, x); return (Info(x).Fields[Name(d) + "::" + fn].At, vt, null, null, x); }
+				// A constant has no place to be read from: the kit must have it as a variable where the library has.
+				if (d.Fields.FirstOrDefault(y => y.Name == fn && !y.IsConst) is { } v) { var vt = Map(v.Type.AcceptVisitor(x.GetSubstitution())); if (v.IsStatic) return (Static(Name(x) + "::" + fn, vt), vt, null, null, x); return (Info(x).Fields[Name(d) + "::" + fn].At, vt, null, null, x); }
 				if (d.Properties.FirstOrDefault(y => y.Name == fn && y.Getter != null) is { } p) return (0, Map(p.ReturnType.AcceptVisitor(x.GetSubstitution())), With(p.Getter, x, Array.Empty<IType>()), p.Setter == null ? null : With(p.Setter, x, Array.Empty<IType>()), x);
 			}
 			Miss(Name(on) + "." + fn); lostType = Map(f.Type); return null;

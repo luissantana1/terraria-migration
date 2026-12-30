@@ -249,6 +249,11 @@ pub fn music(g: &Game, music: i32) {
 pub fn sky(g: &Game, color: [f32; 3], much: f32) {
     g.mods.shown.now.borrow_mut().sky = (much > 0.0).then(|| (color.map(|c| c.clamp(0.0, 1.0)), much.min(1.0)));
 }
+/// Light on every tile, beside what its wall gives.
+pub fn light(g: &Game, more: [f32; 3]) {
+    let now = &mut g.mods.shown.now.borrow_mut().light;
+    (0..3).for_each(|i| now[i] = if more[i].is_finite() { (now[i] + more[i]).clamp(0.0, 1.0) } else { now[i] });
+}
 pub fn shader(g: &Game, of: &str, name: &str, with: [f32; 4]) -> Result<(), String> {
     let key = if name.contains(':') { name.to_string() } else { format!("{of}:{name}") };
     if !g.mods.loaded.shaders().any(|s| s.key == key) {

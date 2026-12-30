@@ -29,7 +29,8 @@ pub struct Make { pub ty: u32, ctor: u32, pub kind: String }
 pub struct Setting { pub ty: u32, pub slot: usize, pub kind: u32, pub name: String }
 
 /// A type that is read from a file. `kind`: 0 a class, 1 a text, 2 a whole number, 3 and 4 one with parts, 5 yes or no, 6 a list, 7 a list by names, 8 an array, 9 a longer number.
-pub struct Shape { pub kind: i32, pub of: [i32; 2], pub ctor: u32, pub fields: Vec<(String, i32, usize)> }
+pub struct Shape { pub kind: i32, pub of: [i32; 2], pub ctor: u32, /// Its name, what it is of, and where it stands; below 0 a method: -2 and less.
+    pub fields: Vec<(String, i32, isize)> }
 
 // A few slots are moved one by one: what the compiler makes of `copy_from_slice` and `fill` leaves the module for each of them, which takes longer than ten steps.
 // `read_volatile` and `write_volatile` keep it from seeing a copy in these too.
@@ -72,7 +73,8 @@ pub struct Vm {
     pub types: Vec<Type>, pub methods: Vec<Method>, texts: Vec<u64>, natives: Vec<(String, Option<Native>)>, sends: Vec<HashMap<u32, u32>>, casts: Vec<Vec<u64>>, missing: Vec<String>,
     pub makes: Vec<Make>, pub settings: Vec<Setting>, enters: HashMap<String, u32>, begun: Vec<bool>, stack: Vec<u64>, sp: usize, objs: Vec<Obj>, free: Vec<u32>, kept: Vec<u32>, fresh: usize, deep: usize,
     /// The numbers of the types for texts and mistakes, which natives make.
-    text_type: u32, mistake: u32, static_refs: Vec<u32>, of_types: HashMap<u32, u64>, pub trace: String, waits: u64,
+    text_type: u32, mistake: u32, static_refs: Vec<u32>, of_types: HashMap<u32, u64>, pub trace: String, /// Where the one that was caught last came from.
+    pub caught: String, waits: u64,
 }
 /// What was thrown.
 pub struct Thrown(pub u64);
@@ -98,7 +100,7 @@ impl Vm {
         let casts = r.all(|r| { let mut b = vec![0u64; types.len() / 64 + 1]; for t in r.all(|r| r.n()) { b[t as usize / 64] |= 1 << (t % 64); } b });
         let missing = r.all(|r| r.text()); let makes = r.all(|r| Make { ty: r.n(), ctor: r.n(), kind: r.text() }); let settings = r.all(|r| Setting { ty: r.n(), slot: r.n() as usize, kind: r.n(), name: r.text() });
         let enters = r.all(|r| (r.text(), r.n())).into_iter().collect(); let ctors = r.all(|r| (r.n(), r.n(), r.n())); let (text_type, mistake) = (r.n(), r.n());
-        let shapes = r.all(|r| (r.n(), Shape { kind: r.n() as i32, of: [r.n() as i32, r.n() as i32], ctor: r.n(), fields: r.all(|r| (r.text(), r.n() as i32, r.n() as usize)) })).into_iter().collect();
+        let shapes = r.all(|r| (r.n(), Shape { kind: r.n() as i32, of: [r.n() as i32, r.n() as i32], ctor: r.n(), fields: r.all(|r| (r.text(), r.n() as i32, r.n() as i32 as isize)) })).into_iter().collect();
         let begun = vec![false; types.len()];
         let mut v = Vm {
             #[cfg(feature = "profile")]
@@ -107,7 +109,7 @@ impl Vm {
             all: 0,
             #[cfg(feature = "profile")]
             asked: HashMap::new(),
-            ctors, shapes, types, methods, texts: vec![], natives, sends, casts, missing, makes, settings, enters, begun, stack: vec![0; STACK], sp: 1, objs: vec![], free: vec![], kept: vec![], fresh: 0, deep: 0, text_type, mistake, static_refs, of_types: HashMap::new(), trace: String::new(), waits: 0 };
+            ctors, shapes, types, methods, texts: vec![], natives, sends, casts, missing, makes, settings, enters, begun, stack: vec![0; STACK], sp: 1, objs: vec![], free: vec![], kept: vec![], fresh: 0, deep: 0, text_type, mistake, static_refs, of_types: HashMap::new(), trace: String::new(), caught: String::new(), waits: 0 };
         // Number 0 is nothing; number 1 holds all static variables.
         v.objs.push(Obj { ty: 0, mark: false, body: Body::Gone }); v.objs.push(Obj { ty: u32::MAX, mark: false, body: Body::Slots(vec![0; statics].into()) });
         for t in texts { let o = v.text_of(&t); v.keep(o); v.texts.push(o); } v
@@ -352,7 +354,7 @@ impl Vm {
             loop {
                 let (at, after) = past.take().unwrap_or((pc as u32 - 1, 0)); if self.trace.len() < 600 { let n = self.methods[m].name.clone(); self.trace.push_str(if self.trace.is_empty() { "in " } else { " < " }); self.trace.push_str(&n); }
                 let ty = self.type_of(t) as usize; let found = self.methods[m].eh.iter().skip(after).find(|c| at >= c.from && at < c.to && (c.kind != 0 || self.casts[c.set as usize][ty / 64] >> (ty % 64) & 1 == 1)).map(|c| (c.kind, c.at));
-                if let Some((kind, to)) = found { sp = floor; pc = to as usize; if kind == 0 || kind == 3 { self.stack[sp] = t; sp += 1; self.trace.clear(); } else { open.push(Open::Thrown(t)); } break }
+                if let Some((kind, to)) = found { sp = floor; pc = to as usize; if kind == 0 || kind == 3 { self.stack[sp] = t; sp += 1; self.caught = std::mem::take(&mut self.trace); } else { open.push(Open::Thrown(t)); } break }
                 let Some(f) = frames.pop() else { return Err(Thrown(t)) }; m = f.m; code = self.methods[m].code.as_ptr(); pc = f.pc; base = f.base; floor = f.floor; open = f.open;
             }
         }

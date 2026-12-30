@@ -365,7 +365,8 @@ pub fn act(g: &Game, how: i32, who: i32, [a, b, c, d, e, f, h]: [f32; 7]) -> Res
         // It becomes another kind and begins anew, where it is.
         SET_KIND => {
             let n = an_npc(g, who)?;
-            if !(1..g.npcid.count.get() as i32).contains(&(a as i32)) {
+            // Below 0 stand those that are another one with other numbers (a green slime).
+            if a as i32 == 0 || !(-65..g.npcid.count.get() as i32).contains(&(a as i32)) {
                 return Err(format!("there is no kind {a} of NPC"));
             }
             npc::set_defaults(g, &n, a as i32, Default::default());
@@ -931,6 +932,8 @@ pub fn go_home(g: &Game, player: i32, how: i32) -> Result<(), String> {
     match how {
         1 => player::magic_conch(g, &p),
         2 => player::demon_conch(g, &p),
+        // Anywhere, as the potion does it.
+        3 => player::teleportation_potion(g, &p),
         _ => player::spawn(g, &p, 2),
     }
     Ok(())

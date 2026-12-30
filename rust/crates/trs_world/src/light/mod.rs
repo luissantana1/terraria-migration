@@ -38,6 +38,8 @@ pub struct LightEnv {
     /// `Main.SceneState.airLightDecay` / `solidLightDecay` (1 unless a scene changes them).
     pub air_light_decay: f32,
     pub solid_light_decay: f32,
+    /// What the mods add to the light of every tile's wall.
+    pub added: [f32; 3],
 }
 
 impl Default for LightEnv {
@@ -56,6 +58,7 @@ impl Default for LightEnv {
             head_covered: false,
             air_light_decay: 1.0,
             solid_light_decay: 1.0,
+            added: [0.0; 3],
         }
     }
 }

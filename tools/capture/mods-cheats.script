@@ -1,0 +1,73 @@
+# Cheat Sheet, translated: god mode, creatures called, the butcher, the teleports, then an item from the browser into an extra accessory slot.
+# Needs the mod in TRS_CAPTURE_MODS.
+0 arena
+150 key k down
+153 key k up
+190 move 1148 972
+196 mouse left down
+199 mouse left up
+205 move 693 972
+211 mouse left down
+214 mouse left up
+230 move 80 290
+233 mouse left down
+236 mouse left up
+240 move 80 290
+243 mouse left down
+246 mouse left up
+250 move 80 290
+253 mouse left down
+256 mouse left up
+260 move 80 290
+263 mouse left down
+266 mouse left up
+275 move 986 972
+281 mouse left down
+284 mouse left up
+420 move 886 922
+424 grab m1
+428 mouse left down
+431 mouse left up
+437 grab m2
+470 grab m3
+480 move 1019 972
+486 mouse left down
+489 mouse left up
+530 move 918 918
+534 grab m4
+536 mouse left down
+539 mouse left up
+590 grab m5
+600 move 892 918
+606 mouse left down
+609 mouse left up
+650 grab m6
+730 move 902 972
+736 mouse left down
+739 mouse left up
+750 move 648 972
+756 mouse left down
+759 mouse left up
+770 move 570 416
+776 mouse left down
+779 mouse left up
+785 text obsidian shield
+800 move 140 482
+806 mouse left down
+809 mouse left up
+825 move 1686 505
+830 grab p1
+836 mouse left down
+839 mouse left up
+860 grab p2
+870 move 140 482
+876 mouse right down
+900 mouse right up
+910 grab p3
+920 key escape down
+923 key escape up
+940 move 823 972
+946 mouse left down
+949 mouse left up
+990 grab p4
+1000 end

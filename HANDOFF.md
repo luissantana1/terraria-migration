@@ -10,11 +10,20 @@ half done.
 came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
-**The last thing done:** mods whose windows are made of the game's own window parts (`Terraria.UI`) work, first **Recipe Browser** (2026-12-29): all its pages, search, tooltips,
+**The last thing done:** **Cheat Sheet** works (2026-12-30): its bar of buttons (key K), item, creature and recipe browsers, clear, extra accessories, vacuum, butcher, teleports, spawn rate, minions,
+light hack, god mode and its settings, clicked through by script (`tools/capture/mods-cheats.script`); the user still has to play it. Mods with a window class of their own run whole now too
+(`AsWhole`). New for such mods: hooks for spawning, being hurt, what is worn and what an NPC leaves; files and JSON kept with the character; a light for every place (`light` in `Show`).
+Not done: its paint tools (the button opens their window, but they change no tile) with their online sharing, and its multiplayer part. `made` is 12.
+
+**What Calamity still leaves out (looked at, not built, 2026-12-30):** the largest gaps a player notices are two hooks the port does not call: `AddStartingItems` (a new character's starter bag) and
+`ModifyItemLoot` (what is in it, in 20 bags and crates, and its changes of vanilla's bags). Then tooltips (185), `ModSceneEffect` (music, 56), the mod's life bars (57), right click on its furniture (about 115), `SaveData`/`LoadData` (38),
+tile entities (23), and 47 recipes that should have to be learned.
+
+**Before that:** mods whose windows are made of the game's own window parts (`Terraria.UI`) work, first **Recipe Browser** (2026-12-29): all its pages, search, tooltips,
 favourites, craft paths, creatures' drops, its 3 keys and 5 settings (clicked through by script; the user still has to play it). They are run whole as Point Shop is; the parts are our own
 writing (`mod-translator/kit/Vanilla.cs`), and what they ask of the game comes from `trs_game/src/mods/facts.rs`. The host now reads the sizes of vanilla's pictures and letters itself
 (`mods/show.rs`, `know_sizes`), so mods' windows measure as the game does. Its open window costs about 8 ms a tick alone, and its filter for nearby chests stops the game for about a second when it is chosen. Not done: its multiplayer part (favourites of others), and windows of mods that also have items or tiles
-(Magic Storage, Calamity), which are still taken over piece by piece. `made` is 11: installed mods ask to be translated again.
+(Magic Storage, Calamity), which are still taken over piece by piece.
 
 **Before that:** Point Shop works (2026-12-29): coins from enemies, points, the shop window, buying, search, the points display. Mods built on the library SilkyUI
 are run whole by a small machine in their `mod.wasm`, with our own writing of the library (`mod-translator/README.md`, "Mods built on a window library"). The game draws more

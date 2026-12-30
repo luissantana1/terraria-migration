@@ -419,6 +419,10 @@ pub(crate) fn apply_wall_light(
         num2 = color[1] as i32 as f32 / 765.0;
         num3 = color[2] as i32 as f32 / 765.0;
     }
+    if le.added != [0.0; 3] {
+        // `WallLoader.ModifyLight` stands here, also where there is no wall.
+        [num, num2, num3] = [num + le.added[0], num2 + le.added[1], num3 + le.added[2]].map(|v| v.clamp(0.0, 1.0));
+    }
     if c[0] < num {
         c[0] = num;
     }

@@ -267,6 +267,8 @@ pub struct Show {
     pub writing: bool,
     /// At the pointer: a text, or what vanilla says about an item (its kind and how many).
     pub hint: Option<(String, i32, i32)>,
+    /// Light the mods add on every tile, as tModLoader's `GlobalWall.ModifyLight` does; 0 to 1.
+    pub light: [f32; 3],
 }
 /// Where the numbers of `Drawn.at` count from: `BEHIND` (the tiles) and `WORLD` are places in the world, the others corners of the window.
 pub mod place {
@@ -422,6 +424,7 @@ pub fn show_frame(s: &Show) -> Vec<u8> {
         b.number(*kind);
         b.number(*stack);
     }
+    s.light.iter().for_each(|v| b.number(v.to_bits() as i32));
     b.0
 }
 pub fn take_show(b: &[u8]) -> Result<Show, String> {
@@ -457,6 +460,7 @@ pub fn take_show(b: &[u8]) -> Result<Show, String> {
         })?,
         writing: r.number()? != 0,
         hint: if r.number()? != 0 { Some((r.text()?, r.number()?, r.number()?)) } else { None },
+        light: [r.part()?, r.part()?, r.part()?],
     };
     if r.0.is_empty() { Ok(s) } else { Err("a frame of kind 0x9C with more than it says".into()) }
 }
@@ -875,6 +879,7 @@ mod tests {
         let one = |what| Drawn { place: place::WORLD, id: 3, of: 1, at: [1.5, -2.0], size: [0.5, 9.0], color: [1, 2, 3, 4], what };
         let s = Show {
             music: 105,
+            light: [0.25, 0.5, 1.0],
             sky: Some(([0.1, 0.2, 0.3], 0.5)),
             hidden: vec!["Vanilla: Resource Bars".into()],
             shaders: vec![("a:b".into(), [1.0, 2.0, 3.0, 4.0])],

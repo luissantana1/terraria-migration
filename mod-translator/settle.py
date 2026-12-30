@@ -15,7 +15,9 @@ if what == "code":
         while n >= 0 and not re.match(r"fn \w+\(", lines[n]) and not lines[n].startswith("pub extern"): n -= 1
         # Of the list of what is called first, the one the mistake is in.
         f = re.match(r"(\w+)\(.*\);$", lines[int(m[2]) - 1]) if n >= 0 and lines[n].startswith("fn awake(") else re.match(r"fn (\w+)\(", lines[n]) if n >= 0 else None
-        # In what the translator itself puts around: the method it calls.
+        # In what the translator itself puts around: the translated method that is called in that line, else in one of the next.
+        own = {k[1] for k in (re.match(r"fn (\w+)\(", x) for x in lines) if k}
+        f = f or next((x for x in re.finditer(r"\b([a-z]\w+)\(", lines[int(m[2]) - 1]) if x[1] in own), None)
         f = f or next((x for x in (re.search(r"\b([a-z]\w+)\((?:Player|Npc|Projectile)\(", k) for k in lines[n + 1:n + 6]) if x), None)
         if f: bad.setdefault(f[1], m[3])
     new = [f"{k}\t{v}\n" for k, v in bad.items()]
