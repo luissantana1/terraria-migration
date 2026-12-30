@@ -748,7 +748,7 @@ pub fn can_shimmer<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
 #[inline]
 pub fn can_stack<'a>(g: &'a Gen, mut item1: Ref<item::Object>, mut item2: Ref<item::Object>) -> bool {
     if (item1.type_.get() == item2.type_.get()) {
-        return ((item1.prefix.get() as i32) == (item2.prefix.get() as i32));
+        return (((item1.prefix.get() as i32) == (item2.prefix.get() as i32)) || crate::mods::stacks_with(g, item1.clone(), item2.clone()));
     }
     return false;
 }
@@ -878,8 +878,8 @@ pub fn fix_against_exploit<'a>(g: &'a Gen, this: &Ref<item::Object>) {
         item::turn_to_air(g, this);
         return;
     }
-    if (this.stack.get() > this.max_stack.get()) {
-        this.stack.set(this.max_stack.get());
+    if (this.stack.get() > crate::mods::most_stack(g, this.clone())) {
+        this.stack.set(crate::mods::most_stack(g, this.clone()));
     }
     if (((this.prefix.get() as i32) != 0i32) && !item::can_roll_prefix(g, this, (this.prefix.get() as i32))) {
         item::reset_prefix(g, this);

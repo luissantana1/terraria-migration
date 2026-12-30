@@ -203,6 +203,8 @@ pub enum IngameOptionsEvent {
     OpenAchievements,
     /// The settings of the mods.
     OpenModSettings,
+    /// The quality of life page (ours).
+    OpenQuality,
     OpenInviteInterface,
     /// `Main.menuMode = 10; Main.gameMenu = true; WorldGen.SaveAndQuit()`.
     SaveAndQuit,
@@ -247,7 +249,7 @@ pub struct IngameOptionsOut {
 /// The client-kept UI-only state: the statics of `IngameOptions` and `Main.temporaryGUIScaleSlider` with its update flag.
 #[derive(Clone, Debug, PartialEq)]
 pub struct IngameOptionsState {
-    pub left_scale: [f32; 10],
+    pub left_scale: [f32; 11],
     pub right_scale: [f32; 20],
     pub skip_right_slot: [bool; 20],
     pub left_hover: i32,
@@ -272,7 +274,7 @@ pub struct IngameOptionsState {
 impl Default for IngameOptionsState {
     fn default() -> Self {
         Self {
-            left_scale: [0.7; 10],
+            left_scale: [0.7; 11],
             right_scale: [0.7; 20],
             skip_right_slot: [false; 20],
             left_hover: -1,
@@ -300,7 +302,7 @@ impl IngameOptionsState {
         use IngameOptionsEvent as E;
         out.events.extend([E::ClosePlayerChat, E::SetPlayerInventory(false), E::ClearEditChest, E::ClearNpcChatText, E::PlaySound(10), E::SetWindowOpen(true)]);
         self.category = 0;
-        self.left_scale = [0.0; 10];
+        self.left_scale = [0.0; 11];
         self.right_scale = [0.0; 20];
         self.left_hover = -1;
         self.right_hover = -1;
@@ -664,7 +666,7 @@ pub mod tests {
         let mut out = IngameOptionsOut::default();
         st.open(&mut out);
         assert_eq!(st.category, 0);
-        assert_eq!(st.left_scale, [0.0; 10]);
+        assert_eq!(st.left_scale, [0.0; 11]);
         assert!(out.events.contains(&IngameOptionsEvent::SetWindowOpen(true)));
         let mut out = IngameOptionsOut::default();
         let mut i = input();

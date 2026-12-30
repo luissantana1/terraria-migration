@@ -866,7 +866,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
         }
         no_text |= key_was_captured;
-        if let Some(names) = menu.mods.keys_set.take().filter(|_| in_world && menu.plays_with_mods()) {
+        if let Some(names) = menu.mods.keys_set.take().filter(|_| in_world) {
             mod_show.set_keys(names);
         }
         if in_world && menu.page_over_world() {
@@ -3173,6 +3173,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     }
                                     if w.outcome.open_mod_settings {
                                         menu.open_mod_settings();
+                                    }
+                                    if w.outcome.open_quality {
+                                        menu.open_quality();
                                     }
                                     if w.outcome.open_achievements {
                                         let texts = trs_client::achievements_client::texts(&lookup);

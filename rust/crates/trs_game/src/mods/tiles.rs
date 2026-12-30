@@ -246,6 +246,7 @@ fn fall(g: &Game, kind: i32, (x, y): (i32, i32), (wide, high): (i32, i32)) {
 /// Vanilla looks at this tile of the world now, as it does for grass to grow.
 #[inline]
 pub fn tile_tick(g: &Game, x: i32, y: i32) {
+    crate::quality::grow(g, x, y);
     if g.mods.hooks.get().is_some() {
         let t = g.grid.at(x, y);
         if active(t) {

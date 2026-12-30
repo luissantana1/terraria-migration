@@ -99,6 +99,7 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
         r.material = g.item_id_sets.is_a_material.get().at(type_ as usize).get() as _;
         m.change(&mut r);
         change_item(g, &mut r, type_);
+        r.max_stack = crate::quality::stack(g, type_, r.max_stack);
         item.set_record(&r);
         change_sound(g, item, type_);
         return;
@@ -137,6 +138,7 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
     }
     let done = result.unwrap_or_else(|| throw("Item.SetDefaults: a third dye"));
     change_item(g, &mut r, type_);
+    r.max_stack = crate::quality::stack(g, type_, r.max_stack);
     item.set_record(&r);
     item.variant.set(if done.variant == 0 { Ref::default() } else { known[done.variant as usize - 1].get() });
     item.use_sound.set(if done.sound_name.is_empty() { Ref::default() } else { sound_named(g, done.sound_name) });

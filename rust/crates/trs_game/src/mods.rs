@@ -60,6 +60,7 @@ pub struct Mods {
     objects: objects::Objects,
     pub around: biomes::Around,
     pub settings: settings::State,
+    pub quality: crate::quality::State,
     pub shown: show::Shown,
     pub wire: wire::Known,
     /// What a command or a message says, while the mod is asked.
@@ -113,6 +114,7 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
 
 pub use apply::{by_shimmer, drops, may_make, projectile_numbers, recipes, shop};
 pub use gear::{class_crit, class_damage, equip, equip_prefix, grab_range, grab_style, item_tick, pickup, mount_ability, mount_frame, mount_like, mount_number, mount_off, mount_on, mount_tick, rolls, player_dies, player_hurt, player_start, player_tick, prefix_count, prefix_part, projectile_crit, reset_player};
+pub use crate::quality::{bank_items, goes_home, most_stack, quality, stacks_with, uses_up, vein_after, vein_before};
 pub use uses::{blade, enter_bag, kept_out, leave_bag, may_strike, open_item, tile_explodes, tile_wire, use_style, use_time, uses_ammo};
 pub use blows::{item_modify_hit, modify_strike, player_blow, player_died, player_dodges, player_was_hurt};
 pub use hooks::*;

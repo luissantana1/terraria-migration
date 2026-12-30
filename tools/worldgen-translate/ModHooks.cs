@@ -189,6 +189,21 @@ public static class ModHooks
 	public static extern bool TalkHas(int n);
 	public static extern string TalkText(int n);
 	public static extern void TalkDo(int n);
+	// Quality of life (crate::quality). What one is set to: 0 no tombstones, 1 lasting potions, 2 those of the piggy bank, 3 how much farther items are grabbed.
+	public static extern int Quality(int what);
+	/// Whether a use takes one of the stack.
+	public static extern bool UsesUp(Player player, Item item);
+	/// How many of a mod's item may lie in one place when a file is read.
+	public static extern int MostStack(Item item);
+	/// Of one kind, with another modifier: whether they stack; both have the better one then.
+	public static extern bool StacksWith(Item one, Item other);
+	/// What the piggy bank holds and only shows something.
+	public static extern void BankItems(Player player);
+	/// Whether he goes home by day too.
+	public static extern bool GoesHome(NPC npc, int x, int y, int homeX, int homeY);
+	/// The kind of the tile that is about to be mined, or -1; and whether it is gone, so that the others of the vein follow.
+	public static extern int VeinBefore(Player player, int x, int y);
+	public static extern void VeinAfter(Player player, int x, int y, int pick, int kind);
 }
 
 /// A drop that comes only after something of a mod has happened in this world.

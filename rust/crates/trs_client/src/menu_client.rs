@@ -1173,6 +1173,7 @@ impl MenuClient {
                 "mods_play" => self.play_with_mods(false),
                 "mods_multiplayer" => self.play_with_mods(true),
                 "mods_settings" => self.mods_settings(),
+                "quality_of_life" => self.quality_page(),
                 "mods_manage" => self.manage_mods(),
                 _ => {}
             }
@@ -1844,6 +1845,7 @@ impl MenuClient {
                     "mods_play" => self.want_screen = Some("mods_play"),
                     "mods_manage" => self.want_screen = Some("mods_manage"),
                     "mods_multiplayer" => self.want_screen = Some("mods_multiplayer"),
+                    "quality_of_life" => self.want_screen = Some("quality_of_life"),
                     "mods_settings" => self.want_screen = Some("mods_settings"),
                     "mods_controls" => self.want_screen = Some("mods_controls"),
                     other => {

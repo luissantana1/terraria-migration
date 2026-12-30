@@ -7,6 +7,7 @@ use trs_tmods::{Job, Tmod, Translated};
 use trs_game::mods::load::What;
 use trs_game::mods::manage::{self, Seen, State};
 use trs_game::mods::settings::{self, Kind};
+use trs_game::quality;
 use trs_ui::cards::{Card, CardsOut, CardsScreen, Page, Progress, GOLD, GREEN, GREY, RED, WHITE};
 
 const TRANSLATE: &str = "Translate tModLoader Mods";
@@ -334,7 +335,7 @@ impl MenuClient {
 
     /// The folder for the settings: a program that was started with the saves of games with mods has it too.
     fn settings_folder(&self) -> Option<PathBuf> {
-        self.mods_folder().or_else(|| manage::mods_of(&self.saves_now()?))
+        self.mods_folder().or_else(|| settings::folder(self.saves_now()?.to_str()?))
     }
     /// The game that runs has mods.
     pub fn plays_with_mods(&self) -> bool {
@@ -737,13 +738,41 @@ impl MenuClient {
         self.settings_of(name);
     }
 
+    /// The port's own options (`trs_game::quality`), shown as the settings of a mod are.
+    pub(super) fn quality_page(&mut self) {
+        (self.mods.listening, self.mods.writing, self.mods.managed) = (None, None, None);
+        if self.settings_folder().is_none() {
+            self.state.menu_mode = mode::SETTINGS;
+            return;
+        }
+        // The keys are counted after those of the mods of this game, and their tiles can be in the list.
+        if self.mods.in_game && self.plays_with_mods() {
+            self.read_mods(false);
+        } else {
+            self.mods.read = Default::default();
+        }
+        self.settings_of(quality::NAME);
+    }
+    /// The button of the settings window.
+    pub fn open_quality(&mut self) {
+        self.mods.in_game = true;
+        self.quality_page();
+    }
+
     fn settings_of(&mut self, name: &str) {
         let Some(mods) = self.settings_folder() else { return };
         let at = match &self.mods.page {
             Some((s, Shown::Settings(n, _), _)) if n == name => s.scrolled(),
             _ => std::mem::take(&mut self.mods.at),
         };
-        let title = self.mods.titles.iter().find(|m| m.name == name).map_or(name, |m| m.title.as_str()).to_string();
+        let ours = name == quality::NAME;
+        let title = if ours { quality::TITLE } else { self.mods.titles.iter().find(|m| m.name == name).map_or(name, |m| m.title.as_str()) }.to_string();
+        let from = match (ours, self.mods.in_game) {
+            (true, true) => From::World,
+            (true, false) => From::Menu(mode::SETTINGS),
+            _ if self.mods.managed.is_some() => From::Manage,
+            _ => From::Settings,
+        };
         let (l, saved) = (self.mods.read.clone(), settings::saved(&mods));
         // Each with its key, and what the search looks through beside its title.
         let mut all = vec![];
@@ -759,7 +788,11 @@ impl MenuClient {
                 (Kind::List(what, _), _) => (count(*what, s.names(saved.get(&s.key).map(String::as_str)).len()), WHITE),
                 _ => (s.shown(v), WHITE),
             };
+            // One that counts only with another.
+            let waits = s.key == quality::NEEDS.0 && saved.get(quality::NEEDS.1).is_none_or(|v| v != "true");
+            let state = if waits { ("Needs Lasting Potions".to_string(), GREY) } else { state };
             let buttons = match &s.kind {
+                _ if waits => vec![],
                 Kind::Switch => vec![if v != 0.0 { "Turn off" } else { "Turn on" }],
                 Kind::Number { .. } if writes => vec!["Less", "More", "Done"],
                 Kind::Number { .. } => vec!["Less", "More", "Type"],
@@ -806,7 +839,8 @@ impl MenuClient {
             }
         }
         let (search, waits) = (Some(self.mods.find_setting.clone()), self.mods.listening.is_some());
-        self.show(Page { title: format!("{title}: Settings"), cards, buttons, search, waits, ..Page::default() }, Shown::Settings(name.into(), keys), if self.mods.managed.is_some() { From::Manage } else { From::Settings });
+        let title = if ours { title } else { format!("{title}: Settings") };
+        self.show(Page { title, cards, buttons, search, waits, ..Page::default() }, Shown::Settings(name.into(), keys), from);
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 
@@ -929,7 +963,7 @@ impl MenuClient {
         if cards.is_empty() {
             cards.push(Card { lines: vec![line(if names.is_empty() { "The list is empty. Add puts something in it." } else { "Nothing in the list has this in its name." }, WHITE)], ..Card::default() });
         }
-        let page = Page { title: format!("{title}: {many}"), cards, buttons: ["Back", "Add", "As the mod has it"].map(String::from).to_vec(), search: Some(self.mods.find.clone()), ..Page::default() };
+        let page = Page { title: format!("{title}: {many}"), cards, buttons: ["Back", "Add", if key.starts_with(quality::NAME) { "As it was at first" } else { "As the mod has it" }].map(String::from).to_vec(), search: Some(self.mods.find.clone()), ..Page::default() };
         let name = key.split(':').next().unwrap_or_default().to_string();
         self.show(page, Shown::List(key.into(), here.iter().map(|&i| names[i].clone()).collect()), From::Mod(name));
         self.mods.want.as_mut().expect("just set").3 = at;
@@ -1693,6 +1727,32 @@ mod tests {
         c.mods_settings();
         c.settings_of("tuned");
         assert_eq!(c.mods.want.as_ref().unwrap().2, From::Settings);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn quality_of_life_is_there_without_mods() {
+        let (mut c, d) = menu("quality");
+        let mods = d.join("Mods");
+        let card = |c: &MenuClient, title: &str| c.mods.want.as_ref().unwrap().0.cards.iter().find(|c| c.title == title).unwrap().clone();
+        c.quality_page();
+        let (page, shown, from, _) = c.mods.want.as_ref().unwrap();
+        let Shown::Settings(_, keys) = shown else { panic!() };
+        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 15));
+        assert!(page.cards.iter().all(|c| c.state.0 != "On" || c.title == "Vein Mining: Diagonal"));
+        // The one that needs another.
+        let bank = "Lasting Potions from the Piggy Bank";
+        assert_eq!((card(&c, bank).buttons.len(), card(&c, bank).state.0.as_str()), (0, "Needs Lasting Potions"));
+        c.set_one(&mods, quality::NAME, "quality_of_life:lasting_potions", 0);
+        assert_eq!((card(&c, "Lasting Potions").state.0.as_str(), card(&c, bank).buttons.len(), card(&c, bank).state.0.as_str()), ("On", 1, "Off"));
+        assert_eq!(settings::saved(&mods)["quality_of_life:lasting_potions"], "true");
+        // The list of tiles.
+        c.list_page("quality_of_life:vein_list");
+        assert_eq!(c.mods.want.as_ref().unwrap().0.title, "Vein Mining: Tiles: 30 blocks");
+        c.change_list("quality_of_life:vein_list", "Dirt", true);
+        assert!(settings::saved(&mods)["quality_of_life:vein_list"].ends_with(",DesertFossil,Dirt"));
+        c.open_quality();
+        assert_eq!(c.mods.want.as_ref().unwrap().2, From::World);
         std::fs::remove_dir_all(d).unwrap();
     }
 

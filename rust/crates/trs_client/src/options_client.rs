@@ -41,6 +41,7 @@ pub struct OptionsOutcome {
     pub open_keybinds: bool,
     /// Plan 82: the settings of the mods.
     pub open_mod_settings: bool,
+    pub open_quality: bool,
     /// `Main.ToggleFullScreen()` (`SetFullScreen(!graphics.IsFullScreen)`).
     pub toggle_fullscreen: bool,
     /// The window's "Save and Quit" (IngameOptions.cs 312-316): the frame loop returns to the title menu (decision 10).
@@ -453,6 +454,7 @@ impl OptionsClient {
                 }
                 E::OpenKeybinds => out.open_keybinds = true,
                 E::OpenModSettings => out.open_mod_settings = true,
+                E::OpenQuality => out.open_quality = true,
                 E::OpenAchievements => {
                     // `OpenUIState` -> `IngameUIWindows.CloseAll(quiet: true)`: the window closes without sound 11 first.
                     self.window_open = false;
