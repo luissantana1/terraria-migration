@@ -441,7 +441,8 @@ pub(crate) fn make_hairstyles_menu(tree: &mut ElementTree, assets: &Assets, hair
             e.left = SD::new((i % 10) as f32 * 46.0 + 6.0, 0.0);
             e.top = SD::new((i / 10) as f32 * 48.0 + 1.0, 0.0);
         }
-        creation_buttons::skip_rendering_content(tree, b, i as i32);
+        // Vanilla shows one head more each frame (`SkipRenderingContent(i)`), while it loads them. Here they are loaded before and come up together
+        // (the user's choice, 2026-12-30).
         listen(tree, b, MouseKind::LeftDown);
         tree.append(grid, b);
         buttons.push(b);
@@ -626,6 +627,11 @@ impl CharCreationScreen {
             if let Widget::CharacterPreview(p) = &mut self.ui.tree.get_mut(n).widget {
                 if p.id == id {
                     p.figure = figure.to_vec();
+                    // The user's choice (2026-12-30): `UICharacter` asks for hard pixels, which are uneven at a menu scale that is not whole, and the
+                    // styles are small. They are as smooth as the hair styles beside them; the large one stays as vanilla's.
+                    if n != self.preview {
+                        p.figure.iter_mut().for_each(|s| s.sampler = trs_render::SpriteSampler::Linear);
+                    }
                 }
             }
         }
@@ -830,7 +836,7 @@ mod tests {
     }
 
     #[test]
-    fn the_heads_are_records_after_their_skipped_frames() {
+    fn the_heads_are_records_and_come_up_together() {
         let mut s = screen_with(vec![0, 4, 9]);
         s.open(&frame());
         s.attach_hair_menu();
@@ -842,7 +848,7 @@ mod tests {
             heads.push(out.heads.iter().map(|h| h.hair).collect::<Vec<_>>());
             assert_eq!(out.bodies[0].id, "preview");
         }
-        assert_eq!(heads, vec![vec![0], vec![0, 4], vec![0, 4, 9]]);
+        assert_eq!(heads, vec![vec![0, 4, 9]; 3]);
         let d = s.tree().dimensions(s.hair.buttons[0]);
         let mut batch = crate::character_list_item::test_support::open_batch();
         let out = s.draw(&DrawInput::default(), &mut batch).expect("draw");

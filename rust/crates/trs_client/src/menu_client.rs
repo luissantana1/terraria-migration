@@ -148,7 +148,7 @@ const SCREEN_KEYS: &[&str] = &[
 ];
 
 /// `HairstyleUnlocksHelper.RebuildList` at the character creation: what a stylist asks bosses for is not among them.
-fn creation_hairstyles() -> Vec<i32> {
+pub(crate) fn creation_hairstyles() -> Vec<i32> {
     let ends = [134, 135, 146, 152, 153, 156, 159, 165, 160];
     (0..51).chain(136..=144).chain(147..=151).chain([154, 155, 157, 158, 161]).chain(51..123).chain(ends).chain(166..228).collect()
 }
@@ -518,6 +518,8 @@ pub struct MenuClient {
     /// The tips of the pages that wait (`Main.gameTips`), and whether this frame's page shows them.
     tips: Option<Tips>,
     tips_shown: bool,
+    /// The tips of the character creation (`UICharacterCreation._tips`), as long as it is open.
+    creation_tips: Option<Tips>,
     /// The creation screens' presentation stream.
     pub creation_rng: CreationRng,
     /// The creation record (see [`CreationRecord`]).
@@ -620,6 +622,7 @@ impl MenuClient {
             save_text: String::new(),
             tips: None,
             tips_shown: false,
+            creation_tips: None,
             creation_rng: CreationRng(UnifiedRandom::new(seed)),
             record: CreationRecord::default(),
             random_names: RandomWorldNames::default(),
@@ -1143,6 +1146,17 @@ impl MenuClient {
         }
         if self.tips_shown && loc.is_some() {
             self.tips.get_or_insert_with(|| Tips::new(loc)).update(self.frame_time.total_ms / 1000.0, loc, &mut self.rng);
+        }
+        // The page of the name takes the creation's place, and its tips' too.
+        let over = trs_ui::creation_draw::tips_offset(screen[1]).filter(|_| self.creation.is_some() && !naming);
+        match (over, loc) {
+            (Some(y), Some(_)) => {
+                let t = self.creation_tips.get_or_insert_with(|| Tips::of_creation(loc));
+                t.set_offset(y);
+                t.update(self.frame_time.total_ms / 1000.0, loc, &mut self.rng);
+            }
+            _ if self.creation.is_none() => self.creation_tips = None,
+            _ => {}
         }
         if let (true, Some(loc)) = (std::mem::take(&mut self.want_credits), loc) {
             self.credits.start(&|name| {
@@ -1887,7 +1901,7 @@ impl MenuClient {
         let din = DrawInput {
             mouse: [m.x as f32, m.y as f32],
             left: m.left,
-            trigger_left: false,
+            trigger_left: m.left,
             ignore_mouse_interface: false,
             using_gamepad: false,
             text: TextInput { pulse: self.pulse.color, mouse: [m.x as f32, m.y as f32], glyph_time: 0.0 },
@@ -1925,7 +1939,8 @@ impl MenuClient {
         }
         draw_frame(batch, assets, fonts, frame, report, &mut ui)?;
         batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
-        let tips = match (self.tips.as_ref().filter(|_| self.tips_shown), fonts) {
+        let of_creation = self.creation_tips.as_ref().filter(|_| self.creation.is_some() && self.box_panel.is_none());
+        let tips = match (self.tips.as_ref().filter(|_| self.tips_shown).or(of_creation), fonts) {
             (Some(t), Some(f)) => t.draw(self.box_screen, f, false, TipWorldMode::Plain, &mut self.rng, batch),
             _ => Ok(()),
         };

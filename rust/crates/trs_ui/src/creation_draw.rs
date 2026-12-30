@@ -175,6 +175,21 @@ mod tests {
         assert_eq!(c.x, 390.0 + 260.0);
     }
 
+    /// The user's choice: the small ones as the hair styles, the large one as vanilla's.
+    #[test]
+    fn the_cloth_styles_are_smooth_and_the_large_figure_is_not() {
+        use trs_render::SpriteSampler::{Linear, Point};
+        let mut s = screen();
+        s.select_color_picker(category::CLOTHING);
+        for b in s.bodies() {
+            s.set_figure(&b.id, &[trs_render::Sprite::solid(0.0, 0.0, 7.0, 9.0, [1.0; 4])]);
+        }
+        let mut batch = crate::character_list_item::test_support::open_batch();
+        s.draw(&DrawInput::default(), &mut batch).unwrap();
+        let of = |k| batch.sprites().iter().filter(|q| q.dst[2..] == [7.0, 9.0] && q.sampler == k).count();
+        assert_eq!((of(Point), of(Linear)), (1, 10));
+    }
+
     #[test]
     fn the_hover_text_last_match_wins_and_the_tips_follow_the_height() {
         let mut s = screen();
@@ -281,6 +296,10 @@ mod tests {
         assert_eq!(d.click(&mut s, name), vec![CreationOut::EditName { and_create: false }]);
         let out = s.finish_naming("Hero");
         assert!(matches!(&out[0], CreationOut::Appearance { cause: WriteCause::NameSet, player } if player.name == "Hero"));
+        let laid = |s: &CharCreationScreen| s.tree().get(name).children().iter().map(|&c| s.tree().dimensions(c)).map(|d| (d.x, d.width)).collect::<Vec<_>>();
+        let at = laid(&s);
+        s.ui.tree.recalculate(name);
+        assert_eq!(at, laid(&s), "the name row is laid out for the new name");
         draw(&mut s, &DrawInput::default());
         assert!(s.state.dirty);
         let create = s.back_create.create;

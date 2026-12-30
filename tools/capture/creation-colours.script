@@ -1,0 +1,98 @@
+# The character creation by script at 1920x1080 (WINDOW=1920x1080 tools/new-world-check.sh THIS OUT): the hair styles from their first frame, every colour tab and its bars, copy, paste, random.
+12 move 960 297
+18 mouse left down
+21 mouse left up
+70 move 1162 996
+76 mouse left down
+79 mouse left up
+100 move 812 355
+106 mouse left down
+109 mouse left up
+110 grab a1
+113 grab a2
+136 grab a3
+139 move 840 484
+145 mouse left down
+148 mouse left up
+157 grab b_hair3
+160 move 869 355
+166 mouse left down
+169 mouse left up
+178 move 900 432
+184 mouse left down
+189 move 1000 432
+195 mouse left up
+202 grab c_hue
+205 move 1000 468
+211 mouse left down
+216 move 900 468
+222 mouse left up
+229 grab c_sat
+232 move 950 504
+238 mouse left down
+243 move 1010 504
+249 mouse left up
+256 grab c_lum
+259 move 927 355
+265 mouse left down
+268 mouse left up
+277 move 850 432
+283 mouse left down
+288 move 870 432
+294 mouse left up
+301 grab d4
+304 move 985 355
+310 mouse left down
+313 mouse left up
+322 move 880 432
+328 mouse left down
+333 move 900 432
+339 mouse left up
+346 grab d5
+349 move 1042 355
+355 mouse left down
+358 mouse left up
+367 move 910 432
+373 mouse left down
+378 move 930 432
+384 mouse left up
+391 grab d6
+394 move 1100 355
+400 mouse left down
+403 mouse left up
+412 move 940 432
+418 mouse left down
+423 move 960 432
+429 mouse left up
+436 grab d7
+439 move 1157 355
+445 mouse left down
+448 mouse left up
+457 move 980 432
+463 mouse left down
+468 move 1000 432
+474 mouse left up
+481 grab d8
+484 move 1215 355
+490 mouse left down
+493 mouse left up
+502 move 1020 432
+508 mouse left down
+513 move 1040 432
+519 mouse left up
+526 grab d9
+529 move 850 564
+535 mouse left down
+538 mouse left up
+547 move 927 355
+553 mouse left down
+556 mouse left up
+565 move 898 564
+571 mouse left down
+574 mouse left up
+583 grab e_pasted
+586 move 946 564
+592 mouse left down
+595 mouse left up
+604 grab e_random
+613 end
