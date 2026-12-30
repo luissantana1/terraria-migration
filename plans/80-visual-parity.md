@@ -215,3 +215,13 @@ sandbox's saved map, which the original loads.
   (`v_bounds` in `sprite.vert`), as the dye passes did. Test: `trs_render_vk/tests/outside_gpu.rs`.
 - **A coin with the number 0 that stayed in its slot:** the fade of a coin that is gone. `CoinSlot.UpdateSlotAnims` was never called, so no coin animation ended. It runs with the frame's ticks now, and
   a click on a slot, Loot All, Deposit All and another chest reset the slots (`CoinSlot.ForceSlotState`; the client does it itself for 30 frames after the click, `CoinEntry::quiet`).
+
+## The character creation (2026-12-30, reported by the user)
+
+- **The colour bars did not move, nor the voice's pitch:** the menu told its pages that the mouse button is not held (`DrawInput::trigger_left`).
+- **The small figures of the styles** are drawn smooth, as the hair styles: the user's choice. Vanilla's `UICharacter` asks for `PointClamp`, which gives uneven pixels at a menu scale that is not whole. The large
+  figure above, and those of the character list, stay as vanilla's.
+- **The hair styles come up together:** their sheets are loaded from the character list on, in the order of the page (`Figures::want_hairs`), and none is shown before the first 40 are there. Vanilla shows one more each
+  frame (`SkipRenderingContent`); that is left out (the user's choice).
+- **Found while checking:** the tips at the bottom (`CharacterCreationTipsProvider`) were missing; a new name stood too far to the right until the page was laid out again.
+- Gone through by script at 1920x1080: every tab, bar and button, the scrolled hair styles, name, Create, Back (`tools/capture/creation-colours.script`, `creation-style.script`). Not by script: the sound of the voices.

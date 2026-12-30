@@ -98,11 +98,23 @@ pub struct Tips {
 
 impl Tips {
     pub fn new(loc: Option<&Localization>) -> Tips {
-        let tips = |prefix: &str| -> Vec<LocalizedTip> {
-            let all = loc.map_or(&[][..], |l| l.manager.entries()).iter().filter(|t| t.key().starts_with(prefix));
-            all.map(|t| LocalizedTip { key: t.key().into(), text: t.unformatted().into(), conditions_met: t.conditions_met_with(&|_: &str| None::<trs_lang::Arg>) }).collect()
-        };
+        let tips = |prefix: &str| Self::with(loc, prefix);
         Tips { provider: GameTipsProvider::new(tips("LoadingTips_Default."), tips("LoadingTips_GamePad."), tips("LoadingTips_Keyboard.")), display: GameTipsDisplay::new() }
+    }
+
+    /// `CharacterCreationTipsProvider`: those of the character creation. It rolls among all of them each time; here the last one does not come twice in a row.
+    pub fn of_creation(loc: Option<&Localization>) -> Tips {
+        Tips { provider: GameTipsProvider::new(Self::with(loc, "LoadingTips_CharacterCreation."), vec![], vec![]), display: GameTipsDisplay::new() }
+    }
+
+    fn with(loc: Option<&Localization>, prefix: &str) -> Vec<LocalizedTip> {
+        let all = loc.map_or(&[][..], |l| l.manager.entries()).iter().filter(|t| t.key().starts_with(prefix));
+        all.map(|t| LocalizedTip { key: t.key().into(), text: t.unformatted().into(), conditions_met: t.conditions_met_with(&|_: &str| None::<trs_lang::Arg>) }).collect()
+    }
+
+    /// `TipOffsetY`: how far above the bottom of the screen.
+    pub fn set_offset(&mut self, y: f32) {
+        self.display.tip_offset_y = y;
     }
 
     pub fn clear(&mut self) {

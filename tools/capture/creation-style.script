@@ -1,0 +1,60 @@
+# The character creation by script at 1920x1080 (WINDOW=1920x1080 tools/new-world-check.sh THIS OUT): the styles, the voice and its pitch, the previews of armor, copy, paste, random.
+12 move 960 297
+18 mouse left down
+21 mouse left up
+70 move 1162 996
+76 mouse left down
+79 mouse left up
+100 move 754 355
+106 mouse left down
+109 mouse left up
+118 grab a_style
+121 move 1000 447
+127 mouse left down
+130 mouse left up
+139 grab b_female
+142 move 757 447
+148 mouse left down
+151 mouse left up
+160 grab b_male2
+163 move 840 577
+169 mouse left down
+174 move 900 577
+180 mouse left up
+187 grab c_pitch
+190 move 876 539
+196 mouse left down
+199 mouse left up
+208 grab c_voice
+211 move 1055 531
+217 mouse left down
+220 mouse left up
+229 grab d0
+232 move 1097 531
+238 mouse left down
+241 mouse left up
+250 grab d1
+253 move 1138 531
+259 mouse left down
+262 mouse left up
+271 grab d2
+274 move 1180 531
+280 mouse left down
+283 mouse left up
+292 grab d3
+295 move 1013 531
+301 mouse left down
+304 mouse left up
+313 grab d_none
+316 move 1054 573
+322 mouse left down
+325 mouse left up
+334 move 1135 573
+340 mouse left down
+343 mouse left up
+352 grab e_random
+355 move 1095 573
+361 mouse left down
+364 mouse left up
+373 grab e_pasted
+382 end

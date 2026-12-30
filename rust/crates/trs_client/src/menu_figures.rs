@@ -20,6 +20,9 @@ use crate::content::Content;
 use crate::credits_stage::row;
 use crate::players::{HairWorld, PlayerLayer};
 
+/// The hair styles the first page of them shows, and a row more: they come up together.
+const FIRST_HAIRS: usize = 40;
+
 /// More than the list shows at once.
 const SEEN: usize = 8;
 
@@ -41,6 +44,8 @@ pub struct Figures {
     waiting: usize,
     last_asked: Instant,
     layer: PlayerLayer,
+    /// The hair styles of the creation screen whose sheets are not there yet, in its order. `None`: nobody came near that screen.
+    hairs: Option<Vec<i32>>,
 }
 
 /// `UpdateAnim`: the row of the sheet at this time; who is not animated stands.
@@ -71,7 +76,7 @@ fn looks(p: &mut PlayerSnap, c: &PendingCharacter, hair: i32) {
 
 impl Figures {
     pub fn new(save_folder: &Path) -> Self {
-        Figures { save_folder: save_folder.into(), ask: None, known: HashMap::new(), waiting: 0, last_asked: Instant::now(), layer: PlayerLayer::for_stage() }
+        Figures { save_folder: save_folder.into(), ask: None, known: HashMap::new(), waiting: 0, last_asked: Instant::now(), layer: PlayerLayer::for_stage(), hairs: None }
     }
 
     fn hear(&mut self) {
@@ -157,6 +162,7 @@ impl Figures {
 
     /// The characters of the list.
     pub fn list(&mut self, s: &mut CharSelectScreen, players: &[PlayerIn], seconds: f32) {
+        self.want_hairs();
         s.set_figures(&mut |ask| {
             let last_played = players.iter().find(|p| p.id == ask.id)?.last_played;
             let d = self.of(Who::Saved(ask.id.clone().into(), last_played))?;
@@ -164,8 +170,20 @@ impl Figures {
         });
     }
 
+    /// The sheets of the hair styles come from the list on, so that they are there when their page opens.
+    fn want_hairs(&mut self) {
+        self.hairs.get_or_insert_with(crate::menu_client::creation_hairstyles);
+    }
+
+    /// Whether the head with this hair can be shown: whole, and not before the others of the first page.
+    fn hair_is_there(&self, hair: i32) -> bool {
+        let first = crate::menu_client::creation_hairstyles();
+        self.hairs.as_ref().is_some_and(|left| !left.contains(&hair) && !first[..FIRST_HAIRS].iter().any(|h| left.contains(h)))
+    }
+
     /// The new character, as he would look in every cloth style and with every hair.
     pub fn creation(&mut self, s: &mut CharCreationScreen, seconds: f32) {
+        self.want_hairs();
         let who = s.player.clone();
         for b in s.bodies() {
             let Some(mut d) = self.of(Who::New { cloth: b.skin_variant, direction: b.direction, armor: b.armor }) else { continue };
@@ -175,6 +193,9 @@ impl Figures {
         }
         let Some(mut d) = s.bodies().first().and_then(|b| self.of(Who::New { cloth: b.skin_variant, direction: b.direction, armor: b.armor })) else { return };
         s.set_heads(&mut |hair| {
+            if !self.hair_is_there(hair) {
+                return Vec::new();
+            }
             looks(&mut d.rows.1, &who, hair);
             d.rows.1.head = -1;
             let mut head = self.layer.draw_head(d.rows, d.beard);
@@ -186,6 +207,16 @@ impl Figures {
     /// Before the draws of a frame: the answers, and the sheets the last frame lacked.
     pub fn prepare<R: Renderer>(&mut self, content: &mut Content, renderer: &mut R, size_of: fn(&R, TextureId) -> Option<(u32, u32)>) {
         self.hear();
+        if let Some(left) = self.hairs.as_mut().filter(|l| !l.is_empty()) {
+            left.retain(|hair| {
+                let sheet = trs_present::player_body::hair_sheet(*hair);
+                let there = content.texture(&sheet, renderer).is_some();
+                if there {
+                    self.layer.request_sheets([sheet.as_str()]);
+                }
+                !there && !content.failed_key(&sheet)
+            });
+        }
         self.layer.prepare_dyes(content, renderer);
         self.layer.prepare_misc(content, renderer);
         self.layer.prepare_body(content, renderer, &|id| size_of(renderer, id));
@@ -199,6 +230,21 @@ mod tests {
     #[test]
     fn the_walk_goes_from_the_sixth_to_the_nineteenth_row() {
         assert_eq!((frame(false, 5.0), frame(true, 0.0), frame(true, 0.071 * 13.0), frame(true, 0.071 * 14.0)), (0, 6 * 56, 19 * 56, 6 * 56));
+    }
+
+    #[test]
+    fn the_first_page_of_hair_styles_comes_up_together() {
+        let mut f = Figures::new(Path::new(""));
+        let all = crate::menu_client::creation_hairstyles();
+        assert!(!f.hair_is_there(all[0]), "nothing was asked for");
+        f.want_hairs();
+        // One of the first page is missing: none is shown. One further down: only that one waits.
+        f.hairs = Some(vec![all[FIRST_HAIRS - 1]]);
+        assert!(!f.hair_is_there(all[0]));
+        f.hairs = Some(vec![all[FIRST_HAIRS]]);
+        assert!(f.hair_is_there(all[0]) && !f.hair_is_there(all[FIRST_HAIRS]) && f.hair_is_there(all[FIRST_HAIRS + 1]));
+        f.want_hairs();
+        assert_eq!(f.hairs.map(|h| h.len()), Some(1), "asked for once");
     }
 
     /// Twice as large about (10, 42): what stood at his feet stays there.

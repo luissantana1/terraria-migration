@@ -157,6 +157,8 @@ impl CharCreationScreen {
         let id = self.info.name;
         let name = self.player.name.clone();
         crate::creation_buttons::name_button_set_contents(&mut self.ui.tree, id, Some(&name));
+        // `SetState` came before it (`_isStateDirty`): the page is laid out again at the next draw, and the name stands beside its title.
+        self.ui.tree.recalculate(id);
         self.out.push(CreationOut::Appearance { cause: WriteCause::NameSet, player: self.player.clone() });
         if and_create {
             self.finish_creating_character();

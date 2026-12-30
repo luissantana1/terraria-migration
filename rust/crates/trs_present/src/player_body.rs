@@ -2193,7 +2193,11 @@ pub fn draw_01_back_hair(b: &mut BodyDraw, env: &mut BodyEnv) {
 
 /// `TextureAssets.PlayerHair[k]` is `Images/Player_Hair_{k+1}` (the loader's index is one past the hair id).
 pub(crate) fn players_hair_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
-    named_tex(env, &format!("Images/Player_Hair_{}", k + 1))
+    named_tex(env, &hair_sheet(k))
+}
+
+pub fn hair_sheet(hair: i32) -> String {
+    format!("Images/Player_Hair_{}", hair + 1)
 }
 
 /// `TextureAssets.PlayerHairAlt[k]` is `Images/Player_HairAlt_{k+1}` (AssetInitializer.cs 460).
