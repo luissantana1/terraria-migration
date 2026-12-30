@@ -156,6 +156,7 @@ impl Scene {
                 "put" if a.len() > 3 => put(g, a[0], a[1], a[2] as usize, a[3]),
                 "anchor" if a.len() > 3 => anchor(g, a[0], a[1], a[2], a[3]),
                 "say" => chat::say(g, &w[1..].join(" ")),
+                "cmd" if a.len() > 3 && a[0] >= 98 => commands::scene(g, p, a[0], a[1], a[2]),
                 "cmd" if a.len() > 3 => {
                     commands::click(g, p, a[0], [a[1], a[2], a[3]]);
                 }

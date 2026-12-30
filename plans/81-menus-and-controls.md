@@ -194,3 +194,13 @@ the camera icon opens nothing. No side by side with vanilla.
 
 Seen in the arena: shop closed by Escape and by distance, lid in all three frames both ways, Calamity's selector to Master in a copy of the user's world with all mods (sixth slot, shield, saved).
 Not seen: the Guide's and reforging windows closing, the item flying into a chest.
+
+## Cobwhip's tooltip, chest to shop, vanilla's difficulty menus (2026-12-30, found by the user; not yet played)
+
+- **The Cobwhip said nothing under the pointer** (crafting and everywhere the client works out an item by its number): the table of hooks in `item_defaults.rs` ended at projectile 1024 and it shoots
+  1028. It is as long as `ProjectileID.Count` now; the test `every_vanilla_item_has_a_record` goes through all items.
+- **Chest to shop:** the user's AppImage was older than `d06b5fb0` (the shop that closes). Left of it here: the crafting grid stayed on when the inventory shut and would have covered the shop; vanilla
+  turns it off (`DrawInterface_Resources_Buffs`). Seen: chest, grid over it, Merchant, shop, chest again.
+- **Vanilla's difficulty menus work, nothing had to change:** world creation (Expert and Master made, `GameMode` 1 and 2 in the files) and Journey's slider (Master, Expert, Classic by click, x2.45 by
+  dragging; shield and extra slot follow since `d06b5fb0`). Not looked at: the strength of the enemies themselves, and the slider after saving and loading.
+- For scripts: `cmd 103 3 3 0` makes world and character Journey (`scene.rs`: `cmd` from 98 on are the scene's).

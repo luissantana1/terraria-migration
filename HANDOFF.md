@@ -27,7 +27,8 @@ every creature (hidden in the bestiary); recipes beside Shimmer (the bit `STATIO
 31 changes of vanilla's recipes (`[[change]]`, `Step` in `mods/content.rs`); 37 things Shimmer turns into others.
 
 **The crafting window and icon texts (2026-12-30, found by the user; not yet played):** the window with the search box leads back to the list now (its hammer, Escape), has its search, categories and
-panel, and the icons that said nothing have their texts; plan 81, last section, lists what was not seen. The AppImage is older than this and than the character creation fixes.
+panel, and the icons that said nothing have their texts; plan 81, last section, lists what was not seen. The AppImage is older than this and than the character creation fixes. The same day: the Cobwhip has its tooltip, the crafting
+grid no longer covers a shop, and vanilla's two difficulty menus were checked and work (plan 81, last section).
 
 **Shop, difficulty, chest lids (2026-12-30, found by the user; not yet played):** the shop closes with Escape and distance, the inventory follows the world's difficulty (Calamity's selector), chests
 open and close their lids; plan 81, last section.

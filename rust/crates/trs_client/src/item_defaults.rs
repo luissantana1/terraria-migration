@@ -16,6 +16,8 @@ use terraria_rs::item_record::ItemRecord;
 
 /// `ItemID.Count` of the pristine game (ID/ItemID.cs).
 pub const VANILLA_ITEM_COUNT: i32 = 6196;
+/// `ProjectileID.Count` (ID/ProjectileID.cs): an item that shoots a type outside the table has no record, and so no tooltip.
+const PROJECTILE_COUNT: usize = 1136;
 
 thread_local! {
     static CACHE: RefCell<HashMap<i32, Option<(ItemRecord, [u8; 4])>>> = RefCell::new(HashMap::new());
@@ -44,7 +46,7 @@ fn with_color(ty: i32) -> Option<(ItemRecord, [u8; 4])> {
     }
     CACHE.with(|c| {
         *c.borrow_mut().entry(ty).or_insert_with(|| {
-            let proj_hook = vec![0u8; 1024];
+            let proj_hook = vec![0u8; PROJECTILE_COUNT];
             let materials = vec![0u8; VANILLA_ITEM_COUNT as usize];
             let mut rec = ItemRecord::new_item();
             let mut inputs = Inputs { item_count: VANILLA_ITEM_COUNT, proj_hook: &proj_hook, is_a_material: &materials, conditions: 0, infected_seed: false, dye_types: [ty, ty], dye: [(0, 0), (0, 0)] };
@@ -78,5 +80,14 @@ mod tests {
         let rare = zenith.rare;
         assert_eq!(rare, 10);
         assert!(defaults_for(0).is_none() && defaults_for(VANILLA_ITEM_COUNT).is_none());
+    }
+
+    /// Every item has its record: the Cobwhip (5473) shoots projectile 1028 and had no tooltip while the hook table ended at 1024.
+    #[test]
+    fn every_vanilla_item_has_a_record() {
+        let without: Vec<i32> = (1..VANILLA_ITEM_COUNT).filter(|t| defaults_for(*t).is_none()).collect();
+        assert!(without.is_empty(), "{without:?}");
+        let shoot = defaults_for(5473).unwrap().shoot;
+        assert_eq!(shoot, 1028);
     }
 }

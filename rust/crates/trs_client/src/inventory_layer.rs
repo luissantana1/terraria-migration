@@ -1464,8 +1464,9 @@ pub fn draw_layer(
         state.close_crafting();
     }
     if !g.player_inventory {
-        // `Player.ToggleInv`: the window goes with the inventory.
+        // `Player.ToggleInv`: the window goes with the inventory, and so does the grid (`DrawInterface_Resources_Buffs`), which would hide a shop.
         state.close_crafting();
+        state.pips.use_grid = false;
         return Ok(InventoryOut::default());
     }
     batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(ui_scale)))?;
