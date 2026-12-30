@@ -3572,8 +3572,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             // The crafting facts (plan 72, 10a.6 item 4): the book, the strings, the nearby block (kept by the link), the stations and the zones.
                             let nearby: &[terraria_rs::sim::nearby::NearbyChest] = sim.as_ref().and_then(|s| s.nearby()).unwrap_or(&[]);
+                            let guide = trs_client::reforge_frame::guide_item(&snap.ui);
+                            let guide = if trs_client::crafting_frame::is_air(&guide) { 0 } else { guide.type_ };
+                            let guide_name = loader.as_ref().and_then(|l| l.localization.as_ref()).filter(|_| guide > 0).map(|loc| loc.lang.item_name(&loc.manager, guide).value(&loc.manager.globals).unwrap_or_default()).unwrap_or_default();
                             let cr = match (craft_book.as_ref(), craft_inter.as_ref()) {
-                                (Some(book), Some(inter)) => Some(trs_client::crafting_frame::CraftFacts { book, inter, nearby, stations: &snap.stations, zones: pf.zones, crimson: snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_CRIMSON != 0 }),
+                                (Some(book), Some(inter)) => Some(trs_client::crafting_frame::CraftFacts { book, inter, nearby, stations: &snap.stations, zones: pf.zones, crimson: snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_CRIMSON != 0, guide: (guide, &guide_name) }),
                                 _ => None,
                             };
                             // The settings the inventory's own buttons change.

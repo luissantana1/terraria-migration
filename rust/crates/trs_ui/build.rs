@@ -9,7 +9,8 @@ fn main() {
     let out_dir = env::var("OUT_DIR").expect("OUT_DIR");
     let src = Path::new("src/culture_collation.bin");
     let out = Path::new(&out_dir).join("culture_collation.bin");
-    println!("cargo:rerun-if-changed=src/culture_collation.bin");
+    // A file that is missing counts as changed at every build, and all that needs this crate would be made again: then its folder is watched.
+    println!("cargo:rerun-if-changed={}", if src.exists() { "src/culture_collation.bin" } else { "src" });
     println!("cargo:rerun-if-changed=build.rs");
     match fs::read(src) {
         Ok(bytes) => fs::write(&out, bytes).expect("write the collation tables"),
@@ -17,7 +18,7 @@ fn main() {
     }
     let src = Path::new("src/bestiary_entries.tsv");
     let out = Path::new(&out_dir).join("bestiary_entries.tsv");
-    println!("cargo:rerun-if-changed=src/bestiary_entries.tsv");
+    println!("cargo:rerun-if-changed={}", if src.exists() { "src/bestiary_entries.tsv" } else { "src" });
     match fs::read(src) {
         Ok(bytes) => fs::write(&out, bytes).expect("write the bestiary table"),
         Err(_) => fs::write(&out, b"").expect("write the empty bestiary table"),

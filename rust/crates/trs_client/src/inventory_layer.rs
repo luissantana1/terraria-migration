@@ -149,6 +149,8 @@ pub struct InventoryState {
     opened_without_station: bool,
     /// `Main.InGuideCraftMenu` of the last frame: the crafting window goes with it.
     in_guide: bool,
+    /// The type of the item in his slot then (0: none; `None`: not in his menu). Another one empties the window's grid.
+    guide_item: Option<i32>,
     /// `player.chest` of the last frame ([`InventoryState::follow_chest`]).
     last_chest: Option<i32>,
 }
@@ -987,12 +989,14 @@ pub fn draw_inventory(
                 let units: Vec<u16> = c.inter.get(24).map(String::as_str).unwrap_or("").encode_utf16().collect();
                 trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, air_at, [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
             } else {
-                // The name line (`Lang.inter[21]` and `guideItem.Name`) is owed: the item name source is not on the facts (10a.7).
+                let name_at = if window.is_some() { air_at } else { [gx + 50.0, gy - 2.0] };
+                let units: Vec<u16> = format!("{} {}", c.inter.get(21).map_or("", String::as_str), c.guide.1).encode_utf16().collect();
+                trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, name_at, [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
                 let focus = state.crafting_pips.focus;
                 let n = t.inventory.len().min(INVENTORY_SLOTS);
                 let entry = recipe_frame(c, &t.inventory[..n]).ok().and_then(|rf| if let Some((_, shown)) = window { shown } else { rf.available.get(focus).copied() }).and_then(|i| c.book.entries.get(i));
                 // The station's name is the map legend's (trs_lang::map_legend, generated from the runtime; a placeholder without it).
-                let line = entry.map(|e| crate::crafting_frame::recipe_requirements_text(c.inter, e, true, trs_lang::map_legend::built_in(), c.crimson));
+                let line = entry.map(|e| crate::crafting_frame::recipe_requirements_text(c.inter, e, window.is_none(), trs_lang::map_legend::built_in(), c.crimson));
                 if let Some(text) = line {
                     let units: Vec<u16> = text.encode_utf16().collect();
                     trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, needs_at, [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
@@ -1038,7 +1042,11 @@ pub fn draw_inventory(
         let n = t.inventory.len().min(INVENTORY_SLOTS);
         match recipe_frame(c, &t.inventory[..n]) {
             Ok(mut rf) => {
-                if let Some((s, _)) = &state.station {
+                // `NewCraftingUI.GetNumRecipes`: the window is empty until the Guide has an item. With one the station does not count.
+                if g.in_guide_craft_menu && g.crafting_visible && c.guide.0 <= 0 {
+                    rf.available.clear();
+                }
+                if let (Some((s, _)), true) = (&state.station, c.guide.0 <= 0) {
                     rf.available.retain(|&r| c.book.entries.get(r).is_some_and(|e| s.accepts(e)));
                 }
                 rec_frame = Some(rf)
@@ -1507,6 +1515,11 @@ pub fn draw_layer(
 ) -> Result<InventoryOut, SlotDrawError> {
     if std::mem::replace(&mut state.in_guide, g.in_guide_craft_menu) && !g.in_guide_craft_menu {
         state.close_crafting();
+    }
+    // `NewCraftingUI._resetForGuideItem`.
+    let guide = g.in_guide_craft_menu.then(|| cr.map_or(0, |c| c.guide.0));
+    if std::mem::replace(&mut state.guide_item, guide) != guide {
+        state.crafting_ui.reset();
     }
     if !g.player_inventory {
         // `Player.ToggleInv`: the window goes with the inventory, and so does the grid (`DrawInterface_Resources_Buffs`), which would hide a shop.
