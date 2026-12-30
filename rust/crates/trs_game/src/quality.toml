@@ -45,6 +45,12 @@ default = false
 shared = true
 
 [[setting]]
+name = "hotbar_swap"
+title = "Hotbar Swap"
+tooltip = "In the inventory, a chest or the piggy bank, point at an item and press the key of a hotbar slot: the two change places."
+default = false
+
+[[setting]]
 name = "magnet"
 title = "Item Magnet"
 tooltip = "Items come to you from farther away."

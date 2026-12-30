@@ -94,6 +94,65 @@ fn stacks() {
 }
 
 #[test]
+fn hotbar_swap() {
+    use trs_game::commands::run;
+    deep("swap", |g, set| {
+        let p = g.main.player.get().at(0).get();
+        g.main.player_inventory.set(true);
+        let (bag, bank) = (p.inventory.get(), p.bank.get().item.get());
+        let is = |a: &trs_worldgen::rt::Arr<Item>, n: usize| (a.at(n).get().type_.get(), a.at(n).get().stack.get());
+        give(g, &bag.at(2).get(), 4, 1);
+        give(g, &bag.at(20).get(), 9, 5);
+        // Off: the key chooses the slot.
+        assert!(run(g, &p, 31, [0, 20, 2]));
+        assert_eq!((is(&bag, 2), is(&bag, 20), p.change_item.get()), ((4, 1), (9, 5), 2));
+        p.change_item.set(-1);
+        set("hotbar_swap", "true");
+        bag.at(20).get().favorited.set(true);
+        assert!(run(g, &p, 31, [0, 20, 2]));
+        assert_eq!((is(&bag, 2), is(&bag, 20), p.change_item.get(), bag.at(2).get().favorited.get()), ((9, 5), (4, 1), -1, true));
+        // Into an empty hotbar slot, and nothing is there twice.
+        run(g, &p, 31, [0, 20, 7]);
+        assert_eq!((is(&bag, 7), is(&bag, 20)), ((4, 1), (0, 0)));
+        // An empty slot, or the slot itself: the key chooses.
+        run(g, &p, 31, [0, 20, 5]);
+        assert_eq!(p.change_item.get(), 5);
+        // The piggy bank: only while it is open; of one kind the hotbar's is filled first, and the mark of a favourite is gone.
+        give(g, &bank.at(3).get(), 9, 9996);
+        p.chest.set(-1);
+        run(g, &p, 31, [4, 3, 2]);
+        assert_eq!(is(&bag, 2), (9, 5));
+        p.chest.set(-2);
+        run(g, &p, 31, [4, 3, 2]);
+        assert_eq!((is(&bag, 2), is(&bank, 3)), ((9, 9999), (9, 2)));
+        run(g, &p, 31, [4, 3, 2]);
+        assert_eq!((is(&bag, 2), is(&bank, 3), bag.at(2).get().favorited.get()), ((9, 2), (9, 9999), false));
+        // No wood among the ammunition; not while an item is in use or in the hand; not with the inventory shut.
+        give(g, &bag.at(54).get(), 40, 50);
+        run(g, &p, 31, [2, 54, 2]);
+        assert_eq!((is(&bag, 2), is(&bag, 54)), ((9, 2), (40, 50)));
+        let stays = |why: &str| {
+            run(g, &p, 31, [4, 3, 7]);
+            assert_eq!((is(&bag, 7), is(&bank, 3)), ((4, 1), (9, 9999)), "{why}");
+        };
+        p.item_animation.set(5);
+        stays("in use");
+        p.item_animation.set(0);
+        give(g, &g.main.mouse_item.get(), 3, 1);
+        stays("in the hand");
+        g.main.mouse_item.set(item::new(g));
+        g.main.player_inventory.set(false);
+        stays("shut");
+        g.main.player_inventory.set(true);
+        // Nor in a shop, nor out of the row.
+        assert!(run(g, &p, 31, [15, 0, 7]) && !run(g, &p, 31, [4, 3, 10]) && !run(g, &p, 31, [4, 3, -1]));
+        assert_eq!(is(&bag, 7), (4, 1));
+        run(g, &p, 31, [4, 3, 7]);
+        assert_eq!((is(&bag, 7), is(&bank, 3)), ((9, 9999), (4, 1)));
+    });
+}
+
+#[test]
 fn magnet() {
     deep("magnet", |g, set| {
         let p = g.main.player.get().at(0).get();

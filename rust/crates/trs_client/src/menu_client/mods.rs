@@ -1738,7 +1738,7 @@ mod tests {
         c.quality_page();
         let (page, shown, from, _) = c.mods.want.as_ref().unwrap();
         let Shown::Settings(_, keys) = shown else { panic!() };
-        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 15));
+        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 16));
         assert!(page.cards.iter().all(|c| c.state.0 != "On" || c.title == "Vein Mining: Diagonal"));
         // The one that needs another.
         let bank = "Lasting Potions from the Piggy Bank";

@@ -11,6 +11,7 @@ Asked for by the user on 2026-12-30: a page under the settings with options to s
 | ... from the Piggy Bank | Those in the piggy bank count too, for quick heal, mana and buff as well | Cannot be switched on without the one before |
 | Informational Bank Items | Watches, compass, depth meter, radar, phones and the wire and ruler displays work from the piggy bank | What does something (paint sprayer, encumbering stone, guides to friendship, lucky clover) does not |
 | Stack All Items | Things of one kind stack whatever their modifiers are | Vanilla (1.4.5) stacks everything to 9999 already, only not with different modifiers, so that is the limit it lifts; the whole stack gets the better modifier. Items of mods with a limit of their own go to 9999 too. Coins stay at 100 |
+| Hotbar Swap (user, 2026-12-30, after the ten) | In the open inventory, a chest or a personal storage, the key of a hotbar slot swaps that slot with the item under the pointer | Of one kind, the hotbar's stack is filled first. Over an empty slot, in shops and on what is worn the key chooses the slot as in vanilla. Nothing moves while an item is in use or in the hand, or while something is written |
 | Item Magnet | Items come from 25 tiles farther (5 to 100) | |
 | Faster Trees and Herbs | Saplings and herbs grow at their first chance instead of one of 5 to 50 | Ripening stays with the time and weather of the herb |
 | Vein Mining | With the key held (~ at first), the whole vein follows | Most tiles, diagonal, and the list of tiles can be changed. Our own code, not the mod's |
@@ -21,7 +22,10 @@ Asked for by the user on 2026-12-30: a page under the settings with options to s
   the search, the list of tiles, the key and the saving are those of Mod Settings (`trs_client/src/menu_client/mods.rs`, `quality_page`). They are kept in `Mods/settings.txt` beside the saves,
   the same for games with mods and without.
 - `trs_game/src/quality.rs` does them. Vanilla's code asks there through the hooks at the end of `Host.ModHooks` (`tools/worldgen-translate/ModSource.cs`, last rules).
-- **The link:** nothing new was added. The vein key goes with the keys of mods (action 11), so the frame of mods (0x9A) is now sent without mods too, with this key.
+- **Hotbar Swap:** the window sends the slot under the pointer with the key (command 31: context, slot, hotbar slot; approved by the user); the game swaps, or with the option off
+  chooses the slot (`quality::hotbar_swap`, `commands.rs`). A chest is told to the server with vanilla's message 32; checked with two players: `TRS_PAIR_SAVES=<folder with
+  Mods/settings.txt> game_pair_check work`. By script: `tools/capture/hotbar-swap.script`.
+- **The link, for the ten:** nothing new was added. The vein key goes with the keys of mods (action 11), so the frame of mods (0x9A) is now sent without mods too, with this key.
 - **Online:** housing, tombstones, stacks, magnet and growth are the server's (`shared`): it tells them to those who join. The others are each player's own.
 - Title: Settings, Quality of Life, one row above Back. In a world: the settings window, under Controls.
 - **Set while a world runs:** the window is a program of its own beside the one that plays (`trs_client`, `trs_host`), so the game looks at `Mods/settings.txt` four times a second

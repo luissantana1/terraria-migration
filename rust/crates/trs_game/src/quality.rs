@@ -4,11 +4,11 @@
 
 use crate::game::Game;
 use crate::mods::settings::{self, Key, Setting};
-use crate::state::{chest, item, net_message, npc, player, tile, world_gen};
+use crate::state::{achievements_helper, chest, item, item_slot, main, net_message, npc, player, tile, world_gen};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::LazyLock;
-use trs_worldgen::rt::Ref;
+use trs_worldgen::rt::{Arr, Ref};
 
 pub const NAME: &str = "quality_of_life";
 pub const TITLE: &str = "Quality of Life";
@@ -33,6 +33,7 @@ struct On {
     bank_potions: bool,
     bank_items: bool,
     stack: bool,
+    swap: bool,
     /// In pixels; 0: off.
     magnet: i32,
     growth: bool,
@@ -68,6 +69,7 @@ pub fn changed(g: &Game) {
         bank_potions: is("lasting_potions") && is("lasting_bank"),
         bank_items: is("bank_items"),
         stack: is("stack_all"),
+        swap: is("hotbar_swap"),
         magnet: if is("magnet") { of("magnet_range") as i32 * 16 } else { 0 },
         growth: is("fast_growth"),
         vein: is("vein"),
@@ -185,6 +187,54 @@ pub fn bank_items(g: &Game, p: Player) {
             p.ruler_grid.set(true);
         }
     }
+}
+
+// ---- Hotbar swap
+
+/// The item the player points at and the one in a hotbar slot change places; of one kind, the hotbar's stack is filled first. `false`: there is nothing to
+/// change here, the key chooses the hotbar slot as in vanilla.
+pub fn hotbar_swap(g: &Game, p: &Ref<player::Object>, inv: &Arr<Item>, context: i32, slot: usize, hot: usize) -> bool {
+    let bar = p.inventory.get();
+    let (a, b) = (inv.at(slot).get(), bar.at(hot).get());
+    if !on(g).swap || item::get_is_air(g, &a) || a.same(&b) {
+        return false;
+    }
+    // As a click on a slot: not while something is in use or in the hand, nor where the other item may not lie.
+    let air = item::get_is_air(g, &b);
+    if main::local_player_has_pending_inventory_actions(g)
+        || !item::get_is_air(g, &g.main.mouse_item.get())
+        || p.item_animation.get() != 0
+        || p.item_time.get() != 0
+        || !air && item_slot::pick_item_movement_action(g, inv.clone(), context, slot as i32, b.clone()) != 0
+    {
+        return true;
+    }
+    a.new_and_shiny.set(false);
+    let room = b.max_stack.get() - b.stack.get();
+    if !air && room > 0 && item::can_stack(g, a.clone(), b.clone()) {
+        let n = room.min(a.stack.get());
+        b.stack.set(b.stack.get() + n);
+        a.stack.set(a.stack.get() - n);
+        if a.stack.get() <= 0 {
+            inv.at(slot).set(item::new(g));
+        }
+    } else {
+        // Two references: what lies in the chest is never the one in the hotbar too.
+        inv.at(slot).set(if air { item::new(g) } else { b });
+        bar.at(hot).set(a);
+        if !unsafe { g.item_slot.retain_favorite_on_move_at.r() }.at(context as usize).get() {
+            inv.at(slot).get().favorited.set(false);
+            bar.at(hot).get().favorited.set(false);
+        }
+    }
+    if !(0..=2).contains(&context) {
+        achievements_helper::notify_item_pickup_player_item(g, p.clone(), bar.at(hot).get());
+    }
+    crate::effects::sound_of_near(g, 7, -1, -1, 1, 1.0, 0.0);
+    if context == 3 && g.main.net_mode.get() == 1 {
+        net_message::send_data(g, 32, -1, -1, Default::default(), p.chest.get(), slot as f32, 0.0, 0.0, 0, 0, 0);
+    }
+    true
 }
 
 // ---- Stacks

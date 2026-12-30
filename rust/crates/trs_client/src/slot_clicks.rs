@@ -9,6 +9,8 @@ use terraria_rs::player::PlayerLocalCommand;
 
 /// The command of a press with a key held, and of the Journey grid (context 29, the slot is the item).
 pub const SLOT_KEYS: u16 = 30;
+/// The key of a hotbar slot while the pointer is on an item: context, slot, hotbar slot. The game swaps them or chooses the slot (`quality::hotbar_swap`).
+pub const HOTBAR_KEY: u16 = 31;
 /// `ItemSlot.Context.CreativeInfinite`.
 pub const INFINITE: i32 = 29;
 
@@ -55,6 +57,11 @@ fn air(i: &ItemRecord) -> bool {
 /// A free place for the item among these (a guess for the pointer; the game asks its own rules).
 fn fits<'a>(item: &ItemRecord, mut places: impl Iterator<Item = &'a ItemRecord>) -> bool {
     places.any(|p| air(p) || (p.type_ == item.type_ && p.stack < p.max_stack))
+}
+
+/// What the key of a hotbar slot does over this slot; `None`: only what it does everywhere.
+pub fn hotbar_key(s: &Slot, hotbar: i32) -> Option<PlayerLocalCommand> {
+    (matches!(s.context, 0..=4 | 32) && !air(&s.item)).then_some(PlayerLocalCommand { kind: HOTBAR_KEY, reserved: 0, ints: [s.context, s.slot, hotbar] })
 }
 
 /// `Main.cursorOverride` as `OverrideHover` sets it.
@@ -135,6 +142,15 @@ mod tests {
         assert_eq!(({ got[0].kind }, { got[0].ints }), (3, [0, 4, 3]));
         let got = clicks(&slot(3), Keys { shift: true, ..Keys::default() }, &w, press, &mut c);
         assert_eq!(({ got[0].kind }, { got[0].ints }), (30, [3, 4, 1 | 1 << 4]));
+    }
+
+    #[test]
+    fn a_hotbar_key_goes_with_an_item_that_can_be_moved() {
+        let got = hotbar_key(&slot(3), 9).unwrap();
+        assert_eq!(({ got.kind }, { got.ints }), (31, [3, 4, 9]));
+        // Not in a shop, on what is worn, or on an empty slot.
+        assert!([15, 8, 29].iter().all(|c| hotbar_key(&slot(*c), 9).is_none()));
+        assert!(hotbar_key(&Slot { item: ItemRecord::default(), ..slot(0) }, 9).is_none());
     }
 
     #[test]
