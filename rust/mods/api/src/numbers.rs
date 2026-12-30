@@ -61,6 +61,9 @@ pub mod world {
     pub const SHIFT: i32 = 100_007;
     /// The mouse's wheel since the last tick, over what the mod has drawn: 120 a notch, up is positive.
     pub const WHEEL: i32 = 100_008;
+    pub const ALT: i32 = 100_009;
+    pub const CONTROL: i32 = 100_010;
+    pub const POINTER_MIDDLE: i32 = 100_011;
     include!("fields/world.rs");
 }
 

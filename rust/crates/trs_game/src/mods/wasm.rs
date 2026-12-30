@@ -25,6 +25,8 @@ const BEAT: Duration = Duration::from_millis(10);
 const LONGEST_BEATS: u64 = 100;
 /// `world_generate` may take a minute: nobody plays yet.
 const LONGEST_GENERATE: u64 = 6000;
+/// `player_draw`: a click in a mod's window may have it go through every recipe there is, which tModLoader lets it take its time for.
+const LONGEST_DRAW: u64 = 1000;
 /// `world_step`, each of them: a mod may try thousands of places for a building.
 const LONGEST_STEP: u64 = 18_000;
 /// A trial without a window has next to no world: a step that looks for a place would look until its time is up. Three seconds are enough there.
@@ -131,6 +133,9 @@ impl Now {
 
 /// Runs a part of the game that may call the module again.
 fn waiting<R>(mut c: Caller<'_, Now>, f: impl FnOnce(&Game) -> Result<R, String>) -> Result<R, wasmtime::Error> {
+    waiting_in(&mut c, f)
+}
+fn waiting_in<R>(c: &mut Caller<'_, Now>, f: impl FnOnce(&Game) -> Result<R, String>) -> Result<R, wasmtime::Error> {
     struct Back(Rc<Shared>, *mut Caller<'static, Now>);
     impl Drop for Back {
         fn drop(&mut self) {
@@ -138,7 +143,7 @@ fn waiting<R>(mut c: Caller<'_, Now>, f: impl FnOnce(&Game) -> Result<R, String>
         }
     }
     let (shared, game) = (c.data().shared.clone(), c.data().game()? as *const Game);
-    let _back = Back(shared.clone(), shared.inside.replace((&raw mut c).cast()));
+    let _back = Back(shared.clone(), shared.inside.replace((&raw mut *c).cast()));
     // SAFETY: as in `Now::game`. `c` is not used here until `_back` has put the old way in back.
     f(unsafe { &*game }).map_err(wasmtime::Error::msg)
 }
@@ -170,7 +175,7 @@ fn parts<const N: usize>(c: &mut Caller<'_, Now>, at: i32) -> Result<[f32; N], w
 }
 
 /// The number of a thing by its name, the mod's own first.
-fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
+pub(super) fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
     let kind = match what {
         names::ITEM => What::Item,
         names::PROJECTILE => What::Projectile,
@@ -401,6 +406,20 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             reach::a_player(g, player).map(|p| super::gear::keep_text(g, &p, &name, t)).map_err(no)
         };
         about_kind |c, how: i32, kind: i32| wasmtime::Result::Ok(reach::about_kind(c.data().game()?, how, kind));
+        facts |c, at: i32, len: i32, n: i32, to: i32, most: i32| {
+            let name = text(&mut c, at, len)?;
+            let all = waiting_in(&mut c, |g| super::facts::facts(g, &name, n))?;
+            let b: Vec<u8> = all.iter().take(most.max(0) as usize).flat_map(|n| n.to_le_bytes()).collect();
+            into(&mut c, to, &b)?;
+            wasmtime::Result::Ok(all.len() as i32)
+        };
+        // -1: there is no such text.
+        text_of |c, at: i32, len: i32, to: i32, most: i32| {
+            let key = text(&mut c, at, len)?;
+            let Some(t) = super::facts::text(c.data().game()?, &key) else { return Ok(-1) };
+            into(&mut c, to, &t.as_bytes()[..t.len().min(most.max(0) as usize)])?;
+            wasmtime::Result::Ok(t.len() as i32)
+        };
         light_at |_c, x: i32, y: i32| wasmtime::Result::Ok(u32::from_be_bytes(terraria_rs::item::modded::light_at(x, y)) as i32);
         text_size |c, at: i32, len: i32| {
             let [w, h] = terraria_rs::item::modded::size_of_text(&super::show::own_keys(&c.data().of.clone(), &text(&mut c, at, len)?));
@@ -840,7 +859,7 @@ impl Hooks for Module {
         self.call(g, &self.calls.spawn_most, (p.who_am_i.get(),))
     }
     fn draw(&self, g: &Game, p: &Player) {
-        self.call(g, &self.calls.draw, (p.who_am_i.get(),));
+        self.call_for(LONGEST_DRAW, g, &self.calls.draw, (p.who_am_i.get(),));
     }
     fn click(&self, g: &Game, p: &Player, id: i32, button: i32) {
         self.call(g, &self.calls.click, (p.who_am_i.get(), id, button));

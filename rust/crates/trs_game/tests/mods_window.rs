@@ -1,5 +1,5 @@
 //! What the mod translator makes of its own `test/WindowTest`, a mod whose whole program is run: `TRS_WINDOW` is its translated folder. `TRS_SHOP`, that of
-//! Point Shop, for whoever has it. Without them there is nothing to test.
+//! Point Shop, for whoever has it; `TRS_PARTS`, that of `test/PartsTest`, whose windows are made of Terraria's own parts. Without them there is nothing to test.
 #![cfg(feature = "wasm")]
 
 use trs_game::game::Game;
@@ -42,7 +42,8 @@ fn me(g: &Game) -> Ref<player::Object> {
 /// A window of 1920 x 1080, the pointer, and the buttons that are down.
 fn look(g: &Game, x: i32, y: i32, held: u8) {
     let mut f = vec![0, 0, held, 0];
-    [1920, 1080, 1f32.to_bits() as i32, x, y].iter().for_each(|n| f.extend(n.to_le_bytes()));
+    // The last three: the item under the pointer.
+    [1920, 1080, 1f32.to_bits() as i32, x, y, 0, 0, 0].iter().for_each(|n| f.extend(n.to_le_bytes()));
     show::look(g, &f).unwrap();
 }
 fn press_key(g: &Game, ticks: &dyn Fn(usize)) {
@@ -87,6 +88,35 @@ fn a_window_opens_and_what_it_counts_is_kept() {
         gear::keep_text(g, &me(g), "window_test:Counter", String::new());
         again(g);
         assert_eq!(kept(), "{ all\ni pressed 2\ns word two%swords\n}\n");
+    });
+}
+
+/// Windows of Terraria's own parts: a list that scrolls under a click that counts, work that waits, the game's recipes, a list that is kept.
+#[test]
+fn vanillas_parts_open_scroll_and_count() {
+    play("TRS_PARTS", |g, ticks| {
+        ticks(30);
+        assert_eq!(show::now(g).drawn.len(), 0);
+        press_key(g, ticks);
+        let words = || show::now(g).drawn.iter().filter_map(|d| match &d.what { show::DrawnWhat::Letters { text, .. } => Some(text.clone()), _ => None }).collect::<Vec<_>>();
+        assert!(says(g, "Pressed 0 times, 1 with gel, began waited stopped"), "{:?}", words());
+        assert!(says(g, "line 0") && !says(g, "line 39"), "{:?}", words());
+        for (x, y) in [(150, 56), (150, 56), (600, 600)] {
+            for held in [0, 1, 0] {
+                look(g, x, y, held);
+                ticks(2);
+            }
+        }
+        assert!(words().iter().any(|w| w.starts_with("Pressed 2 times")), "{:?}", words());
+        // The bar at its lower end: the list goes to its last lines.
+        for held in [0, 1, 0] {
+            look(g, 378, 235, held);
+            ticks(2);
+        }
+        assert!(says(g, "line 39") && !says(g, "line 0"), "{:?}", words());
+        again(g);
+        ticks(5);
+        assert_eq!(gear::kept_text(g, &me(g), "parts_test:Keeps"), "[ names\ns - click%s0\ns - click%s1\n]\n");
     });
 }
 

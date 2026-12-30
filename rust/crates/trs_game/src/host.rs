@@ -1048,6 +1048,7 @@ pub fn main() -> i32 {
     let args: Vec<String> = std::env::args().collect();
     let after = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let number = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0);
+    crate::mods::show::know_sizes();
     if let (Some(address), Some(character), Some(saves), Some(port)) = (after("-join"), after("-character"), after("-savedirectory"), number("TRS_HOST_PORT").and_then(|p| u16::try_from(p).ok())) {
         let password = std::env::var("TRS_JOIN_PASSWORD").unwrap_or_default();
         let end = link::Link::accept(port, Duration::from_secs(10)).and_then(|mut l| Host::join(&address, &character, &password, &saves, &mut l).map(|mut h| h.run(&mut l))).unwrap_or_else(|e| e);

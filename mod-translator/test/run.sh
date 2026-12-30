@@ -37,7 +37,10 @@ if T="$(ls -d "${TML:-$HOME/.local/share/Steam/steamapps/common/tModLoader}" 2>/
   own "-out:$L" "$H/test/WindowTest/library/SilkyUIFramework.cs"; own "-r:$L" "-out:$W/WindowTest/WindowTest.dll" "$H/test/WindowTest/WindowTest.cs"
   dotnet "$H/bin/tmod.dll" pack "$W/SilkyUIFramework" "$W/SilkyUIFramework.tmod" SilkyUIFramework 1.0 SilkyUIFramework "The port"; dotnet "$H/bin/tmod.dll" pack "$W/WindowTest" "$W/WindowTest.tmod" WindowTest 1.0 WindowTest "The port" SilkyUIFramework
   TRS_TML="$T" "$H/translate.sh" "$W/WindowTest.tmod" "$W/Mods"; grep -q "^## Not taken over: 0" "$W/Mods/window_test/report.md"
-  echo "What WindowTest does in the game: TRS_WINDOW=$W/Mods/window_test cargo test -p trs_game --features wasm --test mods_window"
+  # PartsTest has windows made of Terraria's own parts and nothing in the world: it is run whole too, without any library.
+  mkdir -p "$W/PartsTest"; cp -r "$H/test/PartsTest/files/." "$W/PartsTest/"; own "-out:$W/PartsTest/PartsTest.dll" "$H/test/PartsTest/PartsTest.cs"; dotnet "$H/bin/tmod.dll" pack "$W/PartsTest" "$W/PartsTest.tmod" PartsTest 1.0 PartsTest "The port"
+  TRS_TML="$T" "$H/translate.sh" "$W/PartsTest.tmod" "$W/Mods"; grep -q "^## Not taken over: 0" "$W/Mods/parts_test/report.md"; [ -f "$W/Mods/parts_test/code/src/program.bin" ]
+  echo "What WindowTest and PartsTest do in the game: TRS_WINDOW=$W/Mods/window_test TRS_PARTS=$W/Mods/parts_test cargo test -p trs_game --features wasm --test mods_window"
   echo "What FullTest does in the game: TRS_FULL=$W/full cargo test -p trs_game --features wasm --test mods_full"
 fi
 # One step of FullTest's world goes wrong on purpose, to show that it costs only itself: that one mistake is looked for, by itself.

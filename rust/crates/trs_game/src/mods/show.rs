@@ -27,17 +27,19 @@ struct View {
     size: [i32; 2],
     scale: f32,
     pointer: [i32; 2],
-    /// Left button, right button, shift.
+    /// Left button, right button, shift, alt, control, middle button.
     held: u8,
     /// Buttons that were down since something was drawn last, however short.
     pressed: u8,
+    /// What item vanilla's own windows have at the pointer, how many, and its word (prefix).
+    hovered: [i32; 3],
 }
 /// The window has told (action 13).
 pub fn look(g: &Game, f: &[u8]) -> Option<()> {
     let n = |at: usize| Some(i32::from_le_bytes(f.get(at..at + 4)?.try_into().ok()?));
     let (held, scale) = (*f.get(2)?, f32::from_bits(n(12)? as u32));
     let pressed = g.mods.shown.view.get().pressed | held;
-    g.mods.shown.view.set(View { size: [n(4)?, n(8)?], scale: if scale.is_finite() { scale.clamp(0.1, 10.0) } else { 1.0 }, pointer: [n(16)?, n(20)?], held, pressed });
+    g.mods.shown.view.set(View { size: [n(4)?, n(8)?], scale: if scale.is_finite() { scale.clamp(0.1, 10.0) } else { 1.0 }, pointer: [n(16)?, n(20)?], held, pressed, hovered: [n(24)?, n(28)?, n(32)?] });
     Some(())
 }
 /// The wheel over something of a mod, in 120ths of a notch, and what was typed (action 14).
@@ -61,6 +63,9 @@ pub fn write_on(g: &Game) {
 pub fn hint(g: &Game, t: &str, kind: i32, stack: i32) {
     g.mods.shown.now.borrow_mut().hint = Some((t.to_string(), kind, stack));
 }
+pub fn hovered(g: &Game) -> [i32; 3] {
+    g.mods.shown.view.get().hovered
+}
 pub fn view(g: &Game, field: i32) -> Option<f64> {
     let v = g.mods.shown.view.get();
     Some(match field {
@@ -72,6 +77,9 @@ pub fn view(g: &Game, field: i32) -> Option<f64> {
         world::POINTER_LEFT => (v.pressed & 1) as f64,
         world::POINTER_RIGHT => (v.pressed >> 1 & 1) as f64,
         world::SHIFT => (v.held >> 2 & 1) as f64,
+        world::ALT => (v.held >> 3 & 1) as f64,
+        world::CONTROL => (v.held >> 4 & 1) as f64,
+        world::POINTER_MIDDLE => (v.pressed >> 5 & 1) as f64,
         world::WHEEL => g.mods.shown.wheel.get() as f64,
         _ => return None,
     })
@@ -130,11 +138,66 @@ pub fn own_keys(of: &str, t: &str) -> String {
 }
 
 /// The width and height of a picture of a mod: what its .png says at its beginning.
+/// What stands for one of vanilla's pictures: the picture of a mod's own thing, or of the one it looks like.
+fn instead(g: &Game, key: &str) -> Option<[i32; 2]> {
+    use terraria_rs::item::modded::{size_of_picture, VANILLA_NPCS};
+    let l = &g.mods.loaded;
+    let of_file = |f: &std::path::Path| trs_assets::texture::size_of_file(&std::fs::read(f).ok()?);
+    if let Some((_, f)) = l.replaced().find(|r| r.0 == key) {
+        return of_file(f);
+    }
+    let (kind, id) = key.strip_prefix("Images/")?.rsplit_once('_')?;
+    let id = id.parse::<i32>().ok()?;
+    let (image, like) = match kind {
+        "Item" => l.item(id).map(|i| (&i.image, i.like))?,
+        "NPC" if id >= VANILLA_NPCS => l.npc(id).map(|n| (&n.image, n.like))?,
+        _ => return None,
+    };
+    image.as_ref().map_or_else(|| size_of_picture(&format!("Images/{kind}_{like}")), |i| of_file(&i.0))
+}
+/// How large vanilla's pictures and letters are, out of the game's own files: the mods run here, and the window that draws is another program.
+pub fn know_sizes() {
+    use std::sync::OnceLock;
+    use terraria_rs::item::modded;
+    use trs_assets::{font::Font, root::AssetRoot, texture::size_of_file};
+    static ROOT: OnceLock<Option<AssetRoot>> = OnceLock::new();
+    static LETTERS: OnceLock<Option<[Font; 3]>> = OnceLock::new();
+    fn read(key: &str) -> Option<Vec<u8>> {
+        ROOT.get_or_init(|| AssetRoot::find().ok()).as_ref()?.read(key).ok()
+    }
+    fn font(n: usize) -> Option<&'static Font> {
+        let one = |key| Some(Font { pages: vec![], ..Font::from_xnb(&read(key)?).ok()? });
+        LETTERS.get_or_init(|| Some([one("Fonts/Item_Stack")?, one("Fonts/Mouse_Text")?, one("Fonts/Death_Text")?])).as_ref().map(|f| &f[n.min(2)])
+    }
+    fn wide(n: usize, t: &str) -> [f32; 2] {
+        font(n).map_or([t.chars().count() as f32 * 10.0, 28.0], |f| f.measure_units(&t.encode_utf16().collect::<Vec<_>>()).into())
+    }
+    /// Without the marks for colors.
+    fn plain(t: &str) -> String {
+        let (mut out, mut rest) = (String::new(), t);
+        while let Some(at) = rest.find("[c/") {
+            let Some((to, end)) = rest[at..].find(':').and_then(|c| Some((at + c + 1, at + rest[at..].find(']').filter(|e| *e > c)?))) else { break };
+            out.push_str(&rest[..at]);
+            out.push_str(&rest[to..end]);
+            rest = &rest[end + 1..];
+        }
+        out + rest
+    }
+    modded::set_sizes(Box::new(|key| size_of_file(&read(key)?)));
+    modded::set_fonts(Box::new(|n, t| wide(n as usize, t)));
+    modded::set_letters(Box::new(|t| wide(1, &plain(t))));
+}
 pub fn size_of(g: &Game, of: &str, name: &str) -> Result<(i32, i32), String> {
     use std::io::Read;
     let key = if name.contains(':') { name.to_string() } else { format!("{of}:{name}") };
     if let Some(s) = g.mods.shown.sizes.borrow().get(&key) {
         return Ok(*s);
+    }
+    if name.starts_with("Images/") {
+        // One of vanilla's, or what stands for it. Without the game's files nobody knows: a square of the usual size.
+        let size = instead(g, name).or_else(|| terraria_rs::item::modded::size_of_picture(name)).unwrap_or([32, 32]);
+        g.mods.shown.sizes.borrow_mut().insert(key, (size[0], size[1]));
+        return Ok((size[0], size[1]));
     }
     let (_, file) = g.mods.loaded.pictures().find(|(k, _)| *k == key).ok_or(format!("there is no picture {key}"))?;
     let mut b = [0u8; 24];

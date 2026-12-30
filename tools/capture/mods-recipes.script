@@ -1,0 +1,79 @@
+# Recipe Browser, translated (its key set to P in the copy): the window by its key, a recipe, a search, the wheel, the other pages, closing.
+# Needs the mod in TRS_CAPTURE_MODS.
+0 arena
+100 tele 34878 3078
+100 stats 400 400 200 200
+101 give 0 9 200
+101 give 1 23 50
+101 give 2 36 5
+200 key p down
+203 key p up
+230 grab open
+235 move 560 660
+245 grab hover
+246 mouse left down
+249 mouse left up
+262 grab recipe
+265 wheel -3
+285 grab wheel
+290 move 810 490
+292 mouse left down
+295 mouse left up
+300 text torch
+330 grab search
+335 move 668 460
+337 mouse left down
+340 mouse left up
+375 grab items
+380 move 750 460
+382 mouse left down
+385 mouse left up
+420 grab bestiary
+425 move 584 460
+427 mouse left down
+430 mouse left up
+460 grab craft
+465 move 848 460
+467 mouse left down
+470 mouse left up
+500 grab help
+505 key p down
+508 key p up
+530 grab closed
+# Again, with the inventory: an item into the slot and out, what a creature drops.
+600 key p down
+603 key p up
+604 move 498 460
+620 mouse left down
+623 mouse left up
+625 key escape down
+628 key escape up
+630 move 46 46
+640 mouse left down
+643 mouse left up
+660 move 494 500
+685 mouse left down
+688 mouse left up
+710 grab a_query
+720 mouse left down
+723 mouse left up
+745 grab b_back
+750 move 750 460
+765 mouse left down
+768 mouse left up
+800 move 860 490
+810 mouse left down
+813 mouse left up
+820 text zombie
+850 move 490 550
+865 mouse left down
+868 mouse left up
+900 grab c_loot
+910 move 668 460
+920 mouse left down
+923 mouse left up
+950 move 900 700
+956 mouse left down
+959 mouse left up
+990 grab d_item
+1000 end

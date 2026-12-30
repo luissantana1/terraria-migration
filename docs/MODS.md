@@ -135,7 +135,7 @@ In `settings.toml` `group = "…"` is written over the settings that share it, a
 
 **`awake()`** is called once, before anything else of the module. After a mistake in it, it is called again, so it can go on behind the step that failed (count the steps in a `static`).
 
-**Limits.** A call may take one second (`world_generate` and `player_enter`: a minute), a mod may use 256 MB. A function that fails or takes longer is
+**Limits.** A call may take one second (`player_draw`: ten; `world_generate` and `player_enter`: a minute), a mod may use 256 MB. A function that fails or takes longer is
 left out until the next start and the chat says so once; the rest of the mod and the game go on. After 100 of them (one that hangs counts as 34) the
 whole mod is switched off. Code reaches the game only through the API: no files, no network.
 

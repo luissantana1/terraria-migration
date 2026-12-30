@@ -7,4 +7,8 @@ publish = false
 [dependencies]
 trs_mod = { path = "../../rust/mods/api" }
 
+# Says now and then which methods of a mod that is run whole take the most steps (`--features tmod_rt/profile`).
+[features]
+profile = []
+
 [workspace]

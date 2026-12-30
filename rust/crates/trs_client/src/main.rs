@@ -2858,17 +2858,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let beside_page = matches!(layer.name.as_str(), "Vanilla: Resource Bars" | "Vanilla: Mouse Over" | "Vanilla: Mouse Text" | "Vanilla: Cursor");
                 // What the mods draw lies over vanilla's interface and under the texts at the pointer.
                 if let (true, false, Some(fonts)) = (layer.name == "Vanilla: Mouse Text" && ui_bridge.ready() && in_world, full_map || page_covers, ui_bridge.fonts()) {
-                    client_actions.extend(mod_show.view(&raw_screen, hud_screen.ui_scale, input.as_ref().is_some_and(|h| h.last_words().1 & terraria_rs::sim::input::REQ_SHIFT_HELD != 0), Some(&fonts)));
+                    client_actions.extend(mod_show.view(&raw_screen, hud_screen.ui_scale, input.as_ref().is_some_and(|h| h.last_words().1 & terraria_rs::sim::input::REQ_SHIFT_HELD != 0), hover_item.as_ref(), Some(&fonts)));
                     let frame = hotbar_frame.as_ref().map_or_else(trs_client::hud::no_slot_frame, |h| h.frame.clone());
                     let input = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(255, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], ..Default::default() };
                     let slots = trs_client::mod_show::Slots { frame: &frame, input: &input };
                     if let Some((t, kind, stack)) = mod_show.hint().cloned() {
-                        (mouse_hover, hover_item) = (Some((t, 0)), None);
+                        (mouse_hover, hover_item) = (Some((t.clone(), 0)), None);
                         if let (Some(mut rec), Some(loc)) = (trs_client::item_defaults::defaults_for(kind), loader.as_ref().and_then(|l| l.localization.as_ref())) {
                             rec.stack = stack;
                             let base = |ty: i32| loc.lang.item_name(&loc.manager, ty).value(&loc.manager.globals).unwrap_or_default();
                             mouse_hover = trs_client::inventory_layer::item_hover(14, 0, &rec, &base);
                             hover_item = Some(rec);
+                            hover_notes = (!t.is_empty()).then_some(t);
                         }
                     }
                     match mod_show.window(&mut ui_batch, ui_bridge.assets(), &fonts, &hud_screen, &slots) {

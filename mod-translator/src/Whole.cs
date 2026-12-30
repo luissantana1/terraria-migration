@@ -7,7 +7,7 @@ using ICSharpCode.Decompiler.Disassembler; using ICSharpCode.Decompiler.Metadata
 class Whole
 {
 	enum Op { NOP, LD, LDN, ST, STN, LDA, C32, C64, STR, DUP, POP, BIN, CMP, NEG, NOT, CONV, BR, BRT, BRF, SWITCH, CALL, RET, VCALL, NATIVE, NEWOBJ, NEWVAL, LDF, STF, ADDA, PICK, LDS, STS, LDSA, INIT, NEWARR, LDLEN,
-		LDELEM, STELEM, LDELEMA, ISINST, CAST, BOX, BOXN, UNBOXN, ZERO, LDVF, NEWDEL, DELINV, THROW, RETHROW, LEAVE, ENDFIN, MISS, ARRDATA, CATCH, DEREF, BOXAT }
+		LDELEM, STELEM, LDELEMA, ISINST, CAST, BOX, BOXN, UNBOXN, ZERO, LDVF, NEWDEL, DELINV, THROW, RETHROW, LEAVE, ENDFIN, MISS, ARRDATA, CATCH, DEREF, BOXAT, FILTER }
 	class NotKnown : Exception { public NotKnown(string s) : base(s) { } }
 
 	readonly SimpleCompilation c; readonly IModule mod, kit; readonly Dictionary<string, ITypeDefinition> stands = new(), helps = new(); readonly Mapper map;
@@ -162,6 +162,8 @@ class Whole
 		return null;
 	}
 
+	/// What of the mod is there and nobody calls it.
+	public readonly SortedSet<string> Never = new(StringComparer.Ordinal);
 	/// `makes`: marked in the kit with `[Made]`; `settings`: a class, its variable, its name, its kind (0 a number with parts, 1 a whole one, 2 yes or no, 3 a number with twice as many places).
 	public byte[] Build(Func<string, string> inner, IEnumerable<(string Class, string Field, string Name, int Kind)> settings)
 	{
@@ -170,6 +172,11 @@ class Whole
 		foreach (var t in mod.TypeDefinitions.Where(t => t.Kind == TypeKind.Class && !t.IsAbstract && !t.IsStatic && t.TypeParameterCount == 0).OrderBy(t => t.ReflectionName, StringComparer.Ordinal))
 		{
 			var of = Chain(t).Select(x => x.GetDefinition()).FirstOrDefault(d => d != null && d.ParentModule == kit && Marked(d, "MadeAttribute")); if (of == null) continue; if (of.GetAttributes().First(x => x.AttributeType.Name == "MadeAttribute").FixedArguments is { Length: > 0 } only && only[0].Value is string need && !Marked(t, need)) continue;
+			foreach (var m in t.Methods.Where(m => m.IsOverride && !m.IsAccessor))
+			{
+				var known = Chain(t).Select(x => x.GetDefinition()).Where(d => d != null && d.ParentModule == kit).SelectMany(d => d.Methods).Where(x => x.Name == m.Name).ToList(); if (known.Count == 0) { string what = of.Name + "." + m.Name; if (!Missing.TryGetValue(what, out var by)) Missing[what] = by = new(StringComparer.Ordinal); by.Add(t.Name); }
+				else if (known.Any(x => x.GetAttributes().Any(a => a.AttributeType.Name == "NeverAttribute"))) Never.Add(t.Name + "." + m.Name);
+			}
 			if (t.Methods.FirstOrDefault(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0) is { } ctor) { makes.Add((Made(t), Get(ctor), of.Name + ":" + (Rank(t, of) ?? inner(t.Name)))); Kinds.Add(of.Name); }
 		}
 		// `[RegisterUI(layer, priority)]`: which window lies over which.
@@ -184,11 +191,27 @@ class Whole
 		L(methods, m => { S(m.Key.Split('(')[0]); N(m.Args); N(m.Locals); N(m.Back); N(m.Most); N(m.Alone ? 1 : 0); L(m.Code, w => N(w)); L(m.Eh, e => { foreach (uint x in e) N(x); }); });
 		L(sends.Values.OrderBy(s => s.Id).ToList(), s => L(s.To.ToList(), p => { N(p.Key); N(p.Value); })); L(casts.Values.OrderBy(s => s.Id).ToList(), s => L(types.Where(t => Fits(t.Of, s.To)).ToList(), t => N(t.Id)));
 		L(missing, S); L(makes, m => { N(m.Item1.Id); N(m.Item2.Id); S(m.Item3); });
-		var set = settings.Select(s => (s, types.FirstOrDefault(t => Name(t.Of) == s.Class))).Where(s => s.Item2 != null).Select(s => (s.s, s.Item2, s.Item2.Fields.Where(f => f.Key == s.s.Class + "::" + s.s.Field || f.Key == s.s.Class + "::<" + s.s.Field + ">k__BackingField").Select(f => (int?)f.Value.At).FirstOrDefault())).Where(s => s.Item3 != null).ToList(); L(set, s => { N(s.Item2.Id); N(s.Item3.Value); N(s.s.Kind); S(s.s.Name); });
-		L(enters, e => { S(e.Name); N(e.Item2.Id); }); N(text.Id); N(wrong.Id); L(forms.Values, f => { N(f.Id); N(f.Kind); N(f.Of[0]); N(f.Of[1]); N(f.Ctor); L(f.Fields, x => { S(x.Name); N(x.Type); N(x.At); }); }); return o.ToArray();
+		var set = settings.Select(s => (s, types.FirstOrDefault(t => Name(t.Of) == s.Class))).Where(s => s.Item2 != null).Select(s => (s.s, s.Item2, s.Item2.Fields.Where(f => f.Key == s.s.Class + "::" + s.s.Field || f.Key == s.s.Class + "::<" + s.s.Field + ">k__BackingField").Select(f => (int?)f.Value.At).FirstOrDefault())).Where(s => s.Item3 != null).ToList(); var own = types.Where(t => t.Of.GetDefinition() is { } d && d.ParentModule == mod && Chain(t.Of).Any(x => x.Name == "ModConfig") && placed.ContainsKey(Name(t.Of) + "::Instance")).ToList(); var first = Firsts(); N(set.Count + first.Count + own.Count); foreach (var t in own) { N(t.Id); N(placed[Name(t.Of) + "::Instance"]); N(5); S(""); } foreach (var s in set) { N(s.Item2.Id); N(s.Item3.Value); N(s.s.Kind); S(s.s.Name); } foreach (var (id, slot, bits) in first) { N(id); N(slot); N(4); S(bits.ToString()); }
+		L(enters, e => { S(e.Name); N(e.Item2.Id); }); L(named, x => { N(x.Type); N(x.With); N(x.Method); }); N(text.Id); N(wrong.Id); L(forms.Values, f => { N(f.Id); N(f.Kind); N(f.Of[0]); N(f.Of[1]); N(f.Ctor); L(f.Fields, x => { S(x.Name); N(x.Type); N(x.At); }); }); return o.ToArray();
+	}
+
+	/// What `[DefaultValue]` says of the settings the port has no page for: a place on the window, one of several words.
+	List<(int, int, long)> Firsts()
+	{
+		var l = new List<(int, int, long)>(); foreach (var t in types.Where(t => t.Of.GetDefinition() is { } d && d.ParentModule == mod && Chain(t.Of).Any(x => x.Name == "ModConfig")).ToList()) foreach (var m in t.Of.GetDefinition().Members)
+		{
+			var a = m.GetAttributes().FirstOrDefault(a => a.AttributeType.Name == "DefaultValueAttribute"); if (a == null || m is not IField and not IProperty) continue; string key = Name(t.Of) + "::"; if (!t.Fields.TryGetValue(key + m.Name, out var f) && !t.Fields.TryGetValue(key + "<" + m.Name + ">k__BackingField", out f)) continue;
+			long Bits(object v) => v switch { float x => BitConverter.SingleToInt32Bits(x) & 0xffffffffL, double x => BitConverter.DoubleToInt64Bits(x), bool x => x ? 1 : 0, _ => Convert.ToInt64(v) & 0xffffffffL }; var g = a.FixedArguments; if (g.Length == 1 && g[0].Value is { } v and not string) l.Add((t.Id, f.At, Bits(v)));
+			else if (g.Length == 2 && g[1].Value is string s && m.ReturnType.Name == "Vector2") { var n = s.Split(','); for (int i = 0; i < 2; i++) l.Add((t.Id, f.At + i, Bits(float.Parse(n[i], System.Globalization.CultureInfo.InvariantCulture)))); }
+		}
+		return l;
 	}
 
 	// ---- Static variables
+
+	/// What can be made by a `Type` and a list of objects: every class a `typeof` of the mod names.
+	readonly List<(int Type, int With, int Method)> named = new(); readonly HashSet<string> namedSeen = new();
+	void ByName(IType t) { if (t.GetDefinition() is not { Kind: TypeKind.Class, IsAbstract: false } d || d.ParentModule != mod || !namedSeen.Add(Name(t))) return; foreach (var m in t.GetConstructors(m => !m.IsStatic)) if (m.Parameters.All(p => p.Type.IsReferenceType == true)) named.Add((Made(t).Id, m.Parameters.Count, Get(m).Id)); }
 
 	int statics; readonly List<int> staticRefs = new(); readonly Dictionary<string, int> placed = new();
 	int Static(string key, IType t) { if (placed.TryGetValue(key, out int at)) return at; at = placed[key] = statics; staticRefs.AddRange(RefsOf(t).Select(r => r + at)); statics += Slots(t); return at; }
@@ -268,7 +291,7 @@ class Whole
 		var r = body.GetILReader(); var handlers = body.ExceptionRegions; bool fall = true;
 		while (r.RemainingBytes > 0)
 		{
-			int il = r.Offset; if (!fall) { stack.Clear(); depth = 0; if (shapes.TryGetValue(il, out var s0)) foreach (var e in s0) Push(e); foreach (var e in handlers) if (e.HandlerOffset == il && e.Kind == ExceptionRegionKind.Catch) Push(new E { K = 'o', T = c.FindType(KnownTypeCode.Object) }); } words[il] = code.Count; foreach (var e in handlers) if (e.HandlerOffset == il && e.Kind == ExceptionRegionKind.Catch) W(Op.CATCH); fall = true;
+			int il = r.Offset; if (!fall) { stack.Clear(); depth = 0; if (shapes.TryGetValue(il, out var s0)) foreach (var e in s0) Push(e); foreach (var e in handlers) if (e.HandlerOffset == il && e.Kind is ExceptionRegionKind.Catch or ExceptionRegionKind.Filter || e.Kind == ExceptionRegionKind.Filter && e.FilterOffset == il) Push(new E { K = 'o', T = c.FindType(KnownTypeCode.Object) }); } words[il] = code.Count; foreach (var e in handlers) if (e.HandlerOffset == il && e.Kind is ExceptionRegionKind.Catch or ExceptionRegionKind.Filter && e.HandlerOffset == il || e.Kind == ExceptionRegionKind.Filter && e.FilterOffset == il) W(Op.CATCH); fall = true;
 			var o = ILParser.DecodeOpCode(ref r); int Index1() => o.ToString().EndsWith("_s") ? r.ReadByte() : r.ReadUInt16();
 			switch (o)
 			{
@@ -325,7 +348,8 @@ class Whole
 				case ILOpCode.Unbox_any: { var t = TypeAt(r.ReadInt32()); Pop(); if (!IsValue(t)) W(Op.CAST, CastTo(t)); else if (Name(t).StartsWith("System.Nullable`1")) W(Op.UNBOXN, Slots(t.TypeArguments[0])); else { Made(t); W(Op.CAST, CastTo(t)); W(Op.LDF, 0); X(Slots(t)); } PushT(t); break; } case ILOpCode.Unbox: { var t = TypeAt(r.ReadInt32()); Pop(); Made(t); W(Op.CAST, CastTo(t)); PushT(new ByReferenceType(t)); break; }
 				case ILOpCode.Isinst or ILOpCode.Castclass: { var t = TypeAt(r.ReadInt32()); Pop(); var to = Name(t).StartsWith("System.Nullable`1") ? t.TypeArguments[0] : t; W(o == ILOpCode.Isinst ? Op.ISINST : Op.CAST, CastTo(to)); PushT(IsValue(t) ? c.FindType(KnownTypeCode.Object) : t); break; }
 				case ILOpCode.Ldftn: { var t = Find(module.ResolveMethod(MetadataTokens.EntityHandle(r.ReadInt32()), context).Specialize(sub)) ?? throw new NotKnown("a function that is not known"); W(Op.C32); X(Get(t).Id); PushT(c.FindType(KnownTypeCode.IntPtr)); break; } case ILOpCode.Ldvirtftn: { var t = Find(module.ResolveMethod(MetadataTokens.EntityHandle(r.ReadInt32()), context).Specialize(sub)) ?? throw new NotKnown("a function that is not known"); Pop(); W(Op.LDVF, Asked(t).Id); PushT(c.FindType(KnownTypeCode.IntPtr)); break; }
-				case ILOpCode.Ldtoken: { var token = MetadataTokens.EntityHandle(r.ReadInt32()); var e = token.Kind == HandleKind.FieldDefinition ? module.ResolveEntity(token, context) as IField : null; if (e != null) { lastField = e; W(Op.C32); X(0); } else { W(Op.C32); X(Made(Real(module.ResolveType(token, context))).Id); } Push(new E { K = 's', T = c.FindType(KnownTypeCode.Object) }); break; }
+				case ILOpCode.Ldtoken: { var token = MetadataTokens.EntityHandle(r.ReadInt32()); var e = token.Kind == HandleKind.FieldDefinition ? module.ResolveEntity(token, context) as IField : null; if (e != null) { lastField = e; W(Op.C32); X(0); } else { var tt = Real(module.ResolveType(token, context)); W(Op.C32); X(Made(tt).Id); ByName(tt); } Push(new E { K = 's', T = c.FindType(KnownTypeCode.Object) }); break; }
+				case ILOpCode.Endfilter: { Pop(); int n = 0; while (!(handlers[n].Kind == ExceptionRegionKind.Filter && handlers[n].FilterOffset < il && handlers[n].HandlerOffset == r.Offset)) n++; W(Op.FILTER, n); fall = false; break; }
 				default: throw new NotKnown("the step " + o);
 			}
 		}
@@ -335,7 +359,7 @@ class Whole
 		// The last argument may be a number of the other size.
 		void Fill(IMethod t) { if (t.Parameters.Count > 0) As(Map(t.Parameters[^1].Type)); }
 		words[body.GetILReader().Length] = code.Count; foreach (var (w, to) in fix) code[w] = tables.Contains(w) ? (uint)words[to] : code[w] & 255 | (uint)words[to] << 8;
-		foreach (var e in handlers) { if (e.Kind == ExceptionRegionKind.Filter) throw new NotKnown("a catch that looks first"); int set = e.Kind == ExceptionRegionKind.Catch ? CastTo(TypeAt(MetadataTokens.GetToken(e.CatchType))) : 0; g.Eh.Add(new[] { e.Kind == ExceptionRegionKind.Catch ? 0u : e.Kind == ExceptionRegionKind.Fault ? 2u : 1u, (uint)words[e.TryOffset], (uint)words[e.TryOffset + e.TryLength], (uint)words[e.HandlerOffset], (uint)set }); }
+		foreach (var e in handlers) { if (e.Kind == ExceptionRegionKind.Filter) { g.Eh.Add(new[] { 3u, (uint)words[e.TryOffset], (uint)words[e.TryOffset + e.TryLength], (uint)words[e.FilterOffset], (uint)words[e.HandlerOffset] }); continue; } int set = e.Kind == ExceptionRegionKind.Catch ? CastTo(TypeAt(MetadataTokens.GetToken(e.CatchType))) : 0; g.Eh.Add(new[] { e.Kind == ExceptionRegionKind.Catch ? 0u : e.Kind == ExceptionRegionKind.Fault ? 2u : 1u, (uint)words[e.TryOffset], (uint)words[e.TryOffset + e.TryLength], (uint)words[e.HandlerOffset], (uint)set }); }
 		g.Locals = at - g.Args; g.Most = most + 8;
 	}
 	IType lostType, stackElem; int arrayCount;

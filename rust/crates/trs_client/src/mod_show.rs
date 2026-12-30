@@ -36,6 +36,9 @@ pub struct ModShow {
     letters: bool,
     /// The pointer is on something of a mod: the wheel is for it.
     over: bool,
+    /// Held down: the middle button, alt, control.
+    middle: bool,
+    others: [bool; 2],
 }
 
 /// What the window has for the pictures of items.
@@ -46,7 +49,7 @@ pub struct Slots<'a> {
 /// `Up`, `Down` and the others as the letters of `typed`.
 fn control(keycode: i32) -> Option<char> {
     Some(match keycode {
-        8 | 13 | 27 | 127 => keycode as u8 as char,
+        8 | 9 | 13 | 27 | 127 => keycode as u8 as char,
         0x4000_0050 => '\u{11}',
         0x4000_004F => '\u{12}',
         0x4000_0052 => '\u{13}',
@@ -112,10 +115,13 @@ impl ModShow {
         self.over
     }
     /// What the game must know of the wheel and of what was typed.
-    pub fn typed(&self, events: &[Event]) -> Option<Vec<u8>> {
+    pub fn typed(&mut self, events: &[Event]) -> Option<Vec<u8>> {
         let (mut t, mut wheel) = (String::new(), 0.0);
         for e in events {
             match e {
+                Event::MouseButton { button: trs_platform::MouseButton::Middle, pressed, .. } => self.middle = *pressed,
+                Event::Key { keycode, pressed, .. } if matches!(*keycode as i32, 0x4000_00E2 | 0x4000_00E6) => self.others[0] = *pressed,
+                Event::Key { keycode, pressed, .. } if matches!(*keycode as i32, 0x4000_00E0 | 0x4000_00E4) => self.others[1] = *pressed,
                 Event::Text { utf8 } if self.now.writing => t.push_str(utf8),
                 Event::Key { keycode, pressed: true, .. } if self.now.writing => t.extend(control(*keycode as i32)),
                 Event::MouseWheel { dy, .. } if self.over => wheel += dy * 120.0,
@@ -139,7 +145,7 @@ impl ModShow {
     }
 
     /// The window's size and the pointer in its own points, for mods that draw on it; when something of it is new.
-    pub fn view(&mut self, screen: &HudScreen, ui_scale: f32, shift: bool, fonts: Option<&TextFonts>) -> Option<Vec<u8>> {
+    pub fn view(&mut self, screen: &HudScreen, ui_scale: f32, shift: bool, hovered: Option<&terraria_rs::item_record::ItemRecord>, fonts: Option<&TextFonts>) -> Option<Vec<u8>> {
         if modded::all().1.pictures.is_empty() {
             return None;
         }
@@ -159,7 +165,10 @@ impl ModShow {
             }));
         }
         let mut f = vec![0u8; crate::town_client::ACTION_BYTES];
-        (f[0], f[1], f[2]) = (crate::town_client::ACTION_KIND, 13, screen.mouse_left as u8 | (screen.mouse_right as u8) << 1 | (shift as u8) << 2);
+        (f[0], f[1], f[2]) = (crate::town_client::ACTION_KIND, 13, screen.mouse_left as u8 | (screen.mouse_right as u8) << 1 | (shift as u8) << 2 | (self.others[0] as u8) << 3 | (self.others[1] as u8) << 4 | (self.middle as u8) << 5);
+        for (n, v) in hovered.map_or([0; 3], |r| [r.type_, r.stack, r.prefix as i32]).into_iter().enumerate() {
+            f[24 + 4 * n..28 + 4 * n].copy_from_slice(&v.to_le_bytes());
+        }
         for (n, v) in [screen.width, screen.height, ui_scale.to_bits() as i32, screen.mouse[0], screen.mouse[1]].into_iter().enumerate() {
             f[4 + 4 * n..8 + 4 * n].copy_from_slice(&v.to_le_bytes());
         }

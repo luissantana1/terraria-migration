@@ -164,6 +164,10 @@ extern "C" {
     fn text_keep(player: i32, name: *const u8, len: i32, from: *const u8, count: i32);
     fn about_kind(how: i32, kind: i32) -> i32;
     fn draw_sprite(place: i32, name: *const u8, len: i32, with: *const f32, color: i32, flip: i32);
+    #[link_name = "facts"]
+    fn facts_into(name: *const u8, len: i32, n: i32, to: *mut i32, most: i32) -> i32;
+    #[link_name = "text_of"]
+    fn text_into(key: *const u8, len: i32, to: *mut u8, most: i32) -> i32;
     #[link_name = "light_at"]
     fn light_there(x: i32, y: i32) -> i32;
     #[link_name = "text_size"]
@@ -613,7 +617,11 @@ pub fn hint(text: &str) {
 }
 /// What vanilla says about an item, at the pointer.
 pub fn hint_of_item(kind: i32, stack: i32) {
-    unsafe { at_pointer(kind, stack, "".as_ptr(), 0) }
+    hint_of_item_with(kind, stack, "")
+}
+/// The same with more lines under those of the item.
+pub fn hint_of_item_with(kind: i32, stack: i32, more: &str) {
+    unsafe { at_pointer(kind, stack, more.as_ptr(), more.len() as i32) }
 }
 /// How large a picture is, in its own points.
 pub fn size_of_picture(name: &str) -> (i32, i32) {
@@ -652,6 +660,32 @@ pub fn value_of(item: i32) -> i32 {
 }
 pub fn most_of(item: i32) -> i32 {
     unsafe { about_kind(3, item) }.max(1)
+}
+/// What the game knows, as a list of whole numbers: `facts("recipe", 12)`. The names and what each list holds stand in `trs_game/src/mods/facts.rs`; the
+/// ones a mod mostly wants: `counts`, `item`, `npc`, `recipe`, `group`, `drops`, `near`, `available`, `hover`, `list:Main.tileSolid`, `held:inventory`.
+pub fn facts(name: &str, n: i32) -> Vec<i32> {
+    // Some lists change something or take long: they are asked for once, with room enough for nearly all.
+    let mut all = vec![0; 20_000];
+    let many = unsafe { facts_into(name.as_ptr(), name.len() as i32, n, all.as_mut_ptr(), all.len() as i32) } as usize;
+    let more = many > all.len();
+    all.resize(many, 0);
+    if more {
+        unsafe { facts_into(name.as_ptr(), name.len() as i32, n, all.as_mut_ptr(), all.len() as i32) };
+    }
+    all.shrink_to_fit();
+    all
+}
+/// A text of the game by its key (`LegacyInterface.22`), in the language of the one who plays.
+pub fn game_text(key: &str) -> Option<String> {
+    let mut b = vec![0u8; 512];
+    let n = unsafe { text_into(key.as_ptr(), key.len() as i32, b.as_mut_ptr(), b.len() as i32) };
+    let n = usize::try_from(n).ok()?;
+    if n > b.len() {
+        b.resize(n, 0);
+        unsafe { text_into(key.as_ptr(), key.len() as i32, b.as_mut_ptr(), b.len() as i32) };
+    }
+    b.truncate(n);
+    Some(String::from_utf8_lossy(&b).into_owned())
 }
 /// The light at a tile on the window (red, green, blue, 255), for what is drawn in the world.
 pub fn light_at(x: i32, y: i32) -> [u8; 4] {

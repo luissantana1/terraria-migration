@@ -18,6 +18,18 @@ pub struct Texture {
     pub rgba: Vec<u8>,
 }
 
+/// Only its width and height, of an .xnb or a PNG.
+pub fn size_of_file(file: &[u8]) -> Option<[i32; 2]> {
+    if file.starts_with(b"\x89PNG") {
+        let n = |at: usize| Some(i32::from_be_bytes(file.get(at..at + 4)?.try_into().ok()?));
+        return Some([n(16)?, n(20)?]);
+    }
+    let x = Xnb::parse(file).ok()?;
+    let (_, mut r) = x.primary().ok().filter(|p| p.0 == "Texture2DReader")?;
+    let _format = r.i32().ok()?;
+    Some([r.u32().ok()? as i32, r.u32().ok()? as i32])
+}
+
 impl Texture {
     /// A mod's picture may be a PNG instead.
     pub fn from_xnb(file: &[u8]) -> Result<Self, AssetError> {

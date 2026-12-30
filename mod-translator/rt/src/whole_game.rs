@@ -21,6 +21,21 @@ fn i(v: i32) -> u64 { v as u32 as u64 }
 fn t(v: &mut Vm, s: &str) -> u64 { v.text_of(s) }
 fn text_or_none(v: &mut Vm, s: Option<&str>) -> u64 { s.map_or(0, |s| v.text_of(s)) }
 
+/// The parts of the mod's settings the player does not set on a page of ours: the mod keeps them itself.
+fn own_places(v: &Vm, ty: u32) -> Vec<usize> { v.numbers_in(ty).into_iter().filter(|n| !v.settings.iter().any(|s| s.kind < 4 && s.ty == ty && s.slot == *n)).collect() }
+/// They come back when the character does.
+pub fn player_enter(p: i32) {
+    if p == of_world(world::ME) as i32 { MOD.with_borrow_mut(|m| if let Some(m) = m { for n in 0..m.configs.len() {
+        let (o, ty) = (m.configs[n].0, m.configs[n].1); let t = kept_text(Player(p), &format!("config_{}", snake(&m.vm.types[ty as usize].name))); if t.is_empty() { continue } let own = own_places(&m.vm, ty);
+        for x in t.split(' ') {
+            // What the mod has changed itself counts until the player sets it on our page again.
+            let mut p = x.split(':'); let (Some(n), Some(x), then) = (p.next().and_then(|n| n.parse::<usize>().ok()), p.next().and_then(|x| x.parse::<u64>().ok()), p.next().unwrap_or("")) else { continue };
+            if own.contains(&n) || m.vm.settings.iter().any(|s| s.kind < 4 && s.ty == ty && s.slot == n && Ok(set_to(&s.name)) == then.parse()) { m.vm.slots_mut(o)[n] = x; }
+        } call(m, "Changed", &[o]);
+    } }); }
+    enter("Enter", &[p]);
+}
+
 /// As .NET writes it: the shortest that is read back as the same; large and small ones with an `E`.
 fn number(x: f64, single: bool) -> String {
     if x.is_nan() { return "NaN".into() } if x.is_infinite() { return if x > 0.0 { "∞" } else { "-∞" }.into() } if x == 0.0 { return "0".into() }
@@ -42,8 +57,8 @@ fn field(what: i32, name: &str) -> Option<i32> { let all = match what { what::NP
 macro_rules! named { ($n:ident $m:ident: $($f:ident)*) => { const $n: &[(&str, i32)] = &[$((stringify!($f), $m::$f)),*]; }; }
 named! { NPC npc: X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE KIND DAMAGE DEF_DAMAGE }
 named! { ITEM item: X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE KIND STACK }
-named! { PLAYER player: X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE LUCK LIFE LIFE_MAX MANA DEAD ZONE_BEACH ZONE_CORRUPT ZONE_CRIMSON ZONE_DESERT ZONE_DUNGEON ZONE_GLOWSHROOM ZONE_GRAVEYARD ZONE_HALLOW ZONE_JUNGLE ZONE_LIHZHARD_TEMPLE ZONE_METEOR ZONE_OVERWORLD_HEIGHT ZONE_SHIMMER ZONE_SKY_HEIGHT ZONE_SNOW ZONE_TOWER_NEBULA ZONE_TOWER_SOLAR ZONE_TOWER_STARDUST ZONE_TOWER_VORTEX ZONE_UNDERWORLD_HEIGHT }
-named! { WORLD world: HARD_MODE HEIGHT SURFACE ROCK SIDE ME VIEW_WIDTH VIEW_HEIGHT VIEW_SCALE POINTER_X POINTER_Y POINTER_LEFT POINTER_RIGHT WHEEL PLAYER_INVENTORY SHOW_ITEM_TEXT DOWNED_SLIME_KING DOWNED_BOSS1 DOWNED_BOSS2 DOWNED_BOSS3 DOWNED_QUEEN_BEE DOWNED_MECH_BOSS_ANY DOWNED_PLANT_BOSS DOWNED_GOLEM_BOSS DOWNED_ANCIENT_CULTIST DOWNED_MOONLORD }
+named! { PLAYER player: X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE LUCK SELECTED_ITEM ITEM_ANIMATION ITEM_TIME TEAM LIFE LIFE_MAX MANA DEAD ZONE_BEACH ZONE_CORRUPT ZONE_CRIMSON ZONE_DESERT ZONE_DUNGEON ZONE_GLOWSHROOM ZONE_GRAVEYARD ZONE_HALLOW ZONE_JUNGLE ZONE_LIHZHARD_TEMPLE ZONE_METEOR ZONE_OVERWORLD_HEIGHT ZONE_SHIMMER ZONE_SKY_HEIGHT ZONE_SNOW ZONE_TOWER_NEBULA ZONE_TOWER_SOLAR ZONE_TOWER_STARDUST ZONE_TOWER_VORTEX ZONE_UNDERWORLD_HEIGHT }
+named! { WORLD world: HARD_MODE WIDTH HEIGHT SCREEN_X SCREEN_Y CRIMSON SHIFT ALT CONTROL POINTER_MIDDLE ESS_SCALE DISCO_R DISCO_G DISCO_B GAME_MODE MOUSE_TEXT_COLOR NPC_SHOP SURFACE ROCK SIDE ME VIEW_WIDTH VIEW_HEIGHT VIEW_SCALE POINTER_X POINTER_Y POINTER_LEFT POINTER_RIGHT WHEEL PLAYER_INVENTORY SHOW_ITEM_TEXT DOWNED_SLIME_KING DOWNED_BOSS1 DOWNED_BOSS2 DOWNED_BOSS3 DOWNED_QUEEN_BEE DOWNED_MECH_BOSS_ANY DOWNED_PLANT_BOSS DOWNED_GOLEM_BOSS DOWNED_ANCIENT_CULTIST DOWNED_MOONLORD }
 
 /// XNA's colors are multiplied with their alpha; the port's boxes and letters want them as they are.
 fn plain(c: u64) -> [u8; 4] { let [a, r, g, b] = [c >> 24, c, c >> 8, c >> 16].map(|x| x as u8 as u32); let up = |x: u32| if a == 0 { 0 } else { ((x * 255 + a / 2) / a).min(255) as u8 }; [up(r), up(g), up(b), a as u8] }
@@ -56,6 +71,20 @@ fn snake(s: &str) -> String {
 }
 fn within<'a, T>(all: &'a [(&'static str, T)], path: &str) -> Option<&'a T> { let own = path.strip_prefix(about().name).and_then(|p| p.strip_prefix('/')); all.iter().find(|x| x.0 == path || Some(x.0) == own).map(|x| &x.1) }
 
+fn hash_of(k: &[u16]) -> u32 { k.iter().fold(5381u32, |h, c| h.wrapping_mul(33) ^ *c as u32) }
+/// Where a key stands in the kit's `Dict` (its `first`, `next`, `hashes` and `keys`), -1 when it is not there: a whole number is its own hash.
+fn find_in(v: &mut Vm, s: usize, text: Option<Vec<u16>>) -> u64 {
+    let whole = text.as_ref().map_or(v.i(s + 4) as u32, |k| hash_of(k)); let h = whole & 0x7fff_ffff; let [first, next, hashes, keys] = [0, 1, 2, 3].map(|n| v.slots(v.a(s + n))); if first.is_empty() { return i(-1) }
+    let mut at = first[h as usize & (first.len() - 1)] as i32 - 1;
+    while at >= 0 { let n = at as usize; if hashes[n] as u32 == h && match &text { None => keys[n] as u32 == whole, Some(k) => keys[n] != 0 && v.letters(keys[n]) == &k[..] } { break } at = next[n] as i32; } i(at)
+}
+/// `UIElement.Recalculate` for one part: from its sizes in the order `kit/Vanilla.cs` has them, the box with its margin, the box, and what is inside.
+fn lay(r: &[u64], [x, y, wide, high]: [f32; 4]) -> [f32; 12] {
+    let f = |n: usize| f32::from_bits(r[n] as u32); let of = |n: usize, all: f32| f(2 * n) + f(2 * n + 1) * all; let within = |v: f32, least: f32, most: f32| { let v = if v > most { most } else { v }; if v < least { least } else { v } };
+    let (w, h) = (within(of(2, wide), of(6, wide), of(4, wide)) + f(21) + f(22), within(of(3, high), of(7, high), of(5, high)) + f(20) + f(23)); let (ha, va) = (f(24), f(25));
+    let o = [x + of(1, wide) + wide * ha - w * ha, y + of(0, high) + high * va - h * va, w, h]; let less = |s: [f32; 4], n: usize| [s[0] + f(n + 1), s[1] + f(n), s[2] - f(n + 1) - f(n + 2), s[3] - f(n) - f(n + 3)];
+    let own = less(o, 20); let inner = less(own, 16); let mut l = [0.0; 12]; l[..4].copy_from_slice(&o); l[4..8].copy_from_slice(&own); l[8..].copy_from_slice(&inner); l
+}
 /// The function of this name, given its arguments from the slot `s` on.
 fn find(name: &str) -> Option<Native> {
     macro_rules! all { ($($n:literal |$v:ident, $s:ident| $e:expr;)*) => { match name { $($n => { fn it($v: &mut Vm, $s: usize) -> u64 { let _ = &$v; let _ = $s; $e } Some(it as Native) })* _ => None } }; }
@@ -83,6 +112,16 @@ fn find(name: &str) -> Option<Native> {
         "N.SetField" |v, s| { let (on, n, x) = (v.a(s), v.i(s + 1) as usize, v.a(s + 2)); let ty = v.type_of(on); let (of, at) = { let y = &v.shapes[&ty].fields[n]; (y.1, y.2) }; slots_into(v, on, at, of, x); 0 }; "N.SetAt" |v, s| { let (on, n, x) = (v.a(s), v.i(s + 1) as usize, v.a(s + 2)); let ty = v.type_of(on); let of = v.shapes[&ty].of[0]; slots_into(v, on, n, of, x); 0 };
         "N.New" |v, s| { let ty = v.a(s) as u32; let (kind, c) = { let x = &v.shapes[&ty]; (x.kind, x.ctor) }; if kind == 8 { let n = v.i(s + 1) as usize * v.types[ty as usize].size.max(1); return v.array(ty, vec![0; n]) } let o = v.new_of(ty); if c > 0 { if let Err(e) = v.call(c - 1, &[o]) { return v.fails_with(e) } } o };
 
+        "N.Find" |v, s| find_in(v, s, None); "N.FindText" |v, s| { let k: Vec<u16> = v.letters(v.a(s + 4)).to_vec(); find_in(v, s, Some(k)) };
+        "G.Meet" |v, s| { let f = |n: usize| v.f(s + n); b(f(0) < f(4) + f(6) && f(1) < f(5) + f(7) && f(0) + f(2) > f(4) && f(1) + f(3) > f(5)) };
+        "G.Lay" |v, s| { let room = [v.f(s + 2), v.f(s + 3), v.f(s + 4), v.f(s + 5)]; let Some(l) = v.row(v.a(s), 26).map(|r| lay(r, room)) else { return v.fails("a part of a window that is null") }; if let Some(to) = v.row_mut(v.a(s + 1), 12) { to.iter_mut().zip(l).for_each(|(to, x)| *to = x.to_bits() as u64) } 0 };
+        "N.Again" |v, s| { let o = v.a(s); v.again(o) }; "N.FromBits" |v, s| d(f32::from_bits(v.a(s) as u32) as f64);
+        "N.Create" |v, s| { let ty = v.a(s) as u32; let with = v.slots(v.a(s + 1)).to_vec(); let Some(c) = v.ctors.iter().find(|c| c.0 == ty && c.1 as usize == with.len()).map(|c| c.2) else { return v.fails("this class cannot be made by its name") }; let o = v.new_of(ty); let mut all = vec![o]; all.extend(with); match v.call(c, &all) { Ok(_) => o, Err(e) => v.fails_with(e) } };
+
+        "G.Facts" |v, s| { let x = facts(&v.t(s), v.i(s + 1)); let Some(ty) = v.types.iter().position(|t| t.name == "System.Int32[]") else { return v.fails("no lists of numbers") }; v.array(ty as u32, x.into_iter().map(i).collect()) }; "G.Snake" |v, s| { let x = snake(&v.t(s)); t(v, &x) }; "G.GameText" |v, s| { let k = v.t(s); let k = match k.strip_prefix("key:").and_then(|k| k.split_once(':')) { Some((m, n)) => format!("key:{}:{}", snake(m), snake(n)), None => k }; let x = game_text(&k); text_or_none(v, x.as_deref()) }; "G.Key" |v, s| { let x = name_of(v.i(s), v.i(s + 1), true); t(v, &x) }; "G.Tile" |v, s| i(tile_at(v.i(s), v.i(s + 1)));
+        "G.Note" |v, s| { hint_of_item_with(v.i(s), v.i(s + 1), &v.t(s + 2)); 0 }; "G.IconOf" |v, s| { item_icon((v.f(s), v.f(s + 1)), v.f(s + 2), v.f(s + 3), multiplied(v.a(s + 4)), v.i(s + 5), v.i(s + 6)); 0 };
+        "G.Part" |v, s| { let n = v.t(s); let p = |k: usize| v.f(s + k); sprite((place::TOP_LEFT, p(1), p(2)), &n, [p(3), p(4), p(5), p(6)], multiplied(v.a(s + 9)), p(10), (p(11), p(12)), (p(7), p(8)), v.i(s + 13)); 0 };
+        "G.KeepSettings" |v, s| { let o = v.a(s); if o == 0 { return 0 } let ty = v.type_of(o); let mut x: Vec<String> = own_places(v, ty).into_iter().map(|n| format!("{n}:{}:", v.slots(o)[n])).collect(); x.extend(v.settings.iter().filter(|s| s.kind < 4 && s.ty == ty).map(|s| format!("{}:{}:{}", s.slot, v.slots(o)[s.slot], set_to(&s.name)))); keep_text(Player(of_world(world::ME) as i32), &format!("config_{}", snake(&v.types[ty as usize].name)), &x.join(" ")); 0 };
         "G.Field" |v, s| { let n = v.t(s + 1); match field(v.i(s), &n) { Some(x) => i(x), None => v.fails(&format!("the port has no value {n}")) } }; "G.Get" |v, s| f(match v.i(s) { what::NPC => Npc(v.i(s + 1)).get(v.i(s + 2)), what::PLAYER => Player(v.i(s + 1)).get(v.i(s + 2)), what::ITEM => Item(v.i(s + 1)).get(v.i(s + 2)), _ => of_world(v.i(s + 2)) });
         "G.Set" |v, s| { let (n, x) = (v.i(s + 2), v.d(s + 3) as f32); match v.i(s) { what::NPC => Npc(v.i(s + 1)).set(n, x), what::PLAYER => Player(v.i(s + 1)).set(n, x), what::ITEM => Item(v.i(s + 1)).set(n, x), _ => {} } 0 }; "G.Below" |v, s| i(random_below(v.i(s).max(1)));
         "G.Number" |v, s| i(number_of(v.i(s), &v.t(s + 1))); "G.Name" |v, s| { let x = name_of(v.i(s), v.i(s + 1), false); t(v, &x) }; "G.Stars" |v, s| i(stars_of(v.i(s)).unwrap_or(0)); "G.Rarity" |v, s| i(rarity_of(v.i(s)).unwrap_or(0)); "G.Value" |v, s| i(value_of(v.i(s))); "G.Most" |v, s| i(most_of(v.i(s))); "G.IsSo" |v, s| b(is_so(&v.t(s), v.i(s + 1)));
@@ -104,7 +143,12 @@ fn find(name: &str) -> Option<Native> {
 // ---- What the mod's `lib.rs` calls
 
 /// A call of a method of `Host`. What was thrown is said, each only once, and ends this one call; the program goes on.
-fn call(m: &mut Mod, name: &str, args: &[u64]) -> u64 { match m.vm.enter(name, args) { Ok(v) => v, Err(e) => { let w = format!("MISTAKE: {name}: {} ({})", m.vm.said(&e), m.vm.trace); if m.said.len() < 40 && !m.said.contains(&w) { tell(&w); m.said.push(w); } 0 } } }
+/// Every 100 ticks what the mod was busy with.
+#[cfg(feature = "profile")]
+fn busy(m: &mut Mod, name: &str) { thread_local!(static N: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }); if name == "Draw" { N.set(N.get() + 1); if N.get() % 100 == 0 { for l in m.vm.most() { tell(&format!("BUSY {l}")); } } } m.vm.rest(); }
+#[cfg(not(feature = "profile"))]
+fn busy(_: &mut Mod, _: &str) {}
+fn call(m: &mut Mod, name: &str, args: &[u64]) -> u64 { busy(m, name); match m.vm.enter(name, args) { Ok(v) => v, Err(e) => { let w = format!("MISTAKE: {name}: {} ({})", m.vm.said(&e), m.vm.trace); if m.said.len() < 40 && !m.said.contains(&w) { tell(&w); m.said.push(w); } 0 } } }
 pub fn enter(name: &str, args: &[i32]) -> i32 { MOD.with_borrow_mut(|m| m.as_mut().map_or(0, |m| { let a: Vec<u64> = args.iter().map(|x| i(*x)).collect(); call(m, name, &a) as i32 })) }
 pub fn start(program: &[u8], about: &'static About) {
     if MOD.with_borrow(|m| m.is_some()) { return } ABOUT.set(Some(about)); let mut m = Mod { vm: Vm::read(program, find), configs: vec![], said: vec![] };
@@ -112,12 +156,14 @@ pub fn start(program: &[u8], about: &'static About) {
         let kind = m.vm.makes[n].kind.clone(); let (of, name) = kind.split_once(':').unwrap_or((&kind, "")); let o = match m.vm.make(n) { Ok(o) => o, Err(e) => panic!("{kind}: {} ({})", m.vm.said(&e), m.vm.trace) }; if of == "ModConfig" { m.configs.push((o, m.vm.makes[n].ty, vec![])); }
         let (of, name) = (m.vm.text_of(of), m.vm.text_of(name)); call(&mut m, "Add", &[o, of, name]);
     }
+    for n in 0..m.configs.len() { let (o, ty) = (m.configs[n].0, m.configs[n].1); let all: Vec<_> = m.vm.settings.iter().filter(|s| s.ty == ty && s.kind == 4).map(|s| (s.slot, s.name.parse::<i64>().unwrap_or(0) as u64)).collect(); for (at, x) in all { m.vm.slots_mut(o)[at] = x; } }
+    for n in 0..m.configs.len() { let (o, ty) = (m.configs[n].0, m.configs[n].1); if let Some(at) = m.vm.settings.iter().find(|s| s.ty == ty && s.kind == 5).map(|s| s.slot) { m.vm.set_static(at, o); } }
     set(&mut m); call(&mut m, "Start", &[]); MOD.with_borrow_mut(|to| *to = Some(m));
 }
 /// What the player has set; the mod is told when something has changed.
 fn set(m: &mut Mod) {
     for n in 0..m.configs.len() {
-        let (o, ty) = (m.configs[n].0, m.configs[n].1); let mut now = vec![]; let mut all = vec![]; for s in m.vm.settings.iter().filter(|s| s.ty == ty) { let v = set_to(&s.name); now.push(v); all.push((s.slot, match s.kind { 0 => f(v), 3 => d(v as f64), 2 => b(v != 0.0), _ => i(v as i32) })); }
+        let (o, ty) = (m.configs[n].0, m.configs[n].1); let mut now = vec![]; let mut all = vec![]; for s in m.vm.settings.iter().filter(|s| s.ty == ty && s.kind < 4) { let v = set_to(&s.name); now.push(v); all.push((s.slot, match s.kind { 0 => f(v), 3 => d(v as f64), 2 => b(v != 0.0), _ => i(v as i32) })); }
         if now == m.configs[n].2 && !now.is_empty() { continue } let first = m.configs[n].2.is_empty(); if now.is_empty() && !first { continue } for (at, v) in all { m.vm.slots_mut(o)[at] = v; } m.configs[n].2 = if now.is_empty() { vec![0.0] } else { now }; call(m, "Changed", &[o]);
     }
 }

@@ -342,6 +342,15 @@ static FONTS: std::sync::OnceLock<MeasureIn> = std::sync::OnceLock::new();
 pub fn set_fonts(m: MeasureIn) {
     let _ = FONTS.set(m);
 }
+/// How large one of vanilla's pictures is, by its key; the window has them.
+type SizeOf = Box<dyn Fn(&str) -> Option<[i32; 2]> + Send + Sync>;
+static SIZES: std::sync::OnceLock<SizeOf> = std::sync::OnceLock::new();
+pub fn set_sizes(m: SizeOf) {
+    let _ = SIZES.set(m);
+}
+pub fn size_of_picture(key: &str) -> Option<[i32; 2]> {
+    SIZES.get()?(key)
+}
 pub fn size_in_font(font: u8, t: &str) -> [f32; 2] {
     FONTS.get().map_or([t.chars().count() as f32 * 10.0, 28.0], |m| m(font, t))
 }

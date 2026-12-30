@@ -13,6 +13,8 @@ mod blows;
 mod uses;
 pub mod check;
 pub mod content;
+#[cfg(feature = "wasm")]
+pub mod facts;
 pub mod fields;
 pub mod gear;
 pub mod hooks;
@@ -130,6 +132,10 @@ pub fn start(g: &Game) {
     let lists = [&s.swords_hammers_axes_picks, &s.spears_maces_chainsaws_drills_punch_cannon, &s.guns_bows, &s.magic, &s.summon, &s.boomerangs_chakrams, &s.items_that_can_have_legendary2, &g.item_id_sets.can_get_prefixes];
     for (id, i) in g.mods.loaded.items() {
         lists.iter().map(|l| l.get()).for_each(|l| l.at(id as usize).set(l.at(i.like as usize).get()));
+    }
+    // The game's letters are read at the first question about them, which takes about a second: not out of the time a mod's step has.
+    if g.mods.loaded.mods.iter().any(|m| m.code.is_some()) {
+        terraria_rs::item::modded::size_of_text("a");
     }
     let mut all = vec![];
     for m in &g.mods.loaded.mods {
