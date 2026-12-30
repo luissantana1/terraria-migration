@@ -1020,8 +1020,13 @@ const MISC_IMPORTANT: &[i32] = &[
 
 /// An item of the grid (`ContentSamples.ItemsByType` with the research beside it).
 fn entry(r: &HostResearch, name: &str, lines: &[String], material: bool) -> Option<ItemEntry> {
+    let e = item_entry(r.item as i32, name, lines, material)?;
+    Some(ItemEntry { creative_order: r.order as i32, fully_researched: r.have >= r.needed, ..e })
+}
+
+/// An item as the filters read it, with its name and the lines of its tooltip.
+pub fn item_entry(t: i32, name: &str, lines: &[String], material: bool) -> Option<ItemEntry> {
     use terraria_rs::item::native_lookups::{light_pet, proj_hook, vanity_pet};
-    let t = r.item as i32;
     let i = crate::item_defaults::defaults_for(t)?;
     Some(ItemEntry {
         tooltip_lines: std::iter::once(name.to_string()).chain(lines.iter().cloned()).collect(),
@@ -1048,14 +1053,12 @@ fn entry(r: &HostResearch, name: &str, lines: &[String], material: bool) -> Opti
         vanity_pet: i.buff_type > 0 && vanity_pet(i.buff_type),
         proj_hook: proj_hook(i.shoot),
         misc_important: MISC_IMPORTANT.contains(&t),
-        creative_order: r.order as i32,
-        fully_researched: r.have >= r.needed,
         ..ItemEntry::new(t, name)
     })
 }
 
 /// Whether `node` is `target` or one of its descendants (the hit of a click is the deepest element under the mouse).
-fn within(tree: &ElementTree, node: NodeId, target: NodeId) -> bool {
+pub(crate) fn within(tree: &ElementTree, node: NodeId, target: NodeId) -> bool {
     let mut cur = Some(node);
     while let Some(c) = cur {
         if c == target {

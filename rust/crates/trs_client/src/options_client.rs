@@ -121,6 +121,7 @@ impl Default for OptionsClient {
     fn default() -> Self {
         let settings = MenuSettings {
             auto_save: true,
+            craft_from_nearby_chests: true,
             map_enabled: true,
             show_item_text: true,
             invasion_progress_mode: 2,

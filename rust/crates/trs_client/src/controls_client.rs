@@ -179,6 +179,47 @@ impl Default for ControlsClient {
     }
 }
 
+/// `Lang.InitGlobalSubstitutions`, for what the texts say of the keys (`GenerateRawInputList`: the names with `/` between them, the
+/// mouse's two buttons in words). `[no quick trash, no left shift trash, up and down reversed]` are the settings some of them follow.
+pub fn name_keys(profile: &PlayerInputProfile, texts: &mut trs_lang::LanguageManager, [no_trash, no_shift, reversed]: [bool; 3]) {
+    use trs_lang::Arg;
+    const BINDS: [(&str, &str); 16] = [
+        ("InputTriggerUI_BuildFromInventory", "QuickMount"),
+        ("InputTrigger_QuickEquip", "Grapple"),
+        ("InputTrigger_Grapple", "Grapple"),
+        ("InputTrigger_LockOn", "LockOn"),
+        ("InputTrigger_RadialQuickbar", "HotbarMinus"),
+        ("InputTrigger_RadialHotbar", "HotbarPlus"),
+        ("InputTrigger_SmartCursor", "SmartCursor"),
+        ("InputTrigger_UseOrAttack", "MouseLeft"),
+        ("InputTrigger_Jump", "Jump"),
+        ("InputTrigger_InteractWithTile", "MouseRight"),
+        ("InputTrigger_InteractWithTileUI", "MouseRight"),
+        ("InputTrigger_ToggleOrOpen", "MouseRight"),
+        ("InputTrigger_SmartSelect", "SmartSelect"),
+        ("InputTrigger_Mount", "QuickMount"),
+        ("InputTrigger_Healing", "QuickHeal"),
+        ("InputTrigger_ManaHealing", "QuickMana"),
+    ];
+    let keys = &profile.mode(InInputMode::Keyboard).key_status;
+    let said = |k: &str| texts.get_text_value(k).unwrap_or_default();
+    let list = |bind: &str| {
+        let names = keys.get(bind).map_or(&[][..], |l| &l[..]).iter().map(|k| match k.as_str() {
+            "Mouse1" => said("Controls.LeftClick"),
+            "Mouse2" => said("Controls.RightClick"),
+            k => k.to_string(),
+        });
+        names.collect::<Vec<_>>().join("/")
+    };
+    let mut all: Vec<(&str, Arg)> = BINDS.iter().map(|(n, b)| (*n, Arg::Str(list(b)))).collect();
+    all.push(("InputTrigger_QuickBuff", Arg::Str(list("QuickBuff"))));
+    all.push(("InputTriggerUI_FavoriteItem", Arg::Str("LeftAlt".into())));
+    all.push(("InputTriggerUI_TrashEnabled", Arg::Bool(!no_trash)));
+    all.push(("InputTriggerUI_Trash", Arg::Str(said(if no_shift { "Controls.Control" } else { "Controls.Shift" }))));
+    all.push(("ToggleArmorSetBonusKey", Arg::Str(said(if reversed { "Key.UP" } else { "Key.DOWN" }))));
+    texts.globals.extend(all.into_iter().map(|(n, v)| (n.to_string(), v)));
+}
+
 /// The trs_ui mode as the profile's mode (the same five, in vanilla's order).
 pub fn in_mode(m: InputMode) -> InInputMode {
     match m {

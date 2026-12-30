@@ -168,3 +168,16 @@ accessories were not in those recordings (the recorder wears everything plain); 
 while pieces are swapped, the tooltips, an accessory by right click.
 
 **2026-12-27, found by the user:** a new world's name was `World N`; it is random from the start now, as in vanilla (`UIWorldCreation.SetDefaultOptions`, `AssignRandomWorldName`).
+
+## The crafting window and icons without a text (2026-12-30, found by the user)
+
+The crafting window (`NewCraftingUI`) had no way back to the list: its own hammer button was not drawn, and Escape closed the inventory but left the window open. Built now
+(`trs_client/src/crafting_window.rs`): the panel, the search box, the eleven categories, the two buttons over it, the Guide's slot in it, closing with the inventory, with a chest and with the
+Journey menu. Escape while typing ends only the typing. The search text and the categories are client-kept, part of the window's state.
+
+Texts added: hammer, nearby chests, categories, banners and their button, camera, housing and equipment icons, bestiary, emotes, the super cart's eye, quick stack, sort, life and mana numbers, and why a
+recipe cannot be made. Texts that name a key (`{InputTrigger_...}`) said the braces; they say the keys as set now (`controls_client::name_keys`). Kept in the settings now: classic list, nearby chests, smart stack.
+
+Seen in the arena: opening, category, search, back by the hammer and by Escape, the texts of hammer, chests, category, quick stack, sort, bestiary, emotes, page icons, life. Not seen: the Guide's
+slot, banners, the cart's eye, the missing-requirement line, Journey's position. Left: right click on a crafting station opens the window with its filter in vanilla (needs a new link signal);
+the camera icon opens nothing. No side by side with vanilla.

@@ -234,8 +234,6 @@ pub struct TooltipIn<'a> {
     pub y: i32,
     /// `SettingsEnabled_OpaqueBoxBehindTooltips` (on by default, Main.cs 270).
     pub opaque_box: bool,
-    /// `NewCraftingUI.Visible`: its lines are 8d6 (blocked when set).
-    pub crafting_visible: bool,
     pub shop: &'a ShopIn,
     pub shop_text: &'a ShopText,
 }
@@ -297,9 +295,6 @@ pub fn draw_item_tooltip(
     t: &TooltipIn,
 ) -> Result<TooltipDraw, MouseTextError> {
     add_shop_lines(lines, t.shop, t.shop_text)?;
-    if t.crafting_visible {
-        return Err(MouseTextError::Blocked("the crafting tooltip lines (NewCraftingUI.AddTooltipLines, 8d6)"));
-    }
     if lines.lines.len() > LINE_CAP {
         return Err(MouseTextError::Blocked("more than 30 tooltip lines (the vanilla buffer)"));
     }
@@ -556,7 +551,7 @@ mod tests {
         let mut batch = UiBatch::new();
         batch.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
         let t = text();
-        let tin = TooltipIn { x, y, opaque_box: opaque, crafting_visible: false, shop: s, shop_text: &t };
+        let tin = TooltipIn { x, y, opaque_box: opaque, shop: s, shop_text: &t };
         let d = draw_item_tooltip(&mut batch, &a, &f, lines, &env(), &input(pulse), &tin)?;
         Ok((d, batch))
     }
@@ -641,18 +636,15 @@ mod tests {
     }
 
     #[test]
-    fn crafting_lines_and_too_many_lines_are_blocked() {
-        let mut l = lines_of(&[("abc", LineKind::Plain)]);
+    fn too_many_lines_are_blocked() {
         let s = shop(0, 0);
         let t = text();
         let a = assets();
         let f = fonts(&mut { assets() });
         let mut batch = UiBatch::new();
         batch.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
-        let tin = TooltipIn { x: 0, y: 0, opaque_box: false, crafting_visible: true, shop: &s, shop_text: &t };
-        assert!(matches!(draw_item_tooltip(&mut batch, &a, &f, &mut l, &env(), &input(255), &tin), Err(MouseTextError::Blocked(m)) if m.contains("8d6")));
         let mut many = TooltipLines { lines: (0..31).map(|_| TooltipLine::white("x", LineKind::Plain)).collect() };
-        let tin = TooltipIn { crafting_visible: false, ..tin };
+        let tin = TooltipIn { x: 0, y: 0, opaque_box: false, shop: &s, shop_text: &t };
         assert!(matches!(draw_item_tooltip(&mut batch, &a, &f, &mut many, &env(), &input(255), &tin), Err(MouseTextError::Blocked(m)) if m.contains("30")));
     }
 }

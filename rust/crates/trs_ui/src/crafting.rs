@@ -62,29 +62,33 @@ pub struct CraftingUiState {
     pub hovered_grid: Option<usize>,
     pub hovered_result: bool,
     pub hovered_material: Option<usize>,
+    /// `_recipeListLookup`: every recipe that was available since the last reset, the grid's filters aside.
+    pub known: std::collections::BTreeSet<usize>,
+    /// The bar's `ViewSize` and `MaxViewSize` as the last draw laid them out.
+    pub bar: [f32; 2],
 }
 
 impl CraftingUiState {
-    /// `NewCraftingUI.ResetRecipes` (Visible-independent): the grid empties and the selection goes with it (the next `UpdateContents`
-    /// finds no entry for it); the scroll bar is kept (ResetRecipes does not touch it). Vanilla calls it on a search or filter change and on a guide item change.
+    /// `NewCraftingUI.ResetRecipes` (Visible-independent): the grid empties; the selection stays as long as its recipe can still
+    /// be made (the next `UpdateContents` drops it otherwise); the scroll bar is kept (ResetRecipes does not touch it). Vanilla calls it on a search or filter change and on a guide item change.
     pub fn reset(&mut self) {
         self.seen.clear();
-        self.selected = None;
+        self.known.clear();
         self.hovered_grid = None;
         self.hovered_result = false;
         self.hovered_material = None;
     }
 
     /// `NewCraftingUI.UpdateContents` (lines 672-700): each available recipe, in `Main.availableRecipe` order, joins the grid the first
-    /// time it is seen (no filter in this part: every recipe fits). A selection that is not in the grid is dropped.
-    pub fn note_available(&mut self, available: &[usize]) {
+    /// time it is seen, when it `fits` the search and the category. A selection that is not known is dropped.
+    pub fn note_available(&mut self, available: &[usize], fits: &dyn Fn(usize) -> bool) {
         for &r in available {
-            if !self.seen.contains(&r) {
+            if self.known.insert(r) && fits(r) {
                 self.seen.push(r);
             }
         }
         if let Some(s) = self.selected {
-            if !self.seen.contains(&s) {
+            if !self.known.contains(&s) {
                 self.selected = None;
             }
         }
@@ -196,6 +200,10 @@ pub struct CraftingPanelInput<'a> {
     /// The environment of the local player (for the missing-conditions list of an unavailable recipe).
     pub env: &'a Environment,
     pub record: &'a dyn Fn(i32, i32) -> Result<ItemRecord, SlotDrawError>,
+    /// `FitsFilter`: whether the recipe passes the search and the category.
+    pub fits: &'a dyn Fn(usize) -> bool,
+    /// `Main.InGuideCraftMenu`: the grid leaves room for his slot, and the materials are not counted.
+    pub guide: bool,
     /// The craft click's Main values (plan 71 9e2).
     pub craft: CraftGate,
     /// The slots' gamepad point ids (plan 71, 9c5b); `None` gives no point (-1) and no record.
@@ -219,6 +227,10 @@ pub struct CraftingPanelOut {
     pub select_sound: bool,
     /// `PlayerMeetsEnvironmentConditions`' missing list of the shown recipe when it is not available (the caller's text, `Lang`).
     pub missing: Vec<Missing>,
+    /// The mouse is on a recipe that cannot be made now: its tooltip says why (`_missingRequirementsTooltipText`).
+    pub says_missing: bool,
+    /// The detail's top left (the Guide's slot lies under it).
+    pub detail: [f32; 2],
     /// The gamepad points of the slots this draw (plan 71, 9c5b): one record per drawn slot, in the order the slots are drawn (the
     /// grid cells, then the result, then the materials), each `ItemSlot.Draw`'s `SetPosition` (ItemSlot.cs 2778-2781). Empty when
     /// `CraftingPanelInput::slot_points` is `None`.
@@ -298,6 +310,7 @@ fn grid_layout(input: &CraftingPanelInput, view: f32, items: usize) -> CraftingL
         filter_count: input.filter_count,
         items,
         view,
+        guide: input.guide,
     })
 }
 
@@ -322,7 +335,7 @@ pub fn crafting_panel(
         return Ok(out);
     }
     out.drawn = true;
-    state.note_available(input.available);
+    state.note_available(input.available, input.fits);
     let n = state.seen.len();
     let mut lay = grid_layout(input, state.view, n);
     // `IsMouseHovering` on the window takes the mouse (vanilla does not check `IgnoreMouseInterface` here).
@@ -337,6 +350,8 @@ pub fn crafting_panel(
         }
     }
     state.view = lay.view;
+    state.bar = [lay.view_size, lay.content_height];
+    out.detail = [lay.inner_origin[0] + DETAIL_OFFSET[0], lay.inner_origin[1] + DETAIL_OFFSET[1]];
 
     let desc = input.inter.get(25).map(String::as_str).unwrap_or("");
     // `UIText.DrawSelf`: the shadow spread is 1.5.
@@ -400,6 +415,8 @@ pub fn crafting_panel(
     // The detail: the hovered cell, else the selection (read after the grid, so a click this frame shows).
     let shown = hovered_grid.or(state.selected);
     out.shown = shown;
+    // `DrawRecipeSlot`: `inventoryBack` is `Color.White * (191f / 255f)` for these slots.
+    let f = &SlotFrame { inventory_back: [191; 4], ..*f };
     if let Some(r) = shown {
         let entry = &input.book.entries[r];
         let avail = input.available.contains(&r);
@@ -439,7 +456,7 @@ pub fn crafting_panel(
         for (j, (m, &(t, stack))) in layout.materials.iter().zip(entry.ingredients.iter()).enumerate() {
             let key = input.book.lookups[r][j].key;
             let owned_n = available_item_count(key, input.owned);
-            let enough = owned_n >= stack;
+            let enough = input.guide || owned_n >= stack;
             let mrec = (input.record)(t, stack)?;
             let md = SlotDraw {
                 link_point_id: input.slot_points.map_or(-1, |p| p.material0 + j as i32),
@@ -461,6 +478,9 @@ pub fn crafting_panel(
             if hit(input.mouse, m.position, [back.size[0] as f32 * m.scale, back.size[1] as f32 * m.scale]) {
                 out.hovered_material = Some(j);
             }
+            if input.guide {
+                continue;
+            }
             // DrawOwnedItemCount: "999+" above 999; green when enough, else red.
             let text = if owned_n > 999 { "999+".to_string() } else { owned_n.to_string() };
             let colour = if enough { ENOUGH_COLOR } else { SHORT_COLOR };
@@ -471,6 +491,7 @@ pub fn crafting_panel(
             let mut missing = Vec::new();
             player_meets_environment(entry, input.env, Some(&mut missing));
             out.missing = missing;
+            out.says_missing = out.hovered_grid.is_some() || out.hovered_result;
         }
     }
 
@@ -515,20 +536,22 @@ mod tests {
     #[test]
     fn first_seen_order_is_kept_across_frames_and_reset_clears_it() {
         let mut s = CraftingUiState::default();
-        s.note_available(&[7, 3, 9]);
-        s.note_available(&[3, 12]);
-        s.note_available(&[9]);
-        assert_eq!(s.seen, vec![7, 3, 9, 12], "a recipe keeps its first place; a new one goes to the end");
+        s.note_available(&[7, 3, 9], &|_| true);
+        s.note_available(&[3, 12, 40], &|r| r != 40);
+        s.note_available(&[9, 40], &|_| true);
+        assert_eq!(s.seen, vec![7, 3, 9, 12], "a recipe keeps its first place; a new one goes to the end; what did not fit stays out");
         s.selected = Some(3);
         s.view = 96.0;
         s.reset();
-        assert!(s.seen.is_empty() && s.selected.is_none() && s.view == 96.0, "the bar is not reset (ResetRecipes)");
+        assert!(s.seen.is_empty() && s.selected == Some(3) && s.view == 96.0, "the bar is not reset (ResetRecipes)");
+        s.note_available(&[3], &|_| false);
+        assert!(s.seen.is_empty() && s.selected == Some(3), "the search hides the chosen recipe from the grid only");
     }
 
     #[test]
     fn selection_is_dropped_when_it_leaves_the_grid() {
         let mut s = CraftingUiState { selected: Some(5), ..Default::default() };
-        s.note_available(&[1, 2]);
+        s.note_available(&[1, 2], &|_| true);
         assert_eq!(s.selected, None);
     }
 
@@ -616,6 +639,8 @@ mod tests {
             available: &[0],
             env: &env,
             craft: CraftGate::default(),
+            fits: &|_| true,
+            guide: false,
             slot_points: None,
             record: &rec,
         };
@@ -658,6 +683,8 @@ mod tests {
         mouse: [i32; 2],
     ) -> CraftingPanelInput<'a> {
         CraftingPanelInput {
+            fits: &|_| true,
+            guide: false,
             visible: true,
             mouse,
             mouse_left: false,

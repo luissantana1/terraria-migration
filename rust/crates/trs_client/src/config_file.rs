@@ -231,6 +231,12 @@ impl SettingsFile {
         b(SKIP_SPLASH, &mut s.skip_splash);
         b(SHOW_FPS, &mut s.show_fps);
         b("ShowItemText", &mut s.show_item_text);
+        b("CraftFromNearbyChests", &mut s.craft_from_nearby_chests);
+        for (k, f) in [("CraftingControlMode", &mut s.classic_crafting_grid), ("StackToChestsPreferredMode", &mut s.smart_stack_to_chests)] {
+            let mut v = *f as i32;
+            i(k, &mut v);
+            *f = v == 1;
+        }
         i("InvasionBarMode", &mut s.invasion_progress_mode);
         s.team_name_plate_distance = p.contains("TeamNameplateDistance").then(|| p.get_i32("TeamNameplateDistance", 2000));
         b("PlacementPreview", &mut s.placement_preview);
@@ -396,6 +402,9 @@ impl SettingsFile {
         put_b(p, "PlayWhenUnfocused", s.play_when_unfocused);
         put_b(p, SKIP_SPLASH, s.skip_splash);
         put_b(p, SHOW_FPS, s.show_fps);
+        put_b(p, "CraftFromNearbyChests", s.craft_from_nearby_chests);
+        put_i(p, "CraftingControlMode", s.classic_crafting_grid as i64);
+        put_i(p, "StackToChestsPreferredMode", s.smart_stack_to_chests as i64);
         put_b(p, "UseScreenShake", s.use_screen_shake);
         put_i(p, "PortraitPreference", portrait_to_vanilla(s.portrait_preference));
         if !s.minimap_frame_key.is_empty() {

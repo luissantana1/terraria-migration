@@ -69,6 +69,29 @@ pub fn recipe_requirements_text(inter: &[String], entry: &terraria_rs::item::rec
     format!("{} {}", inter[22], parts.join(", "))
 }
 
+/// `GetReasonForRecipeNotAvailable`: `Lang.inter[22]` and what is missing around the player; empty when it is materials.
+pub fn missing_text(inter: &[String], missing: &[terraria_rs::item::recipe_avail::Missing], legend: Option<&MapLegend>, crimson: bool) -> String {
+    use terraria_rs::item::recipe_avail::Missing;
+    let word = |i: usize| inter.get(i).cloned().unwrap_or_default();
+    let names: Vec<String> = missing
+        .iter()
+        .map(|m| match m {
+            Missing::Tile(t) => terraria_rs::item::modded::tile(*t).map_or_else(|| station_text(legend, *t, crimson), |t| t.title),
+            Missing::Water => word(53),
+            Missing::Honey => word(58),
+            Missing::Lava => word(56),
+            Missing::Shimmer => "Shimmer".into(),
+            Missing::SnowBiome => word(123),
+            Missing::GraveyardBiome => word(124),
+            Missing::TorchGodsFavor => word(125),
+        })
+        .collect();
+    if names.is_empty() {
+        return String::new();
+    }
+    format!("{} {}", word(22), names.join(", "))
+}
+
 /// The recipe state of one frame: the owned counts, the available recipes (book indices, in book order) and the environment.
 pub struct RecipeFrame {
     pub owned: HashMap<i32, i32>,

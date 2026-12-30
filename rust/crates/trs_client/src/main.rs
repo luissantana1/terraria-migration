@@ -668,6 +668,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // frame (a raw collector over the same events), and the strings (filled once the English tables are loaded).
     let mut hud = trs_client::hud::HudState::new();
     // Plan 72, 10a.6 item 1: the inventory layer's client-kept state (coin slots, sort hover); the open path waits for 10a.11.
+    // Why the recipe under the mouse cannot be made (a line of its tooltip).
+    let mut recipe_missing: Option<String> = None;
     let mut inv_state = trs_client::inventory_layer::InventoryState::new();
     // Plan 72 10b-11: the item registry's count (the C# bridge sets the host's). Without it every item's defaults are refused here, and the
     // recipe list and the cursor item did not draw. The items of mods count on top of it (`modded`).
@@ -827,7 +829,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let capturing = menu.controls.listening.is_some();
         no_text &= !events.iter().any(|e| matches!(e, Event::Key { repeat: false, .. }));
         // A box of the game takes the keys (the bestiary's search, a chest's name, a sign).
-        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.is_open() || menu.controls.writes() || mod_show.writes());
+        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.crafting_window.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.is_open() || menu.controls.writes() || mod_show.writes());
         if let Some(h) = &mut input {
             for e in &events {
                 h.event(e);
@@ -950,7 +952,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // So do the keys on a page of the mods, and the awaited one of a mod.
                 _ if in_world && !escape && press.is_some() && menu.page_over_world() => {}
                 // Escape ends what is being written (`game_text`), and the game must not take the key still down.
-                _ if escape && pressed && (inv_state.chest.rename.active || game_text.on_sign() || mod_show.writes()) => map_key_shut = true,
+                _ if escape && pressed && (inv_state.chest.rename.active || inv_state.crafting_window.text_input_wanted() || creative.text_input_wanted() || game_text.on_sign() || mod_show.writes()) => map_key_shut = true,
                 // The Inventory key (Escape, unless the player set another). Plan 72, 10a.9 decision 4: its press runs
                 // `Player.ToggleInv`'s order (`escape_rule`): the map, the options window, then the fancy UI; a press that no
                 // client window takes goes to the host (the Inventory bit, which the input layer sends at 10a.11). Not while the
@@ -2032,6 +2034,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // Plan 72, 10a.2: the layer chain of this frame (UI scale 1.0 until the settings are read; the draws are wired at 10a.5-10a.9).
         // The frame's values for the HUD: the mouse and buttons (the release edges), the camera and zoom, the cursor pulse per tick.
         trs_client::mod_items::name(loader.as_mut().and_then(|l| l.localization.as_mut()), &mut mod_names);
+        // The keys the texts name, as they are set now (`Lang.InitGlobalSubstitutions`).
+        if let Some(loc) = loader.as_mut().and_then(|l| l.localization.as_mut()) {
+            if loop_frame % 30 == 0 || !loc.manager.globals.contains_key("InputTrigger_Jump") {
+                let o = options.settings();
+                trs_client::controls_client::name_keys(&menu.controls.profile, &mut loc.manager, [o.disable_quick_trash, o.disable_left_shift_trash_can, o.reversed_up_down_armor_set_bonuses]);
+            }
+        }
         let mods_now = terraria_rs::item::modded::all().0;
         if mods_now != mod_recipes {
             mod_recipes = mods_now;
@@ -2821,7 +2830,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             ui_bridge.begin_frame(&mut content, &mut renderer);
         }
         // Plan 72, 10a.9b: the bestiary's search box takes this frame's committed text and key presses (decision 127).
-        if bestiary.is_open() || creative.text_input_wanted() {
+        if bestiary.is_open() || creative.text_input_wanted() || inv_state.crafting_window.text_input_wanted() {
             let mut b_typed = String::new();
             let mut b_keys: Vec<u32> = Vec::new();
             for e in &events {
@@ -2833,6 +2842,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             bestiary.feed_text(&b_typed, &b_keys);
             creative.feed_text(&b_typed, &b_keys);
+            inv_state.crafting_window.feed_text(&b_typed, &b_keys);
         }
         // Plan 72, 10a.9f: the English `Lang.menu` and `Lang.inter` tables of the options window, read once the loader has them.
         if !options.has_tables() {
@@ -2859,6 +2869,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         mouse_hover = None;
         hover_item = None;
         hover_notes = None;
+        recipe_missing = None;
         buff_hover_type = -1;
         if !hud_screen.mouse_right {
             npc_chat_release = true;
@@ -2927,6 +2938,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let bl = l.bar_labels();
                         if let Err(e) = trs_client::hud::draw_resource_bars(trs_client::hud::resource_set_of(&options.settings().resource_set_key), &mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
                             trs_client::debug_eprintln!("[client] resource bars: {e:?}");
+                        }
+                        if let Some(numbers) = &hud.bar_text {
+                            mouse_text.state.cache.set(Some(numbers), None, 0, 0, trs_ui::mouse_text::Hacked::NONE, true);
                         }
                         // The buff icon under the mouse (`DrawInterface_Resources_Buffs`): `MouseTextHackZoom(name, tooltip, noOverride: true)`.
                         if let (Some(slot), Some((p, _)), Some(loc)) = (hud.buff_hover, trs_client::hud_inputs::local_player(&snap.players, &snap.entities), loader.as_ref().and_then(|l| l.localization.as_ref())) {
@@ -3448,7 +3462,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 reforge_item: trs_client::reforge_frame::reforge_item(&snap.ui),
                                 guide_item: trs_client::reforge_frame::guide_item(&snap.ui),
                                 guide_air: true,
-                                classic_grid_control: false,
+                                classic_grid_control: options.settings().classic_crafting_grid,
                                 shift_in_use: keys.shift,
                                 player_inventory: host_inventory_open,
                                 screen_width: hud_screen.width,
@@ -3517,6 +3531,24 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 (Some(book), Some(inter)) => Some(trs_client::crafting_frame::CraftFacts { book, inter, nearby, stations: &snap.stations, zones: pf.zones, crimson: snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_CRIMSON != 0 }),
                                 _ => None,
                             };
+                            // The settings the inventory's own buttons change.
+                            {
+                                let s = options.settings();
+                                inv_state.toggles.craft_from_chests = s.craft_from_nearby_chests;
+                                inv_state.stack_to_chests.mode = if s.smart_stack_to_chests { trs_ui::stack_to_chests::StackMode::SmartStackToNearbyChests } else { trs_ui::stack_to_chests::StackMode::QuickStackToNearbyChests };
+                            }
+                            if let (true, Some(loc)) = (inv_state.crafting_visible, loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                                let w = &mut inv_state.crafting_window;
+                                if w.wants_text() {
+                                    w.learn(&|k| loc.manager.get_text_value(k).unwrap_or_default());
+                                }
+                                if let (true, Some(book)) = (w.wants_items(), craft_book.as_ref()) {
+                                    use trs_ui::item_lines::LineText;
+                                    let text = trs_client::item_tooltip_client::LocText { loc };
+                                    let made: std::collections::BTreeSet<i32> = book.entries.iter().map(|e| e.result.0).collect();
+                                    w.learn_items(made.into_iter().filter_map(|t| trs_client::creative_client::item_entry(t, &text.item_name(t), &text.item_tooltip(t), book.materials.contains(&t))));
+                                }
+                            }
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => {
                                     frame_mouse_interface |= out.mouse_interface;
@@ -3665,7 +3697,38 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     if let Some(k) = out.loadout {
                                         loadout_pressed |= terraria_rs::sim::input::REQ_LOADOUT_1 << k;
                                     }
-                                    if let Some(text) = &out.icon_text {
+                                    // What the buttons changed is kept, as `SaveSettings` does.
+                                    {
+                                        let mut s = options.settings().clone();
+                                        s.craft_from_nearby_chests = inv_state.toggles.craft_from_chests;
+                                        s.smart_stack_to_chests = inv_state.stack_to_chests.mode == trs_ui::stack_to_chests::StackMode::SmartStackToNearbyChests;
+                                        for ev in &out.pips_events {
+                                            if let trs_ui::crafting_pips::PipsEvent::SetGridControlClassic(classic) = ev {
+                                                s.classic_crafting_grid = *classic;
+                                            }
+                                        }
+                                        if s != *options.settings() {
+                                            options.set_settings(s);
+                                            options_save_settings = true;
+                                        }
+                                    }
+                                    // `NewCraftingUI.Open` closes the other windows; the Journey menu lies in the same place.
+                                    if inv_state.crafting_visible && !gate.crafting_visible {
+                                        creative.close();
+                                    }
+                                    let icon_text = out.icon_text.clone().or_else(|| out.icon_key.and_then(|k| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok())));
+                                    if let Some((item, stack)) = out.banner_hover {
+                                        if let (Some(mut rec), Some(loc)) = (trs_client::item_defaults::defaults_for(item), loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                                            rec.stack = stack;
+                                            let name = trs_ui::item_lines::LineText::hover_name(&trs_client::item_tooltip_client::LocText { loc }, &rec, stack);
+                                            (mouse_hover, hover_item) = (Some((name, rec.rare)), Some(rec));
+                                        }
+                                    }
+                                    recipe_missing = out.recipe_missing.clone().map(|why| match why.is_empty() {
+                                        true => loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value("GameUI.NotEnoughMaterials").ok()).unwrap_or_default(),
+                                        false => why,
+                                    });
+                                    if let Some(text) = &icon_text {
                                         (mouse_hover, hover_item) = (Some((text.clone(), 0)), None);
                                     }
                                     // The crafting surfaces' hover item (`HandleCraftSlot`, `HoverOverCraftingItemButton`, the pips): the recipe's create item.
@@ -3748,6 +3811,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 creative.materials = craft_book.as_ref().map(|b| b.materials.clone()).unwrap_or_default();
                             }
                             creative.toggle(screen, hud_screen.ui_scale, ui_bridge.assets(), creative_player, dead, creative_blocked);
+                            if creative.is_open() {
+                                inv_state.close_crafting();
+                            }
                         }
                         if shown && creative.is_open() {
                             if let Some(loc) = loader.as_ref().and_then(|l| l.localization.as_ref()) {
@@ -4582,7 +4648,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     let buff_in = trs_ui::buff_tooltip::BuffIn { banner_mouse_over: buff_hover_type == 147, names: &no_names, ellipsis: &ellipsis };
                     let extras = match (&tip_parts, &line_text, &hover_rec) {
                         (Some((env, shop, shop_text)), Some(text), Some(rec)) => trs_ui::mouse_text::BoxExtras {
-                            hover_item: Some(trs_ui::mouse_text::HoverItemIn { item: rec, line_env: env, text, shop, shop_text, opaque_box: options.settings().opaque_box_behind_tooltips, crafting_visible: false }),
+                            hover_item: Some(trs_ui::mouse_text::HoverItemIn { item: rec, line_env: env, text, shop, shop_text, opaque_box: options.settings().opaque_box_behind_tooltips, crafting_line: recipe_missing.as_deref() }),
                             buff: Some(buff_in),
                         },
                         _ => trs_ui::mouse_text::BoxExtras { hover_item: None, buff: Some(buff_in) },
@@ -4664,7 +4730,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             (fullscreen_toggled, window_tell) = (true, Some(Instant::now()));
             toggle_fullscreen(&mut platform);
         }
-        if (bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.writes() || menu.controls.writes())) != bestiary_text_on {
+        if (bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.crafting_window.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.writes() || menu.controls.writes())) != bestiary_text_on {
             bestiary_text_on = !bestiary_text_on;
             if bestiary_text_on {
                 platform.start_text_input();

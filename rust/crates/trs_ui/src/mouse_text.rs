@@ -306,8 +306,8 @@ pub struct HoverItemIn<'a> {
     pub shop_text: &'a ShopText,
     /// `SettingsEnabled_OpaqueBoxBehindTooltips`.
     pub opaque_box: bool,
-    /// `NewCraftingUI.Visible` (its lines are 8d6: a port stop when set).
-    pub crafting_visible: bool,
+    /// `NewCraftingUI.AddTooltipLines`: why the recipe under the mouse cannot be made.
+    pub crafting_line: Option<&'a str>,
 }
 
 /// The tooltip inputs of `MouseTextInner` that the caller gives (none for the plain box).
@@ -348,11 +348,13 @@ pub fn draw_mouse_text_inner(
         let mut line_env = h.line_env.clone();
         line_env.name_color = item_name_color(tooltip_rare(h.item.rare, h.item.expert != 0), cache.diff, env);
         let mut lines = get_lines_info(h.item, &line_env, h.text)?;
+        if let Some(why) = h.crafting_line {
+            lines.lines.push(crate::item_tooltip::TooltipLine { text: why.to_string(), color: [255, 140, 160, 255], kind: crate::item_tooltip::LineKind::Plain });
+        }
         let tin = TooltipIn {
             x: origin[0],
             y: origin[1],
             opaque_box: h.opaque_box,
-            crafting_visible: h.crafting_visible,
             shop: h.shop,
             shop_text: h.shop_text,
         };
@@ -933,7 +935,7 @@ mod tests {
                 shop: &shop,
                 shop_text: &shop_text,
                 opaque_box: true,
-                crafting_visible: false,
+                crafting_line: Some("WHY"),
             }),
             ..Default::default()
         };
@@ -947,7 +949,7 @@ mod tests {
         };
         // the lines: the name (hover name), the expert line (part 2), the bestiary note (part 3), in vanilla's order
         let texts: Vec<&str> = d.lines.iter().map(|l| l.1.as_str()).collect();
-        assert_eq!(texts, vec!["HOVER:1:1", "GameUI.Expert", "NOTE"]);
+        assert_eq!(texts, vec!["HOVER:1:1", "GameUI.Expert", "NOTE", "WHY"]);
         // the name's colour: an expert item is rarity -12, the disco colour (255, 255, 255) at the pulse
         assert_eq!(d.lines[0].2, [255, 255, 255, 255]);
         // the box: mouse 300,200 + 14, then the tooltip distance 6 and the opaque offset 8, 2
@@ -957,7 +959,7 @@ mod tests {
     }
 
     #[test]
-    fn a_hover_item_without_its_inputs_or_with_a_crafting_panel_is_still_a_port_stop() {
+    fn a_hover_item_without_its_inputs_is_still_a_port_stop() {
         let (item, line_env, shop, shop_text) = hover_fixture();
         let mut a = assets();
         a.add("Images/Inventory_Back13", 52, 52);
@@ -971,19 +973,6 @@ mod tests {
         let input = TextInput { pulse: 255, mouse: [300.0, 200.0], glyph_time: 0.0 };
         let none = BoxExtras::default();
         assert!(matches!(draw_mouse_text_inner(&mut batch, &a, &f, &cache, &e, &input, &none), Err(MouseTextError::Blocked(m)) if m.contains("8e1c")));
-        let crafting = BoxExtras {
-            hover_item: Some(HoverItemIn {
-                item: &item,
-                line_env: &line_env,
-                text: &crate::item_lines::test_text::Keys,
-                shop: &shop,
-                shop_text: &shop_text,
-                opaque_box: true,
-                crafting_visible: true,
-            }),
-            ..Default::default()
-        };
-        assert!(matches!(draw_mouse_text_inner(&mut batch, &a, &f, &cache, &e, &input, &crafting), Err(MouseTextError::Blocked(m)) if m.contains("8d6")));
     }
 
     #[test]

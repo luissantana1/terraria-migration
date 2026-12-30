@@ -754,6 +754,11 @@ pub struct MenuSettings {
     pub skip_splash: bool,
     /// `Main.showFrameRate`, which vanilla has on F10 only and does not keep; the row in the video settings is ours (user, 2026-12-29).
     pub show_fps: bool,
+    /// `Player.Settings.CraftingGridControl` is Classic, `CraftFromNearbyChests`, and `StackToChestsPreferredMode` is the smart one:
+    /// changed on their buttons in the inventory.
+    pub classic_crafting_grid: bool,
+    pub craft_from_nearby_chests: bool,
+    pub smart_stack_to_chests: bool,
     /// `showItemText` (interface row 0), `invasionProgressMode` (row 1: 0 to 2), `placementPreview` (row 2),
     /// `ItemSlot.Options.HighlightNewItems` (row 3), `MouseShowBuildingGrid` (row 4), `GamepadDisableInstructionsDisplay` (row 5).
     pub show_item_text: bool,

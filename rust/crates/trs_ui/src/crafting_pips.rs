@@ -136,6 +136,8 @@ pub enum PipsEvent {
 pub struct PipsOut {
     /// `Main.LocalPlayer.mouseInterface = true`.
     pub mouse_interface: bool,
+    /// The text under the pointer of a toggle (`MouseTextNoOverride`), by language key.
+    pub hover_key: Option<&'static str>,
     /// `Main.craftingHide = true` (the tooltip's hide flag).
     pub craft_hide: bool,
     /// The recipe (book index) under the mouse: the tooltip's item (`HoverItem`).
@@ -659,6 +661,7 @@ impl CraftingToggles {
         }
         let frame = base + hover as usize;
         if hover {
+            out.hover_key = Some(if t.classic { "GameUI.CraftingWindowClassicTip" } else { "GameUI.CraftingWindowTip" });
             out.mouse_interface = true;
             if t.mouse_left && t.left_release {
                 if !t.page_recipes {
@@ -694,6 +697,7 @@ impl CraftingToggles {
         let hover = toggle_hover(t.mouse, t.pos, t.ignore_mouse_interface);
         let frame = (if self.craft_from_chests { 0 } else { 2 }) + hover as usize;
         if hover {
+            out.hover_key = Some(if self.craft_from_chests { "GameUI.CraftFromNearbyChestsOn" } else { "GameUI.CraftFromNearbyChestsOff" });
             out.mouse_interface = true;
             if t.mouse_left && t.left_release {
                 self.craft_from_chests = !self.craft_from_chests;
@@ -715,6 +719,18 @@ pub fn draw_toggle_texture(batch: &mut UiBatch, assets: &Assets, full_name: &str
     let t = assets.get(full_name);
     let origin = [t.size[0] as f32 / 2.0, t.size[1] as f32 / 2.0];
     batch.draw(t.id, t.size, None, Dst::Pos([pos[0] as f32, pos[1] as f32]), [255; 4], 0.0, origin, [1.0, 1.0], 0, 0.0)?;
+    Ok(())
+}
+
+/// `Utils.DrawSelectedCraftingBarIndicator`: the glowing line under the toggle of the page that is shown.
+pub fn draw_selected_indicator(batch: &mut UiBatch, assets: &Assets, pos: [i32; 2]) -> Result<(), SlotDrawError> {
+    let t = assets.get(crate::map_pylons::BLACK_TILE);
+    let gold = crate::sliders::OUR_FAVORITE_COLOR;
+    for n in (1..=16).rev() {
+        let c = crate::draw::color_mul(gold, (1.0 - n as f32 / 16.0) * 0.6);
+        batch.draw_rect(t.id, t.size, None, [pos[0] - 16, pos[1] + 16 - n, 32, 2], c)?;
+    }
+    batch.draw_rect(t.id, t.size, None, [pos[0] - 16, pos[1] + 16, 32, 4], gold)?;
     Ok(())
 }
 

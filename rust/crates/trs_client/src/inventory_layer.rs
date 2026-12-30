@@ -140,6 +140,9 @@ pub struct InventoryState {
     pub toggles: CraftingToggles,
     /// The crafting window's selection and scroll (`NewCraftingUI`, decision 73).
     pub crafting_ui: CraftingUiState,
+    /// The window's panel, search box and categories, and `GridToggleMouseOverCrafting` and the chest toggle's.
+    pub crafting_window: crate::crafting_window::CraftingWindow,
+    pub toggle_over: [bool; 2],
     /// `player.chest` of the last frame ([`InventoryState::follow_chest`]).
     last_chest: Option<i32>,
 }
@@ -150,11 +153,29 @@ impl InventoryState {
         Self { crafting_alpha: 1.0, ..Self::default() }
     }
 
+    /// `NewCraftingUI.Close`.
+    pub fn close_crafting(&mut self) {
+        if std::mem::take(&mut self.crafting_visible) {
+            self.crafting_window.close();
+            self.pips.fast_scroll = true;
+        }
+    }
+
+    /// `NewCraftingUI.Open`: on the recipe the list was on.
+    fn open_crafting(&mut self) {
+        self.crafting_visible = true;
+        self.pips.page_banners = false;
+        self.crafting_pips.hold.prevent = true;
+        self.crafting_ui.reset();
+        self.crafting_ui.selected = self.crafting_pips.recipe;
+        self.crafting_window.open();
+    }
+
     /// Every frame, with the inventory open or not: `Player.OpenChest` closes the crafting grid and the crafting window, which hide a chest's slots.
     pub fn follow_chest(&mut self, chest: i32) {
         if chest != -1 && self.last_chest.is_some_and(|last| last != chest) {
             self.pips.use_grid = false;
-            self.crafting_visible = false;
+            self.close_crafting();
         }
         if self.last_chest != Some(chest) {
             self.coin.chest_replaced();
@@ -482,6 +503,12 @@ pub struct InventoryOut {
     pub eye: Option<[i32; 2]>,
     /// The hover texts of the eyes, the lock and the defence, and a click on the lock and on a loadout's button.
     pub icon_text: Option<String>,
+    /// The same for the icons whose text is known by its language key.
+    pub icon_key: Option<&'static str>,
+    /// The banner under the mouse: the item and how many can be claimed.
+    pub banner_hover: Option<(i32, i32)>,
+    /// Why the recipe under the mouse cannot be made: what is missing around the player, or empty when it is materials.
+    pub recipe_missing: Option<String>,
     pub lock_clicked: bool,
     pub loadout: Option<i32>,
     /// `inventoryTop` of the housing page (`num20`) when `EquipPage` is 1.
@@ -620,6 +647,9 @@ pub fn draw_inventory(
     };
     let bestiary = draw_bestiary_icon(batch, assets, &mut state.menu, &menu_in(release)).map_err(ui)?;
     out.mouse_interface |= bestiary.mouse_interface;
+    if bestiary.hover_text.is_some() {
+        out.icon_key = Some("GameUI.Bestiary");
+    }
     out.open_bestiary = bestiary.open == Some(trs_ui::inventory_icons::MenuOpen::Bestiary);
     if bestiary.consume_mouse_left_release {
         release = false;
@@ -627,6 +657,9 @@ pub fn draw_inventory(
     out.drawn.push(STEPS[1].0);
     let emote = draw_emote_bubbles_button(batch, assets, &mut state.menu, &menu_in(release)).map_err(ui)?;
     out.mouse_interface |= emote.mouse_interface;
+    if emote.hover_text.is_some() {
+        out.icon_key = Some("GameUI.Emote");
+    }
     out.open_emotes = emote.open == Some(trs_ui::inventory_icons::MenuOpen::Emotes);
     if emote.consume_mouse_left_release {
         release = false;
@@ -707,6 +740,19 @@ pub fn draw_inventory(
     };
     let page = draw_page_icons(batch, assets, &page_in).map_err(ui)?;
     out.mouse_interface |= page.mouse_interface;
+    // Main.cs 43763: the page's name (the camera's when it may not be used).
+    let page_word = match page.hovered {
+        1 => Some(80),
+        2 => Some(79),
+        3 => Some(if g.capture_mode_disabled { 115 } else { 81 }),
+        _ => None,
+    };
+    if let (Some(n), Some(c)) = (page_word, cont) {
+        out.icon_text = c.lang.inter.get(n).cloned();
+    }
+    if page.play_sound_10 {
+        out.sounds.push(10);
+    }
     state.equip_page_selected = page.equip_page_selected;
     state.equip_page = page.equip_page;
     out.drawn.push(STEPS[10].0);
@@ -743,6 +789,9 @@ pub fn draw_inventory(
             out.mouse_interface = true;
             out.equip_hover = None;
             out.icon_text = cont.and_then(|c| c.lang.inter.get(if hidden { 60 } else { 59 }).cloned()).filter(|_| which[0] != 2);
+            if which[0] == 2 {
+                out.icon_key = Some(if hidden { "GameUI.SuperCartEnabled" } else { "GameUI.SuperCartDisabled" });
+            }
             if g.mouse_left && release {
                 out.eye = Some(which);
                 out.sounds.push(12);
@@ -882,28 +931,30 @@ pub fn draw_inventory(
         }
     }
     // The guide slot (Main.cs 42587-42592 and `DrawGuideCraftText`, 43079-43096): at (73, 331 + num52), where num52 is `adj_y`.
-    if g.in_guide_craft_menu && !g.crafting_visible {
+    let guide_slot = |batch: &mut UiBatch, state: &InventoryState, out: &mut InventoryOut, window: Option<([f32; 2], Option<usize>)>| -> Result<(), SlotDrawError> {
         if let Some(c) = cr {
-            let (gx, gy) = (73.0_f32, 331.0 + adj_y as f32);
+            let (gx, gy) = window.map_or((73.0_f32, 331.0 + adj_y as f32), |(at, _)| (at[0], at[1] + 58.0));
+            // In the window the texts lie beside the slot (`NewCraftingUI.DrawChildren`), the requirements above it.
+            let (air_at, needs_at) = if window.is_some() { ([gx + 52.0, gy + 15.0], [gx + 52.0, gy - 22.0]) } else { ([gx + 50.0, gy + 12.0], [gx + 50.0, gy + 24.0]) };
             let mt = g.mouse_text_colour;
             let air = g.guide_item.type_ <= 0 || g.guide_item.stack <= 0;
             if air {
                 let units: Vec<u16> = c.inter.get(24).map(String::as_str).unwrap_or("").encode_utf16().collect();
-                trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, [gx + 50.0, gy + 12.0], [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
+                trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, air_at, [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
             } else {
                 // The name line (`Lang.inter[21]` and `guideItem.Name`) is owed: the item name source is not on the facts (10a.7).
                 let focus = state.crafting_pips.focus;
                 let n = t.inventory.len().min(INVENTORY_SLOTS);
-                let entry = recipe_frame(c, &t.inventory[..n]).ok().and_then(|rf| rf.available.get(focus).copied()).and_then(|i| c.book.entries.get(i));
+                let entry = recipe_frame(c, &t.inventory[..n]).ok().and_then(|rf| if let Some((_, shown)) = window { shown } else { rf.available.get(focus).copied() }).and_then(|i| c.book.entries.get(i));
                 // The station's name is the map legend's (trs_lang::map_legend, generated from the runtime; a placeholder without it).
                 let line = entry.map(|e| crate::crafting_frame::recipe_requirements_text(c.inter, e, true, trs_lang::map_legend::built_in(), c.crimson));
                 if let Some(text) = line {
                     let units: Vec<u16> = text.encode_utf16().collect();
-                    trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, [gx + 50.0, gy + 24.0], [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
+                    trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, needs_at, [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
                 }
             }
             let back = assets.get("Images/Inventory_Back");
-            let scale = 0.85_f32;
+            let scale = if window.is_some() { 1.0 } else { 0.85_f32 };
             let (mx, my) = (g.mouse[0], g.mouse[1]);
             let inside = mx as f32 >= gx && mx as f32 <= gx + back.size[0] as f32 * scale && my as f32 >= gy && my as f32 <= gy + back.size[1] as f32 * scale && !g.ignore_mouse_interface;
             if inside {
@@ -928,6 +979,10 @@ pub fn draw_inventory(
             trs_ui::slot::draw_reforge_slot(batch, assets, fonts, f, &d, &trs_ui::coin::CoinDrawState::default(), text)?;
             out.drawn.push(STEPS[15].0);
         }
+        Ok(())
+    };
+    if g.in_guide_craft_menu && !g.crafting_visible {
+        guide_slot(batch, state, &mut out, None)?;
     }
 
     // The crafting section (Main.DrawInventory 42594-42635): with the crafting window visible, `NewCraftingUI.DrawUI` draws; else the
@@ -976,7 +1031,18 @@ pub fn draw_inventory(
         let description = c.inter.get(25).map(|s| s.as_str()).unwrap_or("");
         let desc_units: Vec<u16> = description.encode_utf16().collect();
         if g.crafting_visible {
-            // NewCraftingUI.DrawUI (the window is closed in the running client: `visible` is the client-kept value, 10a.11).
+            // NewCraftingUI.DrawUI.
+            let description_size = measure(fonts, FontId::MouseText, &desc_units);
+            let place = crate::crafting_window::Place { screen: [g.screen_width as f32 * g.ui_scale, g.screen_height as f32 * g.ui_scale], ui_scale: g.ui_scale, description_size, guide: g.in_guide_craft_menu };
+            let mouse = g.mouse.map(|v| v as f32);
+            let w = state.crafting_window.draw(batch, assets, place, &mut state.crafting_ui, mouse, [g.mouse_left, g.mouse_right], text)?;
+            out.sounds.extend(w.sounds);
+            out.icon_key = w.tab_key.or(out.icon_key);
+            if state.crafting_window.take_changed() {
+                state.crafting_ui.reset();
+            }
+            let window = &state.crafting_window;
+            let fits = |r: usize| cr_entries.get(r).is_some_and(|e| window.fits(e.result.0));
             let sel = state.crafting_ui.selected;
             let allowed = allowed(sel);
             let max_one = |r: Option<usize>| result_of(r).is_some_and(|i| i.max_stack == 1);
@@ -988,9 +1054,11 @@ pub fn draw_inventory(
                 mouse_right: g.mouse_right,
                 mouse_right_release: release_right,
                 ignore_mouse_interface: g.ignore_mouse_interface,
-                screen: [g.screen_width as f32, g.screen_height as f32],
+                screen: place.screen,
                 ui_scale: g.ui_scale,
-                description_size: measure(fonts, FontId::MouseText, &desc_units),
+                description_size,
+                fits: &fits,
+                guide: g.in_guide_craft_menu,
                 filter_count: 11,
                 scroll_wheel: crate::wheel::delta(),
                 inventory_back: f.inventory_back,
@@ -1034,6 +1102,16 @@ pub fn draw_inventory(
                     state.crafting_glow.on_craft(e.result.0, false);
                 }
             }
+            // The list goes on where the window was.
+            if let Some((i, r)) = state.crafting_ui.selected.and_then(|r| Some((rf.available.iter().position(|a| *a == r)?, r))) {
+                (state.crafting_pips.focus, state.crafting_pips.recipe) = (i, Some(r));
+            }
+            if co.says_missing {
+                out.recipe_missing = Some(crate::crafting_frame::missing_text(c.inter, &co.missing, trs_lang::map_legend::built_in(), c.crimson));
+            }
+            if g.in_guide_craft_menu {
+                guide_slot(batch, state, &mut out, Some((co.detail, co.shown)))?;
+            }
             out.crafting = Some(co);
         } else if gate.list {
             // The pip list (CraftingUI.DrawRecipesList, the recipes page or the guide menu) with the fast scroll synced.
@@ -1064,8 +1142,16 @@ pub fn draw_inventory(
             }
             state.pips.fast_scroll = state.crafting_pips.fast_scroll;
         }
+        // In the window they lie over its detail (`DrawChildren`), beside the Journey menu's button.
+        let (grid_toggle, chest_toggle) = if g.crafting_visible {
+            let x = if g.difficulty == 0.5 && !g.in_guide_craft_menu { 82 } else { 42 };
+            (Some([x, 285]), (!g.in_guide_craft_menu).then_some([x + 40, 285]))
+        } else {
+            (gate.grid_toggle, gate.chest_toggle)
+        };
         // The pip toggles (CraftingUI.DrawGridToggle 11001, DrawCraftFromNearbyChestsToggle 11003): present only with the block.
-        if let Some(pos) = gate.grid_toggle {
+        let mut over = [false; 2];
+        if let Some(pos) = grid_toggle {
             let mut tg = state.toggles;
             tg.pips_use_grid = state.pips.use_grid;
             let (frame, po) = tg.grid_toggle(&GridToggleIn {
@@ -1081,17 +1167,32 @@ pub fn draw_inventory(
                 mouse_right: g.mouse_right,
                 right_release: release_right,
             });
+            if !state.pips.page_banners {
+                trs_ui::crafting_pips::draw_selected_indicator(batch, assets, pos)?;
+            }
             draw_toggle_sprite(batch, assets, "Images/UI/Craft_Toggle", pos, frame)?;
+            over[0] = po.hover_key.is_some();
             apply_pips(&po, &mut out, &mut state.pips.page_banners, &mut release, &mut release_right, g, &word);
             state.toggles = tg;
             state.pips.use_grid = tg.pips_use_grid;
         }
-        if let Some(pos) = gate.chest_toggle {
+        if let Some(pos) = chest_toggle {
             let mut tg = state.toggles;
             let (frame, po) = tg.chest_toggle(&ChestToggleIn { point_id: 11003, mouse: g.mouse, pos, ignore_mouse_interface: g.ignore_mouse_interface, mouse_left: g.mouse_left, left_release: release });
             draw_toggle_sprite(batch, assets, "Images/UI/ChestCraft", pos, frame)?;
+            over[1] = po.hover_key.is_some();
+            if po.events.contains(&PipsEvent::CraftFromChestsChanged) {
+                state.crafting_ui.reset();
+            }
             apply_pips(&po, &mut out, &mut state.pips.page_banners, &mut release, &mut release_right, g, &word);
             state.toggles = tg;
+        }
+        // `DoStatefulTickSound`.
+        for (was, now) in state.toggle_over.iter_mut().zip(over) {
+            if now && !*was {
+                out.sounds.push(12);
+            }
+            *was = now;
         }
     }
 
@@ -1157,6 +1258,8 @@ pub fn draw_inventory(
         out.banner_claim = crate::banner_frame::claim_of(&wo.list, b.banners);
         out.drawn.push(STEPS[23].0);
         out.sounds.extend(&wo.sounds);
+        out.icon_text = wo.toggle_text.clone().or(out.icon_text.take());
+        out.banner_hover = wo.grid_hover.or(wo.list.hover_item.map(|i| (i, 1)));
         out.banner = Some(wo);
     }
 
@@ -1315,15 +1418,22 @@ pub fn draw_inventory(
     if so.drawn {
         out.drawn.push(STEPS[20].0);
     }
+    out.icon_key = so.hover_key.or(out.icon_key);
     out.quick_stack = Some(so);
     out.sort = inventory_sort_button(batch, assets, &mut state.sort, &sort_in).map_err(ui)?;
     out.mouse_interface |= out.sort.mouse_interface;
+    if out.sort.hover_text.is_some() {
+        out.icon_key = Some("GameUI.SortInventory");
+    }
+    if out.sort.play_tick_sound {
+        out.sounds.push(12);
+    }
     out.drawn.push(STEPS[21].0);
     // The craft hovers of this frame carry to the next frame's fade (`craftingHide` is read before the next frame's draws).
     state.crafting_hide = out.craft_hide;
     // The window's `visible` (`NewCraftingUI.Visible`, decision 7): the pip toggles open and close it in the click (`Open`/`Close`,
     // CraftingUI.cs); the next frame's gate reads the new value, as vanilla's next draw does.
-    apply_visible_events(state, &out.pips_events);
+    out.sounds.extend(apply_visible_events(state, &out.pips_events));
     Ok(out)
 }
 
@@ -1346,6 +1456,8 @@ pub fn draw_layer(
     ui_scale: f32,
 ) -> Result<InventoryOut, SlotDrawError> {
     if !g.player_inventory {
+        // `Player.ToggleInv`: the window goes with the inventory.
+        state.close_crafting();
         return Ok(InventoryOut::default());
     }
     batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(ui_scale)))?;
@@ -1415,17 +1527,24 @@ pub fn craft_adj_after_gamepad(adj_y: i32, g: &InventoryGate, chest_or_shop: boo
 }
 
 /// The window's `visible`: `ToggleNewCrafting` flips it and `CloseNewCrafting` clears it (the other events leave it alone).
-pub fn apply_visible_events(state: &mut InventoryState, events: &[trs_ui::crafting_pips::PipsEvent]) {
+/// Gives the sounds of the window opening (10) and closing (11).
+pub fn apply_visible_events(state: &mut InventoryState, events: &[trs_ui::crafting_pips::PipsEvent]) -> Vec<i32> {
+    let mut sounds = Vec::new();
     for ev in events {
         match ev {
-            trs_ui::crafting_pips::PipsEvent::CloseNewCrafting => state.crafting_visible = false,
+            trs_ui::crafting_pips::PipsEvent::CloseNewCrafting => state.close_crafting(),
+            trs_ui::crafting_pips::PipsEvent::ToggleNewCrafting if state.crafting_visible => {
+                state.close_crafting();
+                sounds.push(11);
+            }
             trs_ui::crafting_pips::PipsEvent::ToggleNewCrafting => {
-                state.crafting_visible = !state.crafting_visible;
-                state.crafting_pips.hold.prevent |= state.crafting_visible;
+                state.open_crafting();
+                sounds.push(10);
             }
             _ => {}
         }
     }
+    sounds
 }
 
 /// `Main.DoScrollingInInventory`: the wheel over the crafting grid, over a chest with more rows than it shows, else the crafting list.
@@ -1484,6 +1603,7 @@ fn apply_pips(po: &PipsOut, out: &mut InventoryOut, page_banners: &mut bool, rel
     if po.craft_hide {
         out.craft_hide = true;
     }
+    out.icon_key = po.hover_key.or(out.icon_key);
     if let Some(r) = po.hovered_recipe {
         out.pip_hover = Some((r, po.hovered_material));
     }
@@ -1712,6 +1832,9 @@ mod tests {
         assert!(st.crafting_visible, "other events leave it open");
         apply_visible_events(&mut st, &[PipsEvent::CloseNewCrafting]);
         assert!(!st.crafting_visible, "a close clears it");
+        assert_eq!(apply_visible_events(&mut st, &[PipsEvent::ToggleNewCrafting]), vec![10]);
+        assert_eq!(apply_visible_events(&mut st, &[PipsEvent::ToggleNewCrafting]), vec![11], "its own button leads back to the list");
+        assert!(!st.crafting_visible && st.pips.fast_scroll);
     }
 
     #[test]

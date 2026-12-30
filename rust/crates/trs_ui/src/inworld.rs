@@ -1902,6 +1902,15 @@ fn fill_by_values(e: i32, frame: [i32; 4], seg: i32, percent: f32) -> Elem {
 }
 
 /// The classic set's life text and hearts, the mana stars (`ClassicPlayerResourcesDisplaySet`, Draw, DrawLife, DrawMana).
+/// `ClassicPlayerResourcesDisplaySet.TryToHover`.
+fn classic_hover(p: &BarPlayer, ui: &BarsUi, heart: i32) -> BarHover {
+    let anchor = ui.screen_width - 800;
+    let [x, y] = ui.mouse;
+    let (w, h) = if p.life_max2 > 200 { (260, 26) } else { (26 * p.life_max2 / 20, 0) };
+    let within = |v: i32, from: i32, size: i32| v > from && v < from + size;
+    BarHover { life: within(x, 500 + anchor, w) && within(y, 32, heart + h), mana: within(x, 762 + anchor, 24) && within(y, 30, 28 * p.mana_max2 / 20) }
+}
+
 fn classic_bars(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, p: &BarPlayer, ui: &BarsUi, l: &BarLabels) -> Result<(), UiError> {
     let anchor = ui.screen_width - 800; // UI_ScreenAnchorX
     let color = pulse_color(ui);
@@ -2256,7 +2265,7 @@ pub fn resource_set_draw(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts
     match set {
         ResourceSet::Classic => {
             classic_bars(batch, assets, fonts, p, ui, l)?;
-            Ok(BarHover::default())
+            Ok(classic_hover(p, ui, assets.get("Images/Heart").size[1] as i32))
         }
         ResourceSet::FancyClassic { with_text } => fancy_bars(batch, assets, fonts, with_text, p, ui, l),
         ResourceSet::HorizontalBars { text_style } => horizontal_bars(batch, assets, fonts, text_style, p, ui, l),

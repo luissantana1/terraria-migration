@@ -72,6 +72,7 @@ pub mod menu_figures;
 pub mod menu_lists;
 pub mod craft_inputs;
 pub mod crafting_frame;
+pub mod crafting_window;
 pub mod input_feed;
 pub mod input_harness;
 pub mod input_send;

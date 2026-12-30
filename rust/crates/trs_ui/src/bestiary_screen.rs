@@ -186,7 +186,7 @@ pub struct BestiaryScreen {
 }
 
 /// Registers a mouse handler on an element (vanilla's `OnLeftClick += ...`: the element's `listens` bit).
-pub(crate) fn listen(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
+pub fn listen(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
     tree.get_mut(id).listens |= kind.bit();
 }
 
@@ -537,6 +537,11 @@ fn sort_or_filter_button(tree: &mut ElementTree, assets: &Assets, top: NodeId, t
 /// `UIWrappedSearchBar` (`UIWrappedSearchBar.cs`): the search button, the search box with the text (`UISearchBar`) and the
 /// cancel button. Returns the bar and the box.
 pub(crate) fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -> (NodeId, NodeId, NodeId) {
+    themed_search_bar(tree, assets, top, "Images/UI/Bestiary/Button_Search", DARK_PANEL)
+}
+
+/// [`search_bar`] with the button's picture and the box's colour of a theme.
+pub fn themed_search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId, button: &str, dark: Rgba) -> (NodeId, NodeId, NodeId) {
     let bar = tree.new_element("UIWrappedSearchBar", KIND_ELEMENT);
     {
         let e = tree.get_mut(bar);
@@ -546,7 +551,7 @@ pub(crate) fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -
     tree.set_padding(bar, 0.0);
     tree.append(top, bar);
 
-    let search_button = image_button(tree, assets, "Images/UI/Bestiary/Button_Search", Some("Images/UI/Bestiary/Button_Search_Border"));
+    let search_button = image_button(tree, assets, button, Some("Images/UI/Bestiary/Button_Search_Border"));
     tree.get_mut(search_button).v_align = 0.5;
     listen(tree, search_button, MouseKind::LeftClick);
     tree.append(bar, search_button);
@@ -560,7 +565,7 @@ pub(crate) fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -
         e.v_align = 0.5;
         e.h_align = 1.0;
     }
-    set_panel_colors(tree, box_panel, DARK_PANEL, DARK_PANEL);
+    set_panel_colors(tree, box_panel, dark, dark);
     tree.set_padding(box_panel, 0.0);
     listen(tree, box_panel, MouseKind::LeftClick);
     listen(tree, box_panel, MouseKind::RightClick);

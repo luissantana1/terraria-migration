@@ -26,6 +26,9 @@ list always falls (`least_one`, `one_of` for creatures; the rule `LeastOne` in `
 every creature (hidden in the bestiary); recipes beside Shimmer (the bit `STATION_FLAG_SHIMMER` in the snapshot, no new version), of any food, for each of a list (Blood Orb potions, tombstones, cooked fish), and
 31 changes of vanilla's recipes (`[[change]]`, `Step` in `mods/content.rs`); 37 things Shimmer turns into others.
 
+**The crafting window and icon texts (2026-12-30, found by the user; not yet played):** the window with the search box leads back to the list now (its hammer, Escape), has its search, categories and
+panel, and the icons that said nothing have their texts; plan 81, last section, lists what was not seen. The AppImage is older than this and than the character creation fixes.
+
 **What Calamity still leaves out:** in two treasure bags of the Abyss each thing of a choice falls by itself (as often); what differs on one day of the year. Then tooltips (185), `ModSceneEffect` (music, 56), the mod's life bars (57), right click on its furniture (about 115),
 `SaveData`/`LoadData` (38), tile entities (23), and 47 recipes that should have to be learned.
 

@@ -19,6 +19,8 @@ pub const CELL: i32 = 44;
 pub const GRID_SCALE: f32 = 3465.0 / 4095.0;
 /// `UpdateCraftAreaSize` (non-guide): the grid container is the window's bottom 77 pixels cut off, so its height is `-77` plus fill.
 pub const CRAFT_AREA: f32 = 77.0;
+/// The same with the Guide's menu open: his slot lies in the window.
+pub const CRAFT_AREA_GUIDE: f32 = 130.0;
 /// `UICreativeItemsInfiniteFilteringOptions`: one 40 pixel button per filter.
 pub const FILTER_STEP: f32 = 40.0;
 
@@ -37,6 +39,8 @@ pub struct LayoutInput {
     pub items: usize,
     /// The scroll view position before this frame (`UIScrollbar.ViewPosition`, pixels).
     pub view: f32,
+    /// `Main.InGuideCraftMenu`.
+    pub guide: bool,
 }
 
 /// The laid-out window. The tree is kept: the list's overflow clip (`list::clipping_rectangle`) reads it when the grid is drawn.
@@ -117,7 +121,7 @@ pub fn build(input: &LayoutInput) -> CraftingLayout {
     t.append(panel, search);
     // The grid container: the panel's inner rectangle without the bottom 77 pixels, aligned to the bottom (VAlign 1).
     let grid = t.new_element("gridContainer", KIND_ELEMENT);
-    place(&mut t, grid, 0.0, 0.0, SD::FILL, SD::new(-CRAFT_AREA, 1.0));
+    place(&mut t, grid, 0.0, 0.0, SD::FILL, SD::new(-if input.guide { CRAFT_AREA_GUIDE } else { CRAFT_AREA }, 1.0));
     t.get_mut(grid).v_align = 1.0;
     t.append(panel, grid);
     // The separator: 8 narrower than the container, centred.
@@ -243,7 +247,7 @@ mod tests {
     use super::*;
 
     fn input(screen: [f32; 2], items: usize, view: f32) -> LayoutInput {
-        LayoutInput { screen, ui_scale: 1.0, description_size: [100.0, 16.0], filter_count: 11, items, view }
+        LayoutInput { screen, ui_scale: 1.0, description_size: [100.0, 16.0], filter_count: 11, items, view, guide: false }
     }
 
     #[test]
