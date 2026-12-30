@@ -30,9 +30,35 @@ to run even with the same build, so it says nothing there. `mods_wasm.rs` compar
 
 **Installed mods gain only after they are translated again** (`made` is 15). Until then they run as before.
 
+## Round 2 (done): the four fixes the user ordered on 2026-12-30
+
+1. **Entering a world.** `List.Contains` (`has` in `rt/src/more.rs`) copied the whole list at each question, and Calamity asks one for every tile of the world: fixed, for every mod. Tiles of a column come in
+   runs (`lately::Run`), numbers in sets and dictionaries are found by a plain hash, and the text builder of the window mods copies whole texts. This work was **not** a freeze in the game, as round 1 said: the
+   window waits for the second tick behind its loading page, so it is loading time.
+2. **Cheaper calls for each shot.** The answers of `is_so` about lists of kinds, the marks (`mark`) and "is this kind of the rogue class" (hundreds of comparisons) are kept (`lately::Said`, `Known`). No call is left out:
+   nothing says for sure that a mod would do nothing in it. Marks are asked for anew when `marks_changed` of the game or an own change says so.
+3. **Homing shots.** A search through all creatures brings only what says whether one is a target (`search_npcs`, `lately::SEARCHED`), and nothing of empty slots; place and size are read with one look (`pair`);
+   `clear_line` is written out (a test holds it against vanilla's on 180,000 ways). 5 to 10 % each: what is left is the mod's own loop over all creatures.
+4. **What goes to the window.** Measured first (`[SENT]`): of the 430 KB a tick in the crowd nearly everything changes each tick, so "send only what changed" would save about 1 % and was **not built**. Reading takes
+   0.03 ms. The writing itself is cheaper: whole numbers, lists and names at once instead of byte by byte. The bytes are the same, no new version of the link.
+
+| `trs_host --ticks 300`, first tick included | Before (round 1) | After |
+|---|---|---|
+| quiet | 6.1 ms | 4.8 ms |
+| 20 NPCs, 60 shots | 9.0 ms | 7.3 ms |
+| 200 NPCs, 1,000 shots | 38.6 ms | 34 to 35 ms |
+| the longest tick (entering the world) | 0.95 s | 0.68 s |
+| packing in the crowd | 1.5 ms | 1.2 ms |
+
+"Before" and "after" are the same Calamity sources, each built with its own API. Calls, the place where the player ends and the failing functions are equal; the `check` build found no old value (900 ticks of the fight,
+600 of the crowd); without mods the fingerprints are equal.
+
+**Lessons.** The debugger's stacks end at the first function of a mod, which made two of the first readings wrong. `TRS_PERF_MAP=1` writes where each function of the mods lies, and wasmtime keeps a chain of frames that
+can be walked from there. And two "faster" versions were slower than what they replaced until they were timed alone.
+
 ## Not done
 
-- The crowd still takes more than twice the time a tick has. It is a load for measuring, far more than a usual fight.
-- The first tick in a world with the mods takes about a second (`player_enter` of Calamity, Cheat Sheet and Recipe Browser).
-- `projectile_all_pre_ai` and `_post_ai` are called for every shot (about 1.5 ms each in the crowd), the homing shots still take 5 ms.
+- The crowd still takes twice the time a tick has. It is a load for measuring, far more than a usual fight.
+- Entering a world: Cheat Sheet 0.3 s, Calamity 0.23 s, Recipe Browser 0.2 s. The start of the game with these mods before that takes about 3.6 s.
+- The homing shots (3.6 ms) and Calamity's shots that look along a line at every creature (2.4 ms) in the crowd.
 - Vanilla's own list of ideas is in `77-step-12-threads.md` (O1 to O17).

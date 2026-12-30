@@ -493,6 +493,7 @@ pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
 }
 /// The world was read from `file`.
 pub fn world_loaded(g: &Game, file: &Path) {
+    g.mods.marks_changed.update(|n| n.wrapping_add(1));
     g.mods.marks.borrow_mut().clear();
     g.mods.tiles.ores.borrow_mut().clear();
     g.mods.tiles.fresh.set(false);

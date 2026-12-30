@@ -120,7 +120,7 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `Host.HostWrite+EntitySnap.Write` (HostWrite.cs:1356).
+/// `Host.HostWrite+EntitySnap.Write` (HostWrite.cs:1361).
 pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_entity_snap::Object>, mut b: List<u8>) {
     host_write::u8(g, b.clone(), this.kind_.get());
     host_write::i32(g, b.clone(), this.index.get());
@@ -137,13 +137,7 @@ pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_entity_snap::Object>, mut b: 
     host_write::i8(g, b.clone(), this.sprite_direction.get());
     host_write::f32(g, b.clone(), this.rotation.get());
     host_write::i32(g, b.clone(), this.frame.get());
-    {
-        let mut k: i32 = 0i32;
-        while (k < 4i32) {
-            host_write::f32(g, b.clone(), unsafe { this.ai.r() }.at((k) as usize).get());
-            k += 1;
-        }
-    }
+    crate::tell::floats(g, b.clone(), this.ai.get());
     host_write::i32(g, b.clone(), this.alpha.get());
     host_write::f32(g, b.clone(), this.scale.get());
     host_write::i32(g, b.clone(), this.life.get());
@@ -151,13 +145,7 @@ pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_entity_snap::Object>, mut b: 
     host_write::i32(g, b.clone(), this.frame_width.get());
     host_write::i32(g, b.clone(), this.frame_height.get());
     host_write::f64(g, b.clone(), this.frame_counter.get());
-    {
-        let mut k: i32 = 0i32;
-        while (k < 4i32) {
-            host_write::f32(g, b.clone(), unsafe { this.local_ai.r() }.at((k) as usize).get());
-            k += 1;
-        }
-    }
+    crate::tell::floats(g, b.clone(), this.local_ai.get());
     host_write::f32(g, b.clone(), this.gfx_off_y.get());
     host_write::u8(g, b.clone(), this.hide.get());
     {
@@ -172,20 +160,8 @@ pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_entity_snap::Object>, mut b: 
     host_write::u32(g, b.clone(), this.status.get());
     host_write::i32(g, b.clone(), this.held_type.get());
     host_write::i32(g, b.clone(), this.life_max.get());
-    {
-        let mut k: i32 = 0i32;
-        while (k < 4i32) {
-            host_write::f32(g, b.clone(), unsafe { this.emote_pre.r() }.at((k) as usize).get());
-            k += 1;
-        }
-    }
-    {
-        let mut k: i32 = 0i32;
-        while (k < 4i32) {
-            host_write::f32(g, b.clone(), unsafe { this.local_ai_pre.r() }.at((k) as usize).get());
-            k += 1;
-        }
-    }
+    crate::tell::floats(g, b.clone(), this.emote_pre.get());
+    crate::tell::floats(g, b.clone(), this.local_ai_pre.get());
     host_write::i32(g, b.clone(), this.town_variant.get());
     host_write::i32(g, b.clone(), this.alt_texture.get());
     host_write::i16(g, b.clone(), (this.owner.get() as i32));
@@ -203,13 +179,7 @@ pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_entity_snap::Object>, mut b: 
     host_write::u8(g, b.clone(), this.homeless.get());
     host_write::u8(g, b.clone(), this.show_indicator.get());
     host_write::u8(g, b.clone(), this.given_name_len.get());
-    {
-        let mut k: i32 = 0i32;
-        while (k < 32i32) {
-            host_write::u16(g, b.clone(), unsafe { this.given_name.r() }.at((k) as usize).get());
-            k += 1;
-        }
-    }
+    crate::tell::letters(g, b.clone(), this.given_name.get());
     host_write::i32(g, b.clone(), this.rarity.get());
     host_write::i32(g, b.clone(), this.npc_damage.get());
     host_write::u8(g, b.clone(), this.npc_flags.get());

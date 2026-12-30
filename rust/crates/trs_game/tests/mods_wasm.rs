@@ -520,6 +520,71 @@ fn plain_values_together_are_those_one_by_one() {
             reach::block(g, what, slot, 1, |v| all.extend_from_slice(v)).unwrap();
             assert_eq!(all, alone, "of {what}");
         }
+        // A search through all creatures brings what it wants, each to the same place; of an empty slot only that it is empty.
+        let mut one_by_one = vec![];
+        reach::block(g, what::NPC, 0, 200, |v| one_by_one.push(v.to_vec())).unwrap();
+        for all in [false, true] {
+            let mut to = vec![0xffu8; 200 * 26 * 8];
+            reach::search_npcs(g, all, &mut to).unwrap();
+            for (slot, (row, own)) in to.chunks_exact(26 * 8).zip(&one_by_one).enumerate() {
+                assert_eq!(own.len(), 26);
+                for (f, (b, v)) in row.chunks_exact(8).zip(own).enumerate() {
+                    let brought = f == 6 || own[6] != 0.0 && (all || [0, 1, 4, 5, 10, 11, 20, 22].contains(&f));
+                    assert_eq!(b, if brought { v.to_le_bytes() } else { [0xff; 8] }, "value {f} of {slot}");
+                }
+            }
+        }
+        assert!(one_by_one.iter().any(|v| v[6] != 0.0) && one_by_one.iter().any(|v| v[6] == 0.0));
+        assert!(reach::search_npcs(g, false, &mut [0; 8]).is_err());
+        // Tiles, one below the other, past the end of the world too.
+        let high = g.main.max_tiles_y.get();
+        for (x, y) in [(100, 300), (5, high - 9), (g.main.max_tiles_x.get() + 3, 0)] {
+            for field in 0..=numbers::tile::YELLOW_WIRE {
+                let mut run = vec![];
+                reach::block(g, what::TILE | field << 8, x << 16 | y, 20, |v| run.extend_from_slice(v)).unwrap();
+                let alone: Vec<f64> = (0..20).map(|n| reach::value(g, what::TILE, x << 16 | (y + n), field, None).unwrap()).collect();
+                assert_eq!(run, alone, "value {field} at {x} {y}");
+            }
+        }
         assert!(reach::block(g, what::NPC, 0, 202, |_| {}).is_err() && reach::block(g, what::PLAYER, 0, 1, |_| {}).is_err());
+    });
+}
+
+/// The way of a shot to its target, written out for mods (`reach::clear_line`), against vanilla's.
+#[test]
+fn a_clear_line_is_vanillas() {
+    use trs_worldgen::vals::Vector2;
+    game("line", |g| {
+        let mut n = 7u32;
+        let mut next = |below: u32| {
+            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+            (n >> 8) % below
+        };
+        let (wide, high) = (g.main.max_tiles_x.get(), g.main.max_tiles_y.get());
+        // Few and many tiles, some of them switched off, platforms, and at each edge of the world.
+        for (x0, y0) in [(300, 300), (0, 0), (wide - 60, high - 60)] {
+            for x in x0..x0 + 60 {
+                for y in y0..y0 + 60 {
+                    let t = g.grid.at(x, y);
+                    t.type_.set([1, 19, 0, 4][next(4) as usize]);
+                    t.s_tile_header.set(if next(if x < x0 + 30 { 40 } else { 9 }) > 0 { 0 } else { [32, 32, 96][next(3) as usize] });
+                }
+            }
+        }
+        let (mut clear, mut all) = (0, 0);
+        for (x0, y0) in [(300, 300), (0, 0), (wide - 60, high - 60)] {
+            for _ in 0..60000 {
+                let far = [3, 12, 60][next(3) as usize];
+                let (x, y) = (next(60) as i32, next(60) as i32);
+                let mut place = |d: i32, x: i32| (d + x) as f32 * 16.0 + next(160) as f32 / 10.0;
+                let from = Vector2 { x: place(x0, x), y: place(y0, y) };
+                let (dx, dy) = (next(far) as i32, next(far) as i32);
+                let to = Vector2 { x: ((x0 + dx + x.min(60 - far as i32)) * 16) as f32, y: ((y0 + dy + y.min(60 - far as i32)) * 16) as f32 };
+                let vanilla = trs_game::state::collision::can_hit_line(g, from, 0, 0, to, 0, 0);
+                assert_eq!(mods::reach::clear_line(g, from.x, from.y, to.x, to.y), vanilla, "{from:?} {to:?}");
+                (clear, all) = (clear + vanilla as i32, all + 1);
+            }
+        }
+        assert!(clear > all / 20 && clear < all * 19 / 20, "{clear} of {all}");
     });
 }

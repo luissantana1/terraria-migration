@@ -69,6 +69,8 @@ pub struct Mods {
     heard: std::cell::RefCell<Vec<u8>>,
     /// What has happened in this world, by `mod:name`: bosses that are beaten and what code sets. Kept with the world (`saves`).
     pub marks: std::cell::RefCell<std::collections::BTreeMap<String, i32>>,
+    /// Counts up when they change: the code of a mod keeps what it was told until then.
+    pub marks_changed: std::cell::Cell<u32>,
     /// Mods whose code was switched off since the start.
     pub failed: std::cell::RefCell<Vec<String>>,
     /// Functions that were left out since the start: the mod, and what was said of it.

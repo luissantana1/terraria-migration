@@ -43,7 +43,13 @@ fn engine() -> Result<&'static Engine, String> {
     let e = ENGINE.get_or_init(|| {
         // A big mod's functions call the game, which calls the mod again (a boss makes an NPC, which every mod looks at): the half megabyte that is usual is too little.
         // The threads the game runs on have 256 MB and more.
-        let engine = Engine::new(Config::new().epoch_interruption(true).async_stack_size(32 << 20).max_wasm_stack(16 << 20)).map_err(said)?;
+        let mut how = Config::new();
+        how.epoch_interruption(true).async_stack_size(32 << 20).max_wasm_stack(16 << 20);
+        // For measuring: where each function of the mods lies (`/tmp/perf-PID.map`, which `perf` reads).
+        if std::env::var_os("TRS_PERF_MAP").is_some() {
+            how.profiler(wasmtime::ProfilingStrategy::PerfMap);
+        }
+        let engine = Engine::new(&how).map_err(said)?;
         let beat = engine.clone();
         std::thread::Builder::new().name("mods' clock".into()).spawn(move || loop {
             std::thread::sleep(BEAT);
@@ -135,9 +141,11 @@ fn old_now(c: &mut impl AsContextMut<Data = Now>) {
     let mut c = c.as_context_mut();
     let (Some(m), at) = (c.data().memory, c.data().counts) else { return };
     if at != 0 {
-        if let Some(n) = m.data_mut(&mut c).get_mut(at..at + 4).and_then(|b| b.try_into().ok()).map(|b: &mut [u8; 4]| b) {
+        let marks = c.data().game().map_or(0, |g| g.mods.marks_changed.get());
+        if let Some((n, of_marks)) = m.data_mut(&mut c).get_mut(at..at + 8).and_then(|b| b.split_first_chunk_mut::<4>()) {
             // 0 stands for never.
             *n = u32::from_le_bytes(*n).checked_add(1).unwrap_or(1).to_le_bytes();
+            of_marks.copy_from_slice(&marks.to_le_bytes());
         }
     }
 }
@@ -252,6 +260,12 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
                 now.chunks_exact_mut(8).zip(v).for_each(|(b, v)| b.copy_from_slice(&v.to_le_bytes()));
                 left = rest;
             }).map_err(no)
+        };
+        search_npcs |c, all: i32, to: i32, now: i32| {
+            c.data_mut().counts = now as u32 as usize;
+            let (g, memory) = (c.data().game()? as *const Game, c.data().memory.ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?);
+            // SAFETY: as in `Now::game`.
+            reach::search_npcs(unsafe { &*g }, all != 0, memory.data_mut(&mut c).get_mut(to as u32 as usize..).unwrap_or_default()).map_err(no)
         };
         set |c, what: i32, slot: i32, field: i32, v: f64| reach::value(c.data().game()?, what, slot, field, Some(v)).map(drop).map_err(no);
         part |c, what: i32, slot: i32, list: i32, i: i32| reach::part(c.data().game()?, what, slot, list, i, None).map_err(no);

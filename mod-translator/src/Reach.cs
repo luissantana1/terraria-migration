@@ -95,7 +95,7 @@ partial class Translation
 	void OfKind(string what, string of, string name) { string k = what + " " + of; if (!ofClass.TryGetValue(k, out var l)) ofClass[k] = l = new(); l.Add(Name + ":" + name); }
 	string IsOfKind(string what, string of, string kind)
 	{
-		string fn = "is_" + what.ToLowerInvariant() + "_of_" + of.Split(':')[^1]; if (!statics.ContainsKey(fn)) { var all = new List<string>(); foreach (string n in ofClass.GetValueOrDefault(what + " " + of) ?? new()) try { all.Add(Number(what, n)); } catch (Unknown) { } statics[fn] = $"fn {fn}(k: i32) -> bool {{ {(all.Count == 0 ? "false" : string.Join(" || ", all.Select(n => $"k == {n}")))} }}"; } return $"{fn}({kind})";
+		string fn = "is_" + what.ToLowerInvariant() + "_of_" + of.Split(':')[^1]; if (!statics.ContainsKey(fn)) { var all = new List<string>(); foreach (string n in ofClass.GetValueOrDefault(what + " " + of) ?? new()) try { all.Add(Number(what, n)); } catch (Unknown) { } statics[fn] = $"fn {fn}(k: i32) -> bool {{ {(all.Count == 0 ? "false" : "static KNOWN: Known = Known::new(); KNOWN.of(k, || " + string.Join(" || ", all.Select(n => $"k == {n}")) + ")")} }}"; } return $"{fn}({kind})";
 	}
 	void Class(INamedTypeSymbol t)
 	{

@@ -94,7 +94,7 @@ impl Tell {
     }
 }
 
-fn floats(b: &mut Vec<u8>, all: &[f32]) {
+fn many_floats(b: &mut Vec<u8>, all: &[f32]) {
     all.iter().for_each(|v| b.extend(v.to_le_bytes()));
 }
 fn ints(b: &mut Vec<u8>, all: &[i32]) {
@@ -102,6 +102,26 @@ fn ints(b: &mut Vec<u8>, all: &[i32]) {
 }
 fn color(b: &mut Vec<u8>, c: Color) {
     b.extend([c.r(), c.g(), c.b(), c.a()]);
+}
+pub fn four(_: &Game, b: List<u8>, v: i32) {
+    b.append(&v.to_le_bytes());
+}
+pub fn nothing(_: &Game, b: List<u8>, count: i32) {
+    b.append(&vec![0; count.max(0) as usize]);
+}
+pub fn floats(_: &Game, b: List<u8>, all: Arr<f32>) {
+    let mut out = [0; 16];
+    for (k, to) in out.chunks_exact_mut(4).enumerate() {
+        to.copy_from_slice(&all.at(k).get().to_le_bytes());
+    }
+    b.append(&out);
+}
+pub fn letters(_: &Game, b: List<u8>, all: Arr<u16>) {
+    let mut out = [0; 64];
+    for (k, to) in out.chunks_exact_mut(2).enumerate() {
+        to.copy_from_slice(&all.at(k).get().to_le_bytes());
+    }
+    b.append(&out);
 }
 /// UTF-16 units behind their number.
 pub fn units(b: &mut Vec<u8>, text: &str, most: usize) {
@@ -151,7 +171,7 @@ pub fn hit_frame(g: &Game, texts: &[(Rectangle, Color, Str, bool, bool)]) -> Vec
     [dust.len(), gores.len(), texts.len()].map(|n| b.extend((n as u16).to_le_bytes()));
     for d in &dust {
         let (at, v, f) = (d.position.get(), d.velocity.get(), d.frame.get());
-        floats(&mut b, &[at.x, at.y, v.x, v.y, d.fade_in.get(), d.scale.get(), d.rotation.get()]);
+        many_floats(&mut b, &[at.x, at.y, v.x, v.y, d.fade_in.get(), d.scale.get(), d.rotation.get()]);
         let flags = [&d.no_gravity, &d.no_light, &d.no_light_emittance, &d.full_bright, &d.first_frame];
         b.push(flags.iter().enumerate().map(|(i, f)| (f.get() as u8) << i).sum());
         ints(&mut b, &[d.type_.get()]);
@@ -162,14 +182,14 @@ pub fn hit_frame(g: &Game, texts: &[(Rectangle, Color, Str, bool, bool)]) -> Vec
         let now = look(&g.main.gore.get().at(m.slot).get());
         let was = m.left;
         let changed = [now.1 != was.1, now.0 != was.0, now.2 != was.2, now.3 != was.3, now.4 != was.4, now.5 != was.5, now.5];
-        floats(&mut b, &[m.at.x, m.at.y, m.velocity.x, m.velocity.y]);
+        many_floats(&mut b, &[m.at.x, m.at.y, m.velocity.x, m.velocity.y]);
         ints(&mut b, &[m.kind]);
-        floats(&mut b, &[m.scale]);
+        many_floats(&mut b, &[m.scale]);
         let changed = if changed[5] { changed } else { [changed[0], changed[1], changed[2], changed[3], changed[4], false, false] };
         b.push(changed.iter().enumerate().map(|(i, f)| (*f as u8) << i).sum());
-        floats(&mut b, &[now.1.x, now.1.y, now.0.x - was.0.x, now.0.y - was.0.y]);
+        many_floats(&mut b, &[now.1.x, now.1.y, now.0.x - was.0.x, now.0.y - was.0.y]);
         ints(&mut b, &[now.2, now.3]);
-        floats(&mut b, &[now.4]);
+        many_floats(&mut b, &[now.4]);
     }
     for (place, c, text, dramatic, dot) in texts {
         ints(&mut b, &[place.x, place.y, place.width, place.height]);
@@ -184,9 +204,9 @@ pub fn hit_frame(g: &Game, texts: &[(Rectangle, Color, Str, bool, bool)]) -> Vec
 pub fn popup_text(g: &Game, what: &advanced_popup_request::Struct, at: Vector2) {
     g.tell.popup(|out| {
         let mut b = vec![1];
-        floats(&mut b, &[at.x, at.y]);
+        many_floats(&mut b, &[at.x, at.y]);
         units(&mut b, what.text.0.as_deref().unwrap_or(""), 256);
-        floats(&mut b, &[what.velocity.x, what.velocity.y]);
+        many_floats(&mut b, &[what.velocity.x, what.velocity.y]);
         color(&mut b, what.color);
         ints(&mut b, &[what.duration_in_frames]);
         out.add_range(List::from_vec(b));
@@ -202,7 +222,7 @@ pub fn light(g: &Game, x: i32, y: i32, c: Vector3) {
     }
     let mut b = g.tell.lights.borrow_mut();
     ints(&mut b, &[x, y]);
-    floats(&mut b, &[c.x, c.y, c.z]);
+    many_floats(&mut b, &[c.x, c.y, c.z]);
 }
 
 /// Until it is dropped nothing `NPC.FindFrame` makes is told.

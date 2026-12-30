@@ -406,6 +406,7 @@ pub fn mark(g: &Game, name: &str) -> i32 {
 /// 0 takes it away.
 pub fn set_mark(g: &Game, name: &str, v: i32) {
     super::wire::tell_mark(g, name, v);
+    g.mods.marks_changed.update(|n| n.wrapping_add(1));
     let mut all = g.mods.marks.borrow_mut();
     if v == 0 { drop(all.remove(name)) } else { drop(all.insert(name.to_string(), v)) }
 }

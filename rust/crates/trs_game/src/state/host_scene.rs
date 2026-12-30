@@ -20,14 +20,14 @@ impl Statics {
     }
 }
 
-/// `Host.HostScene.At` (HostWrite.cs:3253).
+/// `Host.HostScene.At` (HostWrite.cs:3258).
 #[inline]
 pub fn at<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> TileRef<'a> {
     let mut t: TileRef<'a> = g.grid.at(x, y);
     return t;
 }
 
-/// `Host.HostScene.Build` (HostWrite.cs:3277).
+/// `Host.HostScene.Build` (HostWrite.cs:3282).
 pub fn build<'a>(g: &'a Gen) {
     let mut width: i32 = 152i32;
     let mut x0: i32 = (g.main.spawn_tile_x.get() + 70i32);
@@ -310,7 +310,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Host.HostScene._hook", || g.host_scene.hook.set((-1i32)));
 }
 
-/// `Host.HostScene.Fill` (HostWrite.cs:3269).
+/// `Host.HostScene.Fill` (HostWrite.cs:3274).
 #[inline]
 pub fn fill<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut liquid_type: i32) {
     let mut t: TileRef<'a> = host_scene::at(g, x, y);
@@ -319,7 +319,7 @@ pub fn fill<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut liquid_type: i32) {
     tile::liquid_type_i32(g, t, liquid_type);
 }
 
-/// `Host.HostScene.Run` (HostWrite.cs:3356).
+/// `Host.HostScene.Run` (HostWrite.cs:3361).
 pub fn run<'a>(g: &'a Gen, mut p: Ref<player::Object>, mut kind: i32, mut a: Arr<i32>) {
     's1: {
         match kind {
@@ -742,7 +742,7 @@ pub fn run<'a>(g: &'a Gen, mut p: Ref<player::Object>, mut kind: i32, mut a: Arr
     }
 }
 
-/// `Host.HostScene.Solid` (HostWrite.cs:3259).
+/// `Host.HostScene.Solid` (HostWrite.cs:3264).
 #[inline]
 pub fn solid<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut slope: u8, mut half: bool) {
     let mut t: TileRef<'a> = host_scene::at(g, x, y);
@@ -757,7 +757,7 @@ pub fn solid<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut slope: 
     }
 }
 
-/// `Host.HostScene.Strike` (HostWrite.cs:3478).
+/// `Host.HostScene.Strike` (HostWrite.cs:3483).
 pub fn strike<'a>(g: &'a Gen, mut p: Ref<player::Object>, mut type_: i32, mut pull: bool, mut make: bool, mut crit: bool) -> bool {
     if (make && (type_ > 0i32)) {
         npc::new_npc(

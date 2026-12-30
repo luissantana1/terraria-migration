@@ -147,6 +147,12 @@ pub fn block(g: &Game, kind: i32, first: i32, count: i32, mut put: impl FnMut(&[
             put(&[at.x as f64, at.y as f64, speed.x as f64, speed.y as f64, $o.width.get().out(), $o.height.get().out(), $o.active.get().out(), $kind, $($o.$f.get().out(),)* $($o.$after.get().out()),*])
         }};
     }
+    // One value (in the bits from 8 on) of so many tiles, one below the other.
+    if kind & 255 == what::TILE {
+        let all: Vec<f64> = (first..first.saturating_add(count.min(1 << 12))).map(|at| tile_value(g, at >> 16, at & 0xffff, kind >> 8, None)).collect::<Result<_, _>>()?;
+        put(&all);
+        return Ok(());
+    }
     for slot in first..first.saturating_add(count) {
         match kind {
             what::NPC => {
@@ -171,6 +177,36 @@ pub fn block(g: &Game, kind: i32, first: i32, count: i32, mut put: impl FnMut(&[
     }
     Ok(())
 }
+
+/// Of each creature the values of `block`, each to its place there: 200 rows of numbers; of an empty slot only that it is empty. Without `all` only `SEARCHED`:
+/// where it is, its size and what says whether it is a target.
+pub fn search_npcs(g: &Game, all: bool, to: &mut [u8]) -> Result<(), String> {
+    use numbers::npc::*;
+    if to.len() < 200 * NPC_VALUES * 8 {
+        return Err("no room for the creatures".into());
+    }
+    for (slot, row) in to.chunks_exact_mut(NPC_VALUES * 8).take(200).enumerate() {
+        let o = an_npc(g, slot as i32)?;
+        let mut put = |n: i32, v: f64| row[n as usize * 8..n as usize * 8 + 8].copy_from_slice(&v.to_le_bytes());
+        let here = o.active.get();
+        put(ACTIVE, here.out());
+        if here && all {
+            block(g, what::NPC, slot as i32, 1, |v| v.iter().enumerate().for_each(|(n, v)| put(n as i32, *v)))?;
+        } else if here {
+            let at = o.position.get();
+            put(X, at.x as f64);
+            put(Y, at.y as f64);
+            put(WIDTH, o.width.get().out());
+            put(HEIGHT, o.height.get().out());
+            put(LIFE, o.life.get().out());
+            put(LIFE_MAX, o.life_max.get().out());
+            put(FRIENDLY - (LOCAL3 + 1 - AI0), o.friendly.get().out());
+            put(BOSS - (LOCAL3 + 1 - AI0), o.boss.get().out());
+        }
+    }
+    Ok(())
+}
+const NPC_VALUES: usize = (numbers::npc::NET_UPDATE + 1 - (numbers::npc::LOCAL3 + 1 - numbers::npc::AI0)) as usize;
 
 /// Reads a value, after writing it when there is `new`.
 pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Result<f64, String> {
@@ -537,8 +573,50 @@ pub fn rising_text(g: &Game, [x, y, width, height]: [i32; 4], color: u32, text: 
 pub fn solid(g: &Game, x: i32, y: i32) -> bool {
     world_gen::solid_tile_i32_i32_bool(g, x, y, false)
 }
+/// `Collision.CanHitLine` between two places without a size. Shots of mods that look for a target ask it thousands of times a tick, so it is written out here;
+/// a test holds it against vanilla's (`mods_wasm.rs`).
 pub fn clear_line(g: &Game, x: f32, y: f32, to_x: f32, to_y: f32) -> bool {
-    collision::can_hit_line(g, at(x, y), 0, 0, at(to_x, to_y), 0, 0)
+    let (wide, high) = (g.main.max_tiles_x.get(), g.main.max_tiles_y.get());
+    let across = |v: f32| trs_worldgen::rt::i32_f64((v / 16.0) as f64).max(1).min(wide - 1);
+    let down = |v: f32| trs_worldgen::rt::i32_f64((v / 16.0) as f64).max(1).min(high - 40);
+    let (mut x, mut y, to_x, to_y) = (across(x), down(y), across(to_x), down(to_y));
+    let (mut left_x, mut left_y) = ((x - to_x).abs(), (y - to_y).abs());
+    if left_x == 0 && left_y == 0 { return true; }
+    // SAFETY: nothing is written while they are read.
+    let (solid, tops) = unsafe { (g.main.tile_solid.r(), g.main.tile_solid_top.r()) };
+    // Where there is nothing (past the edge) vanilla says no, and past the end of its array it fails, which is no as well.
+    #[inline(always)]
+    fn stops(g: &Game, solid: &Arr<bool>, tops: &Arr<bool>, x: i32, y: i32) -> bool {
+        if x > 8400 || y > 2400 { return true; }
+        let t = g.grid.at(x, y);
+        if t.is_null() { return true; }
+        if t.s_tile_header.get() & 96 != 32 { return false; }
+        let kind = t.type_.get() as usize;
+        kind as i32 >= solid.len() || (solid.at(kind).get() && !tops.at(kind).get())
+    }
+    let (a, b) = (left_x as f32, left_y as f32);
+    let step_x = if a == 0.0 { 0.0 } else if b != 0.0 && a > b { a / b } else { 1.0 };
+    let step_y = if b == 0.0 { 0.0 } else if a != 0.0 && a <= b { b / a } else { 1.0 };
+    let (way_x, way_y) = ((to_x - x).signum(), (to_y - y).signum());
+    let (mut rest_x, mut rest_y) = (0.0f32, 0.0f32);
+    let mut sideways = y < to_y;
+    let mut there = false;
+    loop {
+        let (rest, step) = if sideways { (&mut rest_x, step_x) } else { (&mut rest_y, step_y) };
+        *rest += step;
+        let steps = *rest as i32;
+        *rest -= steps as f32;
+        let (dx, dy) = if sideways { (0, 1) } else { (1, 0) };
+        for _ in 0..steps {
+            if stops(g, solid, tops, x, y) || stops(g, solid, tops, x - dx, y - dy) || stops(g, solid, tops, x + dx, y + dy) { return false; }
+            if left_x == 0 && left_y == 0 { there = true; break; }
+            if sideways { x += way_x; left_x -= 1 } else { y += way_y; left_y -= 1 }
+            there |= left_x == 0 && left_y == 0 && steps == 1;
+        }
+        sideways = if sideways { left_y == 0 } else { left_x != 0 };
+        // Vanilla looks here after each part of the way; the next part begins with the same place.
+        if there { return !stops(g, solid, tops, x, y); }
+    }
 }
 pub fn random(g: &Game, below: i32) -> i32 {
     g.rand().next_i32(below.max(0))

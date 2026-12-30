@@ -116,7 +116,12 @@ public static class HostWrite
 	private static void Flag(List<byte> b, bool v) { b.Add((byte)(v ? 1 : 0)); }
 	private static void I16(List<byte> b, int v) { b.Add((byte)v); b.Add((byte)(v >> 8)); }
 	private static void U16(List<byte> b, ushort v) { b.Add((byte)v); b.Add((byte)(v >> 8)); }
-	private static void I32(List<byte> b, int v) { b.Add((byte)v); b.Add((byte)(v >> 8)); b.Add((byte)(v >> 16)); b.Add((byte)(v >> 24)); }
+	/// Four bytes, and so many empty ones, at once: every tick writes some hundred thousand of them (crate::tell).
+	private static extern void Four(List<byte> b, int v);
+	private static extern void Nothing(List<byte> b, int count);
+	private static extern void Floats(List<byte> b, float[] all);
+	private static extern void Letters(List<byte> b, ushort[] all);
+	private static void I32(List<byte> b, int v) { Four(b, v); }
 	private static void U32(List<byte> b, uint v) { I32(b, (int)v); }
 	private static void I64(List<byte> b, long v) { I32(b, (int)v); I32(b, (int)(v >> 32)); }
 	private static void U64(List<byte> b, ulong v) { I64(b, (long)v); }
@@ -343,7 +348,7 @@ public static class HostWrite
 		U8(b, owner);
 		if (slot < 0)
 		{
-			for (int i = 0; i < 191 * 268; i++) U8(b, 0);
+			Nothing(b, 191 * 268);
 			I32(b, 0); U8(b, owner); U8(b, 0); U8(b, 0); I32(b, Main.npcShop);
 			for (int i = 0; i < 4; i++) I64(b, 0L);
 			U8(b, owner); U8(b, 0); I64(b, 0L);
@@ -1370,7 +1375,7 @@ public static class HostWrite
 			I8(b, SpriteDirection);
 			F32(b, Rotation);
 			I32(b, Frame);
-			for (int k = 0; k < 4; k++) F32(b, Ai[k]);
+			Floats(b, Ai);
 			I32(b, Alpha);
 			F32(b, Scale);
 			I32(b, Life);
@@ -1378,7 +1383,7 @@ public static class HostWrite
 			I32(b, FrameWidth);
 			I32(b, FrameHeight);
 			F64(b, FrameCounter);
-			for (int k = 0; k < 4; k++) F32(b, LocalAi[k]);
+			Floats(b, LocalAi);
 			F32(b, GfxOffY);
 			U8(b, Hide);
 			for (int k = 0; k < 4; k++) U8(b, Tint[k]);
@@ -1387,8 +1392,8 @@ public static class HostWrite
 			U32(b, Status);
 			I32(b, HeldType);
 			I32(b, LifeMax);
-			for (int k = 0; k < 4; k++) F32(b, EmotePre[k]);
-			for (int k = 0; k < 4; k++) F32(b, LocalAiPre[k]);
+			Floats(b, EmotePre);
+			Floats(b, LocalAiPre);
 			I32(b, TownVariant);
 			I32(b, AltTexture);
 			I16(b, Owner);
@@ -1406,7 +1411,7 @@ public static class HostWrite
 			U8(b, Homeless);
 			U8(b, ShowIndicator);
 			U8(b, GivenNameLen);
-			for (int k = 0; k < 32; k++) U16(b, GivenName[k]);
+			Letters(b, GivenName);
 			I32(b, Rarity);
 			I32(b, NpcDamage);
 			U8(b, NpcFlags);

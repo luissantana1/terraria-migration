@@ -1016,6 +1016,9 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     h.g.mods.share.on.set(true);
     // What was sent, as one number: the same before and after a change that must not change it.
     let mut print = 0xcbf29ce484222325u64;
+    // How much of it is as it was the last time, by its kind; and how long the state takes to read.
+    let mut sent: std::collections::BTreeMap<u8, (Vec<u8>, usize, usize)> = Default::default();
+    let mut reads = vec![];
     let kinds = of_crowd(&h.g);
     for i in 0..n {
         crowd(&h.g, &h.me(), npcs, shots, &kinds);
@@ -1031,8 +1034,17 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
             let len = link::i32_at(&b, at) as usize;
             last = &b[at + 4..at + 4 + len];
             at += 4 + len;
+            if let Some(kind) = last.first() {
+                let s = sent.entry(*kind).or_default();
+                s.1 += len;
+                s.2 += if s.0 == last { len } else { 0 };
+                s.0 = last.to_vec();
+            }
         }
-        match terraria_rs::sim::snapshot::decode_dump(&last[9..]) {
+        let t = Instant::now();
+        let read = terraria_rs::sim::snapshot::decode_dump(&last[9..]);
+        reads.push(t.elapsed().as_secs_f64() * 1e3);
+        match read {
             Ok(s) if i % 200 == 0 => println!("tick {}: {} bytes, {} rows, {} lights", h.ticks, b.len(), s.entities.len(), h.g.tell.light_rows().len() / 20),
             Ok(_) => {}
             Err(e) => {
@@ -1050,6 +1062,8 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     }
     println!("{}", h.times.line());
     h.times.parts.borrow().all.iter().for_each(|(what, v)| println!("[PART] {what:20} {}", of(v)));
+    println!("[READ] the state: {}", of(&reads));
+    sent.iter().filter(|s| s.1 .1 as u64 > 200 * n as u64).for_each(|(k, s)| println!("[SENT] kind {k:#x}: {} bytes a tick, {} of them as before", s.1 as u64 / n as u64, s.2 as u64 / n as u64));
     h.g.mods.share.lines(n).iter().for_each(|l| println!("{l}"));
     println!("[PRINT] {print:016x}");
     let p = h.me();

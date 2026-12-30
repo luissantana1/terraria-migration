@@ -213,9 +213,9 @@ impl<T: Clone> List<T> {
 }
 impl<T: Clone + PartialEq> List<T> {
     #[track_caller]
-    pub fn has(&self, v: T) -> bool { self.all().contains(&v) }
+    pub fn has(&self, v: T) -> bool { self.holds().borrow().contains(&v) }
     #[track_caller]
-    pub fn index_of(&self, v: T) -> i32 { self.all().iter().position(|a| *a == v).map_or(-1, |n| n as i32) }
+    pub fn index_of(&self, v: T) -> i32 { self.holds().borrow().iter().position(|a| *a == v).map_or(-1, |n| n as i32) }
     #[track_caller]
     pub fn remove(&self, v: T) -> bool { let i = self.index_of(v); if i >= 0 { self.remove_at(i) } i >= 0 }
 }
@@ -250,11 +250,37 @@ impl<T: Clone> Queue<T> {
     #[track_caller]
     pub fn clear(&self) { self.holds().borrow_mut().clear() }
 }
-impl<T: Clone + PartialEq> Queue<T> { pub fn has(&self, v: T) -> bool { self.all().contains(&v) } }
+impl<T: Clone + PartialEq> Queue<T> { pub fn has(&self, v: T) -> bool { self.holds().borrow().contains(&v) } }
+
+/// Whether a kind is one of hundreds, asked once for each kind: the numbers of the kinds stay the same for as long as the mod runs.
+pub struct Known([std::sync::atomic::AtomicU8; 8192]);
+impl Known {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Known { Known([const { std::sync::atomic::AtomicU8::new(0) }; 8192]) }
+    pub fn of(&self, k: i32, ask: impl Fn() -> bool) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        let Some(known) = self.0.get(k as u32 as usize) else { return ask() };
+        match known.load(Relaxed) {
+            0 => { let v = ask(); known.store(1 + v as u8, Relaxed); v }
+            n => { debug_assert_eq!(ask(), n == 2); n == 2 }
+        }
+    }
+}
+
+/// Where a number is looked for. Nobody chooses the numbers to do harm, and a mod asks a set of tiles about each tile of the world: the usual way is ten times as slow.
+#[derive(Clone, Copy, Default)]
+pub struct Mixed(u64);
+impl std::hash::Hasher for Mixed {
+    fn finish(&self) -> u64 { self.0 }
+    fn write(&mut self, bytes: &[u8]) { bytes.iter().for_each(|b| self.write_u64(*b as u64)) }
+    fn write_i32(&mut self, n: i32) { self.write_u64(n as u32 as u64) }
+    fn write_u64(&mut self, n: u64) { let n = (self.0 ^ n).wrapping_mul(0x9e37_79b9_7f4a_7c15); self.0 = n ^ n >> 32 }
+}
+type Mix = std::hash::BuildHasherDefault<Mixed>;
 
 /// How C# keeps sets and dictionaries: in the order things came, and a new one takes the place that was left last.
-pub struct Slots<K, V> { all: Vec<Option<(K, V)>>, free: Vec<usize>, by: HashMap<u64, Vec<usize>> }
-impl<K, V> Default for Slots<K, V> { fn default() -> Self { Slots { all: vec![], free: vec![], by: HashMap::new() } } }
+pub struct Slots<K, V> { all: Vec<Option<(K, V)>>, free: Vec<usize>, by: HashMap<u64, Vec<usize>, Mix> }
+impl<K, V> Default for Slots<K, V> { fn default() -> Self { Slots { all: vec![], free: vec![], by: HashMap::default() } } }
 impl<K: Hashed, V> Slots<K, V> {
     fn place(&self, k: &K) -> Option<usize> { self.by.get(&k.print())?.iter().copied().find(|i| self.all[*i].as_ref().is_some_and(|e| e.0 == *k)) }
     /// False: it was there; the value is the new one.
@@ -322,7 +348,7 @@ impl<K: Hashed, V: Clone> Dict<K, V> {
 }
 
 /// A variable of a class that does not fit into `Kept`: one for each slot, made when it is first asked for.
-pub struct Store<T: 'static>(RefCell<HashMap<i32, T>>, fn() -> T);
+pub struct Store<T: 'static>(RefCell<HashMap<i32, T, Mix>>, fn() -> T);
 impl<T: Clone> Store<T> {
     pub fn new(first: fn() -> T) -> Store<T> { Store(RefCell::default(), first) }
     pub fn begin(&self, slot: i32) { self.0.borrow_mut().remove(&slot); }

@@ -93,11 +93,11 @@ impl Hit {
 macro_rules! place {
     ($t:ident, $m:ident) => {
         impl Thing for $t {
-            fn position(self) -> V2 { V2(self.get($m::X), self.get($m::Y)) }
+            fn position(self) -> V2 { { let (x, y) = self.pair($m::X); V2(x, y) } }
             fn put_position(self, v: V2) { self.set($m::X, v.0); self.set($m::Y, v.1) }
             fn velocity(self) -> V2 { V2(self.get($m::SPEED_X), self.get($m::SPEED_Y)) }
             fn put_velocity(self, v: V2) { self.set($m::SPEED_X, v.0); self.set($m::SPEED_Y, v.1) }
-            fn size(self) -> V2 { V2(self.get($m::WIDTH), self.get($m::HEIGHT)) }
+            fn size(self) -> V2 { { let (w, h) = self.pair($m::WIDTH); V2(w, h) } }
             fn slot(self) -> i32 { self.0 }
         }
     };

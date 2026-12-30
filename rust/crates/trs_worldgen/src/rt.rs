@@ -430,6 +430,10 @@ impl<T: Clone> List<T> {
     pub fn to_array(&self) -> Arr<T> {
         Arr::from_vec(self.to_vec())
     }
+    /// `AddRange` of what is no list of the game's.
+    pub fn append(&self, more: &[T]) {
+        self.with(|v| v.extend_from_slice(more));
+    }
     pub fn add_range(&self, o: List<T>) {
         let more = o.to_vec();
         self.with(|v| v.extend(more));
