@@ -1,7 +1,9 @@
 //! Plan 75, 15b-3: the Create button of the character screen writes the character's file (`trs_game::files`), in the save folder of the host.
 
-use std::path::Path;
-use trs_game::files::{NewCharacter, NewItem, Place};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
+use trs_game::figures::Asked;
+use trs_game::files::{CharacterRow, NewCharacter, NewItem, Place};
 use trs_ui::character_creation::{PendingCharacter, StartingKit};
 use trs_ui::character_list_item::{LoadStatus, PlayerIn};
 use trs_ui::character_preview::BodyIn;
@@ -25,11 +27,10 @@ fn order(p: &PendingCharacter, kit: &StartingKit) -> NewCharacter {
     }
 }
 
-/// Makes the character and its file; its row for the list.
-pub fn make(save_folder: &Path, p: &PendingCharacter, kit: &StartingKit) -> Result<PlayerIn, String> {
-    let r = trs_game::files::new_character(save_folder, &order(p, kit))?;
+/// His row for the list.
+fn listed(r: CharacterRow) -> PlayerIn {
     eprintln!("[client] new character {:?}: {}", r.name, r.path);
-    Ok(PlayerIn {
+    PlayerIn {
         id: r.path,
         name: r.name,
         file_name: r.file_name,
@@ -41,31 +42,66 @@ pub fn make(save_folder: &Path, p: &PendingCharacter, kit: &StartingKit) -> Resu
         mana_max: r.mana_max,
         load_status: LoadStatus::Ok,
         body: BodyIn { width: 20, height: 42, has_pet: false },
-    })
+    }
 }
 
-/// [`make`] on a thread: it starts a game of its own, which takes half a second, longer with mods.
-pub struct Writing(Option<std::thread::JoinHandle<Result<PlayerIn, String>>>);
+/// The character and its file being made: by the game that shows the figures when it is there (`menu_figures.rs`), else by one started for it,
+/// which takes half a second, longer with mods.
+pub struct Writing {
+    save_folder: PathBuf,
+    new: NewCharacter,
+    /// `None`: taken.
+    answer: Option<Receiver<Result<CharacterRow, String>>>,
+    came: Option<Result<CharacterRow, String>>,
+}
 
 impl Writing {
-    pub fn start(save_folder: &Path, p: &PendingCharacter, kit: &StartingKit) -> Writing {
-        let (folder, p, kit) = (save_folder.to_path_buf(), p.clone(), kit.clone());
-        // The game's start needs more stack than a thread has.
-        Writing(std::thread::Builder::new().name("new character".into()).stack_size(1 << 28).spawn(move || make(&folder, &p, &kit)).ok())
+    pub fn start(save_folder: &Path, p: &PendingCharacter, kit: &StartingKit, game: Option<&Sender<Asked>>) -> Writing {
+        let new = order(p, kit);
+        let (tell, answer) = channel();
+        let sent = game.is_some_and(|g| g.send(Asked::Character(Box::new(new.clone()), tell)).is_ok());
+        let mut w = Writing { save_folder: save_folder.into(), new, answer: Some(answer), came: None };
+        if !sent {
+            w.on_its_own();
+        }
+        w
     }
-    pub fn is_done(&self) -> bool {
-        self.0.as_ref().is_none_or(|t| t.is_finished())
+
+    fn on_its_own(&mut self) {
+        let (folder, new, (tell, answer)) = (self.save_folder.clone(), self.new.clone(), channel());
+        let run = move || drop(tell.send(trs_game::files::new_character(&folder, &new)));
+        if let Err(e) = std::thread::Builder::new().name("new character".into()).spawn(run) {
+            self.came = Some(Err(e.to_string()));
+        }
+        self.answer = Some(answer);
     }
+
+    pub fn is_done(&mut self) -> bool {
+        if self.came.is_none() {
+            match self.answer.as_ref().map(Receiver::try_recv) {
+                Some(Ok(r)) => self.came = Some(r),
+                // The game went home before it read the question.
+                Some(Err(TryRecvError::Disconnected)) => self.on_its_own(),
+                _ => {}
+            }
+        }
+        self.came.is_some()
+    }
+
     pub fn result(mut self) -> Result<PlayerIn, String> {
-        self.0.take().ok_or("no thread for it")?.join().unwrap_or_else(|_| Err("the thread ended".into()))
+        self.answer = None;
+        self.came.take().ok_or("no answer yet")?.map(listed)
     }
 }
 
 /// When the game is closed right after Create, the file is still written whole.
 impl Drop for Writing {
     fn drop(&mut self) {
-        if let Some(t) = self.0.take() {
-            let _ = t.join();
+        if self.came.is_some() {
+            return;
+        }
+        if let Some(Err(_)) = self.answer.take().map(|a| a.recv()) {
+            let _ = trs_game::files::new_character(&self.save_folder, &self.new);
         }
     }
 }

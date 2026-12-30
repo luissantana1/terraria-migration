@@ -485,6 +485,8 @@ pub struct MenuClient {
     made_characters: Vec<trs_ui::character_list_item::PlayerIn>,
     /// The character that is being written; the creation screen stays until then.
     new_character: Option<crate::new_character::Writing>,
+    /// The game that shows the figures, while the creation screen is open.
+    figure_game: Option<std::sync::mpsc::Sender<trs_game::figures::Asked>>,
     /// `UIWorldSelect.NewlyGeneratedWorld`.
     newly_generated: Option<String>,
     /// `Main.statusText` while the host opens another world (mode 10); the menu waits.
@@ -600,6 +602,7 @@ impl MenuClient {
             made: Vec::new(),
             made_characters: Vec::new(),
             new_character: None,
+            figure_game: None,
             newly_generated: None,
             opening: None,
             net: NetMenu::default(),
@@ -704,6 +707,8 @@ impl MenuClient {
     /// The characters on the open screen, for the draw that follows.
     pub fn show_figures(&mut self, figures: &mut crate::menu_figures::Figures) {
         let seconds = (self.frame_time.total_ms / 1000.0 % 3600.0) as f32;
+        // The name is typed over the creation screen.
+        self.figure_game = self.creation.is_some().then(|| figures.game()).flatten();
         if self.entry.is_some() || self.world_select.is_some() || self.world_creation.is_some() {
         } else if let Some(c) = self.creation.as_mut() {
             figures.creation(c, seconds);
@@ -961,6 +966,16 @@ impl MenuClient {
             version_text: version,
             version_size,
         }
+    }
+
+    /// [`Self::tick`] for a frame that is shown. The frame in which the page changes has no rows (`DrawMenu`, `num3 = 0`), so the very first
+    /// one is the menu without its rows. The original has it under the black of the splash (`covered`); without that it is not shown.
+    pub fn tick_shown(&mut self, covered: bool, loc: Option<&Localization>, assets: &Assets, fonts: Option<&TextFonts>, screen: [i32; 2], facts: &MenuFacts, mouse: TailMouse, lists: Option<&HostMenuLists>) -> MenuFrame {
+        let frame = self.tick(loc, assets, fonts, screen, facts, mouse, lists);
+        if self.frames > 1 || covered {
+            return frame;
+        }
+        self.tick(loc, assets, fonts, screen, facts, mouse, lists)
     }
 
     /// One frame of the menu. `fonts` is the text fonts once the UI bridge has them (the item rows and the version line are
@@ -1329,7 +1344,7 @@ impl MenuClient {
             }
             CreationOut::Create { player, kit } => {
                 match self.worlds_folder.as_ref().and_then(|w| w.parent()) {
-                    Some(folder) => self.new_character = Some(crate::new_character::Writing::start(folder, &player, &kit)),
+                    Some(folder) => self.new_character = Some(crate::new_character::Writing::start(folder, &player, &kit, self.figure_game.as_ref())),
                     None => {
                         self.note("a new character needs a host with -savedirectory");
                         self.character_made();
@@ -2099,6 +2114,19 @@ mod tests {
         assert_eq!(c.state.menu_mode, TITLE_MODE);
         assert!(f.draws.iter().any(|d| matches!(d, MenuDraw::Logo(l) if l.asset == "Images/Logo")));
         assert!(c.running());
+    }
+
+    #[test]
+    fn the_first_frame_that_is_seen_has_the_rows() {
+        let rows = |covered: bool| {
+            let mut c = MenuClient::new(1);
+            main_menu_text(&mut c);
+            let assets = assets_with(&["Images/Logo"]);
+            let f = c.tick_shown(covered, None, &assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default(), None);
+            f.draws.iter().any(|d| matches!(d, MenuDraw::Text(t) if t.text == "Single Player"))
+        };
+        assert!(rows(false), "no splash: the menu comes up whole");
+        assert!(!rows(true), "under the splash's black the original's empty frame stays");
     }
 
     #[test]

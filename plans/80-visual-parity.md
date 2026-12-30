@@ -125,7 +125,7 @@ sandbox's saved map, which the original loads.
 - **Way back:** Escape leaves every page and screen (`screen_back`, as `FancyExit`); "No, keep editing" goes back to the new character.
 - **Credits:** the names at the original's times (`trs_ui/src/credits_roll.rs`); the scenes between them since the same day: below.
 - **Hills:** the sheets of four frames counted at their whole width (`LoadBackground` halves it), so half of it stayed empty, in the world too. All sheets of a choice are asked for when it is made; one tick with every frame at 60 a second.
-- **Start:** the menu's pictures and letters are prepared under the splash, then the original's fade from black.
+- **Start:** the menu's pictures and letters are prepared under the splash, then the original's fade from black. Without the splash there is no fade: the menu's first frame, which has no rows in the original either, is then not shown (`MenuClient::tick_shown`).
 - **Music:** as the original: the credits play 89, afterwards 51.
 - `TRS_MENU_HILLS=day,night` picks the hills (forest and corruption styles) for a test. Open: the character's picture in the list of characters is empty.
 
@@ -176,3 +176,10 @@ sandbox's saved map, which the original loads.
 - Still there: about 0.6 s once while the game with mods starts, behind the loading page.
 - The first two rows of the Mods menu are "Modded Single Player" and "Modded Multiplayer".
 - `trs_tmods::lacks` reads `report.md`: a mod whose windows, settings, keys or needed mod were left out says so in the result ("Translated in part"), in Manage Mods and in Details.
+
+## Purple caves, a chest without slots, hair styles, the pause at Create (2026-12-29, reported by the user)
+
+- **Flat purple in dark caves:** the layers of the underground leave out cells without any light, and the sky showed there (tinted in the Corruption). `DrawBackgroundBlackFill` was missing: black from the surface to the underworld, before those layers (`bg_layers::black_fill`).
+- **A chest opened and no slots came:** with the crafting grid open. `Player.OpenChest` closes the grid and the crafting window, which hide the slots; the host did so in its own state, but both flags are the client's (`InventoryState::follow_chest`).
+- **Hair styles on the creation screen** were drawn with hard pixels, uneven at a UI scale that is not whole (1.2 at 1080 lines). Only `UICharacter` asks for `PointClamp`; `UIHairStyleButton` takes the sampler of its list.
+- **Create** started a game to write the file: half a second without an answer and a slow frame. The game that shows the figures writes it now (`figures::Asked::Character`); it is kept from going home while the screen is open. Without it one is started as before (`new_character::Writing`).

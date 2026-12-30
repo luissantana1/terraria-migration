@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use trs_assets::{AssetRoot, Texture};
 use trs_present::bg_draw::{self, BgDraw, BgLightEnv, Dst, Sheet, UnderworldEnv};
-use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
+use trs_present::bg_layers::{black_fill, draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
 use trs_present::bg_cloud::CloudDraw;
 use trs_present::bg_horizon::{self, Horizon};
@@ -1204,6 +1204,7 @@ impl Background {
             // DrawSurfaceBG_DrawChangeOverlay(12) closes DrawUnderworldBackground (7f4b; flash 0 on the client until its flash exists).
             underworld_flash_overlay(&env, &mut self.draws);
         }
+        self.draws.extend(black_fill(w.world_surface, w.max_tiles_y, &screen));
         // Lighting.GlobalBrightness during the layers: the first-line value (DrawBackground 53935-53936).
         let num4 = ((tl[1] - (w.world_surface as f32) * 16.0) / 300.0).clamp(0.0, 1.0);
         let gb = gb_prev * (1.0 - num4) + num4;
