@@ -2867,7 +2867,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             inv_state.follow_chest(s.ui.chest);
         }
         // `Main.teamCooldown`.
-        (0..frame_ticks.min(60)).for_each(|_| inv_state.crafting_glow.update());
+        // `CoinSlot.UpdateSlotAnims`: vanilla's step a frame, at its 60 frames.
+        (0..frame_ticks.min(60)).for_each(|_| {
+            inv_state.crafting_glow.update();
+            inv_state.coin.update_slot_anims();
+        });
         inv_state.pvp.team_cooldown = (inv_state.pvp.team_cooldown - frame_ticks as i32).max(0);
         // `Main.reforgeCooldown`.
         inv_state.reforge.cooldown = (inv_state.reforge.cooldown - frame_ticks as i32).max(0);
@@ -3628,11 +3632,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         let sells = !t.carried.is_air() && t.carried.item.type_ != item.type_;
                                         if context != 15 || sells {
                                             for rec in trs_client::slot_clicks::clicks(&at, keys, &windows, buttons, &mut inv_route.stack_split) {
+                                                inv_state.coin.clicked(slot as usize, context);
                                                 inv_route.queue.push(rec);
                                             }
                                         }
                                     }
                                     // The chest's name: the Rename (or Save) and Cancel buttons.
+                                    match out.chest.as_ref().and_then(|c| c.clicked_button) {
+                                        Some(0) => inv_state.coin.chest_replaced(),
+                                        Some(1) => (0..50).for_each(|slot| inv_state.coin.clicked(slot, 0)),
+                                        _ => {}
+                                    }
                                     let asked = match out.chest.as_ref().and_then(|c| c.clicked_button) {
                                         Some(5) => {
                                             let name = trs_client::container_frame::chest_name(sec.scalars.as_ref());

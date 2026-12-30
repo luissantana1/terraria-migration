@@ -25,6 +25,7 @@ layout(location = 0) out vec2 v_uv;
 layout(location = 1) out vec4 v_color;
 layout(location = 2) out vec4 v_params;
 layout(location = 3) out vec4 v_params_b;
+layout(location = 6) flat out vec4 v_bounds;   // the centres of the texture's first and last texels, in atlas uv
 
 void main() {
     // The corner relative to the origin, turned by the rotation (clockwise on screen, y down). With no rotation and
@@ -45,4 +46,7 @@ void main() {
     v_color = corner.y < 0.5 ? top : bottom;
     v_params = params;
     v_params_b = params_b;
+    // view.y, view.z: x + y * 4096 (texel_code in src/lib.rs).
+    vec4 texels = vec4(mod(view.y, 4096.0), floor(view.y / 4096.0), mod(view.z, 4096.0), floor(view.z / 4096.0));
+    v_bounds = (texels + 0.5) / push.atlas.xyxy;
 }

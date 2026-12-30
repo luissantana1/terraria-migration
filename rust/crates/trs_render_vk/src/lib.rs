@@ -73,6 +73,7 @@ struct Instance {
     /// The pixel-shader pass's parameters (plan 69, 7g1 d; `shaders/sprite.vert` location 9).
     params: [f32; 8],
     /// x = 1 when the sprite is drawn in the flipped view (vanilla's `FlipVertically`, L3 part E); the vertex shader mirrors y.
+    /// y and z: the texture's first and last texel on its page ([`texel_code`]), the bounds of the plain passes' texture coordinate.
     view: [f32; 4],
 }
 
@@ -151,8 +152,15 @@ fn to_instance(atlas: &Atlas, s: &Sprite, view_flip: bool) -> Option<Instance> {
         page: [e.page as f32, s.flip_x as u8 as f32, s.flip_y as u8 as f32, 0.0],
         xform: transform(s),
         params: s.params,
-        view: [view_flip as u8 as f32, 0.0, 0.0, 0.0],
+        view: [view_flip as u8 as f32, texel_code(e.x, e.y), texel_code(e.x + e.w - 1, e.y + e.h - 1), 0.0],
     })
+}
+
+/// A texel of a page as one number, which a float holds exactly (24 bits). A source rectangle may reach outside its texture (the empty
+/// sleeve sheet `Player_8_8` is 40 wide, its frames lie further right): vanilla then reads the texture's edge, not what lies beside it here.
+fn texel_code(x: u32, y: u32) -> f32 {
+    const { assert!(PAGE_SIZE <= 4096) };
+    (x + y * 4096) as f32
 }
 
 /// The whole texture of a sprite in atlas pixels (x, y, w, h). `sprite_dye.vert` reads it from the instance's parameters, which

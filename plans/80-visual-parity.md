@@ -207,3 +207,11 @@ sandbox's saved map, which the original loads.
 - **Pictures given in `SetStaticDefaults`, `Load` or `PostSetupContent`** were never there: a variable now begins with its picture (`PictureAtStart`, 321 in Calamity).
 - **A picture's number that runs on through the columns** is the number again for the mod's own drawing (`one_number`).
 - `made` is 10: mods translated before have to be translated again for the last three.
+
+## A forest behind the character, stray pixels at the feet, a "0" in a chest (2026-12-30, reported by the user)
+
+- **A box with trees behind the character** (long coat, the fifth style), pixels beside the feet of other styles: the sleeve sheets `Player_N_8` are 40 wide, and the composite arm's frames lie further
+  right. Vanilla reads the texture's edge there; here textures share a page, and the neighbour showed (`Background_92`). The plain sprite passes (point, linear, anisotropic) now keep to their texture
+  (`v_bounds` in `sprite.vert`), as the dye passes did. Test: `trs_render_vk/tests/outside_gpu.rs`.
+- **A coin with the number 0 that stayed in its slot:** the fade of a coin that is gone. `CoinSlot.UpdateSlotAnims` was never called, so no coin animation ended. It runs with the frame's ticks now, and
+  a click on a slot, Loot All, Deposit All and another chest reset the slots (`CoinSlot.ForceSlotState`; the client does it itself for 30 frames after the click, `CoinEntry::quiet`).

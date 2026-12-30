@@ -115,7 +115,13 @@ pub struct CoinEntry {
     pub draw_active: i32,
     pub jump_anim_hold: i32,
     pub fade_item_type: i32,
+    /// Frames in which a change of the item is the answer to the player's own click: the game resets the slot for it
+    /// (`CoinSlot.ForceSlotState`), and the answer comes a few frames after the click.
+    pub quiet: i32,
 }
+
+/// How long the answer to a click may take, in frames.
+const QUIET: i32 = 30;
 
 fn is_common_coin(item_type: i32) -> bool {
     COMMON_COIN.get(item_type) != 0
@@ -137,6 +143,9 @@ impl CoinEntry {
     /// `CoinEntry.UpdateState`: called once per draw of the slot (`ItemSlot.Draw`, contexts 0-2), with the item in it.
     /// `jump_scale` is `ItemSlotCoinJumpScale` or `SavingsCoinJumpScale`.
     pub fn update_state(&mut self, item_type: i32, item_stack: i32, jump_scale: f32) -> CoinDrawState {
+        if self.quiet > 0 && (self.item_type, self.stack) != (item_type, item_stack) {
+            self.force_state(item_type, item_stack);
+        }
         if self.item_type != item_type || self.draw_active == 0 {
             let mut flag = true;
             if item_type != 0 && self.fade_item_type == item_type && self.draw_active != 0 {
@@ -206,6 +215,7 @@ impl CoinEntry {
 
     /// `CoinEntry.UpdateAnim`: one animation step per frame (`CoinSlot.UpdateSlotAnims`).
     pub fn update_anim(&mut self) {
+        self.quiet = (self.quiet - 1).max(0);
         if self.draw_active > 0 {
             self.draw_active -= 1;
         }
@@ -299,6 +309,23 @@ impl CoinSlotState {
         }
     }
 
+    /// The player clicked this slot: what changes in it now does not animate.
+    pub fn clicked(&mut self, slot: usize, context: i32) {
+        let entries: &mut [CoinEntry] = match context {
+            0..=2 => &mut self.inventory,
+            3 | 4 => &mut self.chest,
+            _ => return,
+        };
+        if let Some(e) = entries.get_mut(slot) {
+            e.quiet = QUIET;
+        }
+    }
+
+    /// Loot All, and another chest (`ItemSlot.SetGlowForChest`): the same for every slot of the chest.
+    pub fn chest_replaced(&mut self) {
+        self.chest.iter_mut().for_each(|e| e.quiet = QUIET);
+    }
+
     /// `CoinSlot.UpdateDrawState(slot, context, item)`: called on every `ItemSlot.Draw` (contexts 0-4, ItemSlot.cs 2333),
     /// air slots included. Other contexts return the default state.
     pub fn update_draw_state(&mut self, slot: usize, context: i32, item: CoinItem) -> CoinDrawState {
@@ -360,6 +387,28 @@ pub fn apply_client_effects(coin: &mut CoinSlotState, glow: &mut GlowState, effe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A coin that is gone fades out and is gone for good; after a click it is gone at once.
+    #[test]
+    fn a_coin_that_is_gone_does_not_stay() {
+        let mut s = CoinSlotState::default();
+        let mut frame = |s: &mut CoinSlotState, t, n| {
+            let d = s.update_draw_state(4, 3, coin(t, n));
+            s.update_slot_anims();
+            d.fade_item
+        };
+        frame(&mut s, 72, 5);
+        assert_eq!(frame(&mut s, 0, 0), 72);
+        let frames = (0..200).take_while(|_| frame(&mut s, 0, 0) != 0).count();
+        assert!((10..60).contains(&frames), "{frames}");
+        for by_hand in [true, false] {
+            frame(&mut s, 72, 5);
+            if by_hand { s.clicked(4, 3) } else { s.chest_replaced() }
+            // The answer comes two frames later.
+            frame(&mut s, 72, 5);
+            assert_eq!([frame(&mut s, 72, 5), frame(&mut s, 0, 0), frame(&mut s, 0, 0)], [0; 3]);
+        }
+    }
 
     fn coin(t: i32, s: i32) -> CoinItem {
         CoinItem { item_type: t, stack: s }
@@ -524,6 +573,7 @@ mod tests {
             draw_active: 2,
             jump_anim_hold: 4,
             fade_item_type: 71,
+            quiet: 0,
         };
         e.force_state(73, 4);
         assert_eq!(e, CoinEntry { item_type: 73, stack: 4, draw_active: 2, ..Default::default() });

@@ -156,6 +156,9 @@ impl InventoryState {
             self.pips.use_grid = false;
             self.crafting_visible = false;
         }
+        if self.last_chest != Some(chest) {
+            self.coin.chest_replaced();
+        }
         self.last_chest = Some(chest);
     }
 }
