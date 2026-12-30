@@ -91,6 +91,8 @@ pub enum Cage {
 pub struct DrawAnim {
     /// `Main.*CageFrame[row, i]` and the jar/bowl frames; missing entries are 0 (vanilla's arrays start zeroed).
     pub cage_frames: HashMap<(Cage, i32, i32), i32>,
+    /// `Chest.frame` (1 half open, 2 open) of the chests that are not shut, by their top left tile.
+    pub chest_lids: HashMap<(i32, i32), i32>,
     /// `Main.weatherVaneBobframe` (0-7); vanilla starts at 0.
     pub weather_vane_bobframe: i32,
     /// `LiquidRenderer._frameState` and `_waterfallFrameState` (0-16).
@@ -159,6 +161,7 @@ impl Default for DrawAnim {
     fn default() -> Self {
         Self {
             cage_frames: HashMap::new(),
+            chest_lids: HashMap::new(),
             weather_vane_bobframe: 0,
             liquid_state: [0.0; 2],
             simple_water: [0.0, 1.0],
@@ -1734,6 +1737,10 @@ pub fn tile_draw_data_with(world: &World, env: &DrawEnv, anim: &DrawAnim, x: i32
         }
         21 | 467 => {
             let num64 = fxi / 36;
+            // The lid (`CacheSpecialDraws_Part2`).
+            let lid = (x - i32::from(fxi % 36 != 0), y - i32::from(fyi % 36 != 0));
+            add_y += 38 * anim.chest_lids.get(&lid).copied().unwrap_or(0);
+            let fyi = fyi + add_y;
             if num64 == 48 {
                 glow = Some((Tex::Glow(56), [fxi % 36, fyi, width, height], martian_glow));
             }

@@ -29,6 +29,9 @@ every creature (hidden in the bestiary); recipes beside Shimmer (the bit `STATIO
 **The crafting window and icon texts (2026-12-30, found by the user; not yet played):** the window with the search box leads back to the list now (its hammer, Escape), has its search, categories and
 panel, and the icons that said nothing have their texts; plan 81, last section, lists what was not seen. The AppImage is older than this and than the character creation fixes.
 
+**Shop, difficulty, chest lids (2026-12-30, found by the user; not yet played):** the shop closes with Escape and distance, the inventory follows the world's difficulty (Calamity's selector), chests
+open and close their lids; plan 81, last section.
+
 **What Calamity still leaves out:** in two treasure bags of the Abyss each thing of a choice falls by itself (as often); what differs on one day of the year. Then tooltips (185), `ModSceneEffect` (music, 56), the mod's life bars (57), right click on its furniture (about 115),
 `SaveData`/`LoadData` (38), tile entities (23), and 47 recipes that should have to be learned.
 

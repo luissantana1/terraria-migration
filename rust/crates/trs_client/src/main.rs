@@ -499,6 +499,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut audio = trs_client::audio::AudioHarness::from_env();
     // Plan 72, 10a.10: the scene metrics and ambience scan state (client-kept).
     let mut tile_anim = trs_client::tile_anim::TileAnim::default();
+    let mut chest_lids = trs_client::chest_lids::ChestLids::default();
+    let mut gulps: Vec<(i32, i32)> = vec![];
     // Plan 80, V-1 to V-3: the items that lie around, the wall of flesh, the Moon Lord's end, and what stands around the players.
     let mut items = trs_client::items::Items::default();
     let mut furniture = trs_client::furniture::Furniture::default();
@@ -1172,9 +1174,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let walkers = snap.entities.iter().copied().filter(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PLAYER && alive(e.index));
                             v.advance_wind(walkers.map(|e| ([e.x, e.y], [e.width, e.height], [e.velocity_x, e.velocity_y])));
                             tile_anim.tick(snap.world.wind_speed);
+                            let open = snap.container.scalars.as_ref().filter(|_| snap.container.kind == terraria_rs::sim::snapshot::CONTAINER_CHEST);
+                            gulps.extend(chest_lids.tick(open.map(|s| (s.chest_x, s.chest_y))));
                             waves.tick(snap);
                         }
                         tile_anim.show(&mut v.env);
+                        chest_lids.show(&mut v.env.anim.chest_lids);
                     }
                 }
             }
@@ -1592,11 +1597,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 fx.particles.outside = filters.as_ref().map_or(1.0, |f| f.outside());
                 fx.particles.add(sim.as_ref().map_or(&[][..], |s| s.events()).iter().flat_map(|e| e.particles.iter().copied()));
                 fx.advance(v, (dw, dh), elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
+                for (at, time) in fx.particles.meals() {
+                    if at.0 >= 0 && at.1 >= 0 && at.0 < v.world.width as i32 && at.1 < v.world.height as i32 && matches!(v.world.tile(at.0, at.1).tile_type, 21 | 467 | 88) {
+                        chest_lids.eat(at, time);
+                    }
+                }
             }
             if let Some(fx) = &mut effects {
                 fx.particles.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
                 fx.particles.prepare_lightning(&mut content, &mut renderer);
-                let sounds = std::mem::take(&mut fx.particles.sounds);
+                let mut sounds = std::mem::take(&mut fx.particles.sounds);
+                sounds.extend(gulps.drain(..).map(|(x, y)| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::world_sound(7, x * 16 + 16, y * 16 + 16, 1))));
                 if let Some(a) = &mut audio {
                     a.queue_fx(sounds);
                 }
@@ -3453,10 +3464,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 hb_locked,
                                 tools_up: builder_icons >= 10,
                                 defense: sim.as_ref().and_then(|s| s.looks()).map_or(0, |l| l.defense),
-                                difficulty: match snap.ui.players.first().map_or(0, |s| s.difficulty) {
-                                    3 => 0.5,
-                                    n => 1.0 + n as f32 + sim.as_ref().and_then(|s| s.looks()).is_some_and(|l| l.sight.good_world) as i32 as f32,
+                                // `Main.Difficulty` as far as the window needs it. The levels above master are not told apart.
+                                difficulty: match trs_client::info_inputs::difficulty_flags(&snap.world) {
+                                    (_, true) => 3.0,
+                                    (true, _) => 2.0,
+                                    _ => 1.0,
                                 },
+                                creative_player: snap.ui.players.get(usize::from(snap.item_owner)).is_some_and(|s| s.difficulty == 3),
                                 disco: visual_host.disco,
                                 ui_scale: hud_screen.ui_scale,
                                 reforge_item: trs_client::reforge_frame::reforge_item(&snap.ui),

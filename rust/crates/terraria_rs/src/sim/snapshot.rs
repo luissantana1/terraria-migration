@@ -669,7 +669,7 @@ pub(crate) const CONTAINER_ROWS: usize = 40;
 /// Version 52 (plan 70 8d5b, decision 65): the open container's kind, the header's `kind` byte: nothing open.
 pub const CONTAINER_NONE: u8 = 0;
 /// Version 52: a world chest (`Player.chest` 0 to 7999); its scalars follow the rows.
-pub(crate) const CONTAINER_CHEST: u8 = 1;
+pub const CONTAINER_CHEST: u8 = 1;
 /// Version 52: a bank (`Player.chest` -2 to -5: piggy 0, safe 1, defender's forge 2, void vault 3, the header's `bank` byte);
 /// its rows are the bank's store entry, and its scalars follow the rows (the chest-stack bits are the owner's, as v49).
 pub const CONTAINER_BANK: u8 = 2;

@@ -143,6 +143,8 @@ pub struct InventoryState {
     /// The window's panel, search box and categories, and `GridToggleMouseOverCrafting` and the chest toggle's.
     pub crafting_window: crate::crafting_window::CraftingWindow,
     pub toggle_over: [bool; 2],
+    /// `Main.InGuideCraftMenu` of the last frame: the crafting window goes with it.
+    in_guide: bool,
     /// `player.chest` of the last frame ([`InventoryState::follow_chest`]).
     last_chest: Option<i32>,
 }
@@ -218,7 +220,7 @@ pub struct PlayerFacts {
     pub scalars: PlayerItemScalars,
     /// `extraAccessory` (v43).
     pub extra_accessory: bool,
-    /// `Main.expertMode`, `Main.masterMode` (the owner's `UiPlayerSlot.difficulty`: 1 expert, 2 master).
+    /// `Main.expertMode`, `Main.masterMode` (the world's; a mod or Journey mode can change them while playing).
     pub expert: bool,
     pub master: bool,
     /// `player.hostile` (the owner's UI flags) and `player.team`.
@@ -235,12 +237,13 @@ pub fn player_facts(snap: &Snapshot) -> Option<PlayerFacts> {
     let (p, row) = local_player(&snap.players, &snap.entities)?;
     let owner = usize::from(snap.item_owner);
     let ui = snap.ui.players.get(owner).copied().unwrap_or_default();
+    let (expert, master) = crate::info_inputs::difficulty_flags(&snap.world);
     let hostile = ui.flags & terraria_rs::sim::snapshot::UI_PLAYER_HOSTILE != 0;
     Some(PlayerFacts {
         scalars: scalars(&p),
         extra_accessory: p.extra_accessory != 0,
-        expert: ui.difficulty >= 1,
-        master: ui.difficulty >= 2,
+        expert,
+        master,
         hostile,
         team: p.team,
         zones: (
@@ -429,6 +432,8 @@ pub struct InventoryGate {
     pub tools_up: bool,
     pub defense: i32,
     pub difficulty: f32,
+    /// `LocalPlayer.difficulty == 3`: a Journey character.
+    pub creative_player: bool,
     pub disco: [u8; 3],
     pub loadout_change_time: f64,
     /// `Main.FlashyEffectsInterface` (vanilla default true; the option is read at 10a.12).
@@ -1144,7 +1149,7 @@ pub fn draw_inventory(
         }
         // In the window they lie over its detail (`DrawChildren`), beside the Journey menu's button.
         let (grid_toggle, chest_toggle) = if g.crafting_visible {
-            let x = if g.difficulty == 0.5 && !g.in_guide_craft_menu { 82 } else { 42 };
+            let x = if g.creative_player && !g.in_guide_craft_menu { 82 } else { 42 };
             (Some([x, 285]), (!g.in_guide_craft_menu).then_some([x + 40, 285]))
         } else {
             (gate.grid_toggle, gate.chest_toggle)
@@ -1455,6 +1460,9 @@ pub fn draw_layer(
     cr: Option<&CraftFacts>,
     ui_scale: f32,
 ) -> Result<InventoryOut, SlotDrawError> {
+    if std::mem::replace(&mut state.in_guide, g.in_guide_craft_menu) && !g.in_guide_craft_menu {
+        state.close_crafting();
+    }
     if !g.player_inventory {
         // `Player.ToggleInv`: the window goes with the inventory.
         state.close_crafting();
@@ -1712,6 +1720,7 @@ mod tests {
             tools_up: false,
             defense: 0,
             difficulty: 1.0,
+            creative_player: false,
             disco: [0; 3],
             loadout_change_time: 0.0,
             flashy: true,

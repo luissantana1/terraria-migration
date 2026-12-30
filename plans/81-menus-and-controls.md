@@ -181,3 +181,16 @@ recipe cannot be made. Texts that name a key (`{InputTrigger_...}`) said the bra
 Seen in the arena: opening, category, search, back by the hammer and by Escape, the texts of hammer, chests, category, quick stack, sort, bestiary, emotes, page icons, life. Not seen: the Guide's
 slot, banners, the cart's eye, the missing-requirement line, Journey's position. Left: right click on a crafting station opens the window with its filter in vanilla (needs a new link signal);
 the camera icon opens nothing. No side by side with vanilla.
+
+## Shop, difficulty and chest lids (2026-12-30, found by the user)
+
+- **The shop stayed open** after Escape or walking away. Vanilla closes it while it draws the inventory, and nothing in the native game did that: `close_windows` in `trs_game/src/host.rs`
+  does it after each tick, for the shop, the reforging, the Guide's window and the open chest. The crafting window closes with the Guide's.
+- **The difficulty seemed not to change.** Calamity's selector did change the world, but the inventory took expert and master from the character's difficulty; it reads the world's now
+  (`player_facts`, `InventoryGate.difficulty`): the master slot, the demon heart slot, the defence shield. Left: with "for the worthy" the levels above master are not told apart on the shield.
+  In a Journey world Calamity's selector still does nothing (the translator cannot say `AlignJourneyDifficultySlider`; the step stops).
+- **Chest lids** (`trs_client/src/chest_lids.rs`, `DrawAnim.chest_lids`): `Chest.UpdateChestFrames` counted by the window from the open chest, and the lid for an item that flies in, with its
+  sound. Left: online, chests that other players open stay shut (their place is not in the snapshot).
+
+Seen in the arena: shop closed by Escape and by distance, lid in all three frames both ways, Calamity's selector to Master in a copy of the user's world with all mods (sixth slot, shield, saved).
+Not seen: the Guide's and reforging windows closing, the item flying into a chest.

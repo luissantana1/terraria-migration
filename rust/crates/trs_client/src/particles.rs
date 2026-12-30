@@ -77,6 +77,10 @@ impl WorldParticles {
         self.queue.extend(all);
         self.queue.truncate(4000);
     }
+    /// The chests' top left tiles items have begun to fly to, with the ticks they open for.
+    pub fn meals(&mut self) -> Vec<((i32, i32), i32)> {
+        self.all.meals.drain(..).map(|(to, time)| ((((to.x - 8.0) / 16.0).floor() as i32, ((to.y - 8.0) / 16.0).floor() as i32), time)).collect()
+    }
     pub fn clear(&mut self) {
         self.all.clear();
         self.queue.clear();

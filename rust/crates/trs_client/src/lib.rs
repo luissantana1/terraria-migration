@@ -20,6 +20,7 @@ pub mod audio_adapt;
 pub mod click_router;
 pub mod banner_frame;
 pub mod chat_frame;
+pub mod chest_lids;
 pub mod item_popup_feed;
 pub mod hair_window_layer;
 pub mod dresser_window_layer;

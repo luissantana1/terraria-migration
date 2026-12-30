@@ -723,6 +723,8 @@ fn hermite(a: Vec2, ta: Vec2, b: Vec2, tb: Vec2, t: f32) -> Vec2 {
 pub struct Particles {
     pub behind: Vec<Particle>,
     pub over: Vec<Particle>,
+    /// The places items fly to and for how many ticks a chest there opens for them; whoever draws the chests empties it.
+    pub meals: Vec<(Vec2, i32)>,
 }
 
 impl Particles {
@@ -742,6 +744,10 @@ impl Particles {
     pub fn spawn<W: World>(&mut self, cx: &mut Cx<W>, kind: i32, s: Settings) {
         cx.flies = self.flies();
         spawn::spawn(cx, kind, s);
+        // `Chest.AskForChestToEatItem`.
+        if let (24, Some(Particle { what: What::Item(m), time_to_live, .. })) = (kind, cx.over.last()) {
+            self.meals.push((m.to, *time_to_live as i32 + 10));
+        }
         self.take(cx);
     }
     fn take<W: World>(&mut self, cx: &mut Cx<W>) {

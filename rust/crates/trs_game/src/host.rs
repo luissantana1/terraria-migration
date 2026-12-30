@@ -601,6 +601,7 @@ impl Host {
         player::look_for_tile_interactions(g, &p);
         player::chest_change_events(g, &p);
         player::update_nearby_crafting_tiles(g, &p);
+        close_windows(g, &p);
         g.main.game_paused.set(false);
     }
 
@@ -611,6 +612,7 @@ impl Host {
             h.scene.before(&h.g, &p);
         });
         self.guarded("the tick", |h| host_write::tick(&h.g));
+        self.guarded("the windows", |h| close_windows(&h.g, &h.me()));
         // What is around him: biomes, campfires, candles, banners, music boxes. Vanilla's lighting engine asks for it on every fourth drawn frame
         // (`LightingEngine.ProcessArea`), and nothing is drawn here.
         if ticks % 4 == 1 {
@@ -1099,4 +1101,31 @@ pub fn main() -> i32 {
     let end = link::Link::accept(port, wait).map(|mut l| host.run(&mut l)).unwrap_or_else(|e| e);
     eprintln!("[HOST] exiting (code {}): {}", end.0, end.1);
     end.0
+}
+
+/// What vanilla's interface closes while it draws, so nothing in the game itself does: the shop, the reforging and the Guide's window when nobody is
+/// talked to any more or another window opened (`DrawInventory`, Main.cs 42463, 42574, 42674), and all of them and the chest with the inventory
+/// (`DrawInterface_27_Inventory`, 46671).
+pub fn close_windows(g: &Game, p: &Ref<player::Object>) {
+    let m = &g.main;
+    if m.player_inventory.get() {
+        let other = p.chest.get() != -1 || m.npc_shop.get() != 0 || p.talk_npc.get() == -1;
+        if m.in_reforge_menu.get() {
+            if other || m.in_guide_craft_menu.get() {
+                m.in_reforge_menu.set(false);
+                player::drop_item_check(g, p);
+            }
+        } else if m.in_guide_craft_menu.get() && other {
+            m.in_guide_craft_menu.set(false);
+            player::drop_item_check(g, p);
+        }
+    }
+    if m.npc_shop.get() > 0 && (!m.player_inventory.get() || p.talk_npc.get() == -1) {
+        main::set_npc_shop_index(g, 0);
+    }
+    if !m.player_inventory.get() {
+        p.chest.set(-1);
+        m.in_guide_craft_menu.set(false);
+        m.in_reforge_menu.set(false);
+    }
 }
