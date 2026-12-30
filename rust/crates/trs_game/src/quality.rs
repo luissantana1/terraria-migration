@@ -4,16 +4,32 @@
 
 use crate::game::Game;
 use crate::mods::settings::{self, Key, Setting};
-use crate::state::{achievements_helper, chest, item, item_slot, main, net_message, npc, player, tile, world_gen};
+use crate::state::{achievements_helper, chest, collision, item, item_slot, main, net_message, npc, player, tile, world_gen};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::LazyLock;
 use trs_worldgen::rt::{Arr, Ref};
+use trs_worldgen::vals::Vector2;
 
 pub const NAME: &str = "quality_of_life";
 pub const TITLE: &str = "Quality of Life";
 /// The one that needs another: the menu does not let it be switched on without.
 pub const NEEDS: (&str, &str) = ("quality_of_life:lasting_bank", "quality_of_life:lasting_potions");
+
+/// What belongs to an option: the menu shows it behind the option's own button.
+const PARTS: [(&str, &str); 6] = [
+    ("lasting_bank", "lasting_potions"),
+    ("magnet_range", "magnet"),
+    ("vein_most", "vein"),
+    ("vein_diagonal", "vein"),
+    ("vein_list", "vein"),
+    ("vein_mine", "vein"),
+];
+/// The option a setting or a key (`quality_of_life:name`) is a part of.
+pub fn part_of(key: &str) -> Option<String> {
+    let name = key.strip_prefix(NAME)?.strip_prefix(':')?;
+    PARTS.iter().find(|p| p.0 == name).map(|p| format!("{NAME}:{}", p.1))
+}
 
 static ALL: LazyLock<(Vec<Setting>, Vec<Key>)> = LazyLock::new(|| settings::built_in(NAME, include_str!("quality.toml")).expect("quality.toml is right"));
 pub fn all() -> &'static (Vec<Setting>, Vec<Key>) {
@@ -40,6 +56,9 @@ struct On {
     vein: bool,
     vein_most: i32,
     diagonal: bool,
+    all_items: bool,
+    npcs: bool,
+    enemies: bool,
 }
 #[derive(Default)]
 struct Vein {
@@ -75,6 +94,9 @@ pub fn changed(g: &Game) {
         vein: is("vein"),
         vein_most: of("vein_most") as i32,
         diagonal: is("vein_diagonal"),
+        all_items: is("journey_items"),
+        npcs: is("journey_npcs"),
+        enemies: is("journey_enemies"),
     };
     let old = g.mods.quality.on.replace(new);
     if old.stack != new.stack {
@@ -95,6 +117,74 @@ pub fn quality(g: &Game, what: i32) -> i32 {
         2 => on.bank_potions as i32,
         _ => on.magnet,
     }
+}
+
+// ---- Journey worlds
+
+/// Every item can be duplicated.
+pub fn all_items(g: &Game) -> bool {
+    on(g).all_items && main::get_is_journey_mode(g)
+}
+/// The rows of the menu (item, how many were given, how many are wanted; `host_write::research`), as if all were given. Only the window reads it: nothing of it is saved.
+pub fn as_if_given(rows: &mut [u8]) {
+    rows.chunks_exact_mut(12).for_each(|r| r.copy_within(8..12, 4));
+}
+
+/// The summon buttons: `kind` is a net id. A boss comes as its item would call it, everything else stands beside the player.
+/// A townsperson is there only once: who is there already comes. Only in one's own world: a server would not know of it.
+pub fn summon(g: &Game, p: &Player, kind: i32, enemy: bool) -> bool {
+    let o = on(g);
+    let known = g.content_samples.npcs_by_net_id.get();
+    if !main::get_is_journey_mode(g) || !(if enemy { o.enemies } else { o.npcs }) || g.main.net_mode.get() != 0 || p.dead.get() || kind == 0 || !known.contains_key(&kind) {
+        return false;
+    }
+    let like = known.get(&kind);
+    let me = p.who_am_i.get();
+    let own_way = match kind {
+        // Only over the lava of the underworld.
+        113 => {
+            npc::spawn_wof(g, p.position.get());
+            return npc::any_np_cs(g, 113);
+        }
+        // It needs its altar; its pieces come with it.
+        245 => false,
+        13 => true,
+        _ => like.boss.get(),
+    };
+    if own_way {
+        npc::spawn_on_player(g, me, kind, 0.0, 0.0, 0.0, 0.0);
+        return true;
+    }
+    let (w, h) = (like.width.get(), like.height.get());
+    let feet = p.position.get().y + p.height.get() as f32;
+    let middle = p.position.get().x + p.width.get() as f32 / 2.0;
+    // Enemies a little farther away; the nearest place that is free, or where the player is.
+    let far = if enemy { 20 } else { 4 };
+    let side = p.direction.get();
+    let places = [side, -side].into_iter().flat_map(|s| (0..=far).rev().map(move |x| s * x)).flat_map(|x| [0, -1, 1, -2, 2, -3, 3, -4, 4].map(|y| (x, y)));
+    let at = places.map(|(x, y)| (middle + x as f32 * 16.0, feet + y as f32 * 16.0)).find(|&(x, y)| {
+        let corner = Vector2::new_f32_f32(x - w as f32 / 2.0, y - h as f32);
+        world_gen::in_world_i32_i32_i32(g, (x / 16.0) as i32, (y / 16.0) as i32, 10) && !collision::solid_collision_vector2_i32_i32(g, corner, w, h)
+    });
+    let (x, y) = at.unwrap_or((middle, feet));
+    let all = g.main.npc.get();
+    let there = like.town_npc.get().then(|| (0..g.main.max_np_cs.get()).map(|i| all.at(i as usize).get()).find(|n| n.active.get() && n.type_.get() == like.type_.get())).flatten();
+    if let Some(n) = there {
+        n.position.set(Vector2::new_f32_f32(x - n.width.get() as f32 / 2.0, y - n.height.get() as f32));
+        n.velocity.set(Default::default());
+        return true;
+    }
+    let n = npc::new_npc(g, npc::get_spawn_source_for_natural_spawn(g), x as i32, y as i32, kind, 0, 0.0, 0.0, 0.0, 0.0, 255);
+    if n >= g.main.max_np_cs.get() {
+        return false;
+    }
+    let n = all.at(n as usize).get();
+    if n.town_npc.get() {
+        n.homeless.set(true);
+        n.home_tile_x.set((x / 16.0) as i32);
+        n.home_tile_y.set((y / 16.0) as i32);
+    }
+    true
 }
 
 // ---- Townspeople

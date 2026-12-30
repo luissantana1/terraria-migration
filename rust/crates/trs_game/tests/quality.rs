@@ -371,3 +371,41 @@ fn vein() {
         assert_eq!(left(211), 32);
     });
 }
+
+/// Journey worlds: every item without research, people and enemies called.
+#[test]
+fn journey() {
+    deep("journey", |g, set| {
+        let p = g.main.player.get().at(0).get();
+        p.direction.set(1);
+        let all = || (0..200).map(|i| g.main.npc.get().at(i).get()).filter(|n| n.active.get()).collect::<Vec<_>>();
+        let take = || trs_game::commands::run(g, &p, 30, [29, 757, 1 << 4]);
+        let summon = |kind: i32, enemy: i32| trs_game::commands::run(g, &p, 33, [kind, enemy, 0]);
+        ["journey_items", "journey_npcs", "journey_enemies"].iter().for_each(|o| set(o, "true"));
+        assert!(!take() && !summon(1, 1), "in no other world");
+        trs_game::state::main::set_game_mode(g, 3);
+        p.difficulty.set(3);
+        g.main.player_inventory.set(true);
+        assert!(take());
+        assert_eq!(g.main.mouse_item.get().type_.get(), 757);
+        // A slime some way off, in free air.
+        assert!(summon(-3, 1));
+        let slime = all().pop().unwrap();
+        assert_eq!((slime.net_id.get(), slime.type_.get()), (-3, 1));
+        assert!((slime.position.get().x - p.position.get().x).abs() > 200.0);
+        // The Guide once, wherever he was.
+        assert!(summon(22, 0));
+        let guide = all().into_iter().find(|n| n.type_.get() == 22).unwrap();
+        assert!(guide.homeless.get() && !guide.given_name.get().0.as_deref().unwrap_or_default().is_empty());
+        guide.position.set(Vector2::new_f32_f32(1000.0, 1000.0));
+        assert!(summon(22, 0));
+        assert_eq!(all().len(), 2);
+        assert!((guide.position.get().x - p.position.get().x).abs() < 200.0);
+        // A boss from beyond the screen.
+        assert!(summon(4, 1));
+        assert!(all().iter().any(|n| n.type_.get() == 4));
+        ["journey_items", "journey_npcs", "journey_enemies"].iter().for_each(|o| set(o, "false"));
+        g.main.mouse_item.set(item::new(g));
+        assert!(!take() && !summon(1, 1) && !summon(17, 0));
+    });
+}

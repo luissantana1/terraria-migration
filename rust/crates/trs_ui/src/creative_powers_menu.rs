@@ -136,6 +136,8 @@ pub struct MenuInput {
     pub elaborated: bool,
     /// `ItemSacrifices.AnyNewUnlocksFromTeammates`: the notification icon on the infinite items button.
     pub teammate_unlocks: bool,
+    /// Ours (Quality of Life): the buttons that summon, for people and for enemies, at the end of the main strip.
+    pub summon: [bool; 2],
 }
 
 /// The client-kept state of the menu: the four current options and the strip hover.
@@ -173,6 +175,8 @@ impl MenuState {
 pub enum Click {
     Option(Tree),
     Power { power_id: u16, value: PowerValue },
+    /// Ours: the page to summon from; true: enemies. The caller's.
+    Summon(bool),
 }
 
 /// One button of the menu: its element, its option, the group button's state, and what it does.
@@ -394,6 +398,11 @@ pub fn build(tree: &mut ElementTree, assets: &Assets, parent: NodeId, input: &Me
     main_nodes.push(diff_button.node);
     buttons.push(diff_button);
     sliders.push(diff_slider);
+    for (enemies, _) in [false, true].into_iter().zip(input.summon).filter(|s| s.1) {
+        let (node, icon, b) = new_button(tree, assets, "GroupOptionButton", simple_button(), None, None);
+        main_nodes.push(node);
+        buttons.push(MenuButton { node, owner: Tree::Main, option: 1, in_dict: false, button: b, click: Click::Summon(enemies), gated: false, unlock: None, tooltip: None, icon });
+    }
     let main_strip = new_power_strip(tree, &main_nodes);
 
     // Time strip: freeze time, the four immediate starts, the time-rate sub-category (depth 2, option 1, gated).
@@ -501,6 +510,7 @@ pub fn click_button(nodes: &mut CreativeMenuNodes, state: &mut MenuState, index:
     };
     match click {
         Click::Power { power_id, value } => ClickResult { outs: vec![CreativeMenuOut::SetPower { power_id, value }], refresh: false },
+        Click::Summon(_) => ClickResult { outs: Vec::new(), refresh: false },
         Click::Option(tree) => {
             if !gated_ok {
                 return ClickResult { outs: Vec::new(), refresh: false };
@@ -749,7 +759,7 @@ mod tests {
                 spawn_rate_per_player: sub(42, 0.7, true),
             },
             elaborated: true,
-            teammate_unlocks: false,
+            teammate_unlocks: false, summon: [false; 2],
         }
     }
 
@@ -937,7 +947,7 @@ mod refresh_tests {
                 spawn_rate_per_player: sub(42, 0.7),
             },
             elaborated: false,
-            teammate_unlocks: true,
+            teammate_unlocks: true, summon: [false; 2],
         }
     }
 

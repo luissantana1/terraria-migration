@@ -1,0 +1,49 @@
+# Quality of Life in a Journey world (plan 85), in the arena with TRS_CAPTURE_SAVES=<folder with Mods/settings.txt: quality_of_life:journey_items, journey_npcs, journey_enemies true>: every item, the Eye of Cthulhu, a slime, the Guide.
+0 arena
+2 cmd 103 3 3 0
+100 tele 34878 3078
+120 key escape down
+123 key escape up
+150 key c down
+153 key c up
+170 move 52 450
+174 mouse left down
+177 mouse left up
+200 move 250 640
+204 mouse left down
+207 mouse left up
+216 move 900 300
+226 grab a_taken
+230 move 900 700
+234 mouse left down
+237 mouse left up
+240 move 52 450
+244 mouse left down
+247 mouse left up
+262 move 52 794
+266 mouse left down
+269 mouse left up
+280 text guide
+300 move 668 262
+304 mouse left down
+307 mouse left up
+320 grab b_summoned
+324 move 965 945
+328 mouse left down
+331 mouse left up
+350 move 52 844
+354 mouse left down
+357 mouse left up
+376 grab c_enemies
+380 text eye of cth
+396 move 668 262
+400 mouse left down
+403 mouse left up
+416 grab d_eye
+420 move 965 945
+424 mouse left down
+427 mouse left up
+450 grab e_world
+490 grab f_later
+540 grab g_later
+544 end

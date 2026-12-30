@@ -100,6 +100,8 @@ pub struct Host {
     research: Vec<u8>,
     /// What the research was packed from: how many of which item were given.
     researched: Vec<(i32, i32)>,
+    /// It went out as if all were given (`quality::all_items`).
+    all_items: bool,
     /// What the window knows of the kinds of damage of mods (`mods::gear::bonuses`).
     more: Vec<(f32, i32)>,
     sent_first: bool,
@@ -175,7 +177,7 @@ impl Host {
         achievements::load(&g);
         achievements::load_file(&g);
         g.tell.on.set(true);
-        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], more: vec![], sent_first: false, worn_sets: [-1; 3], station: Default::default(), sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
+        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], all_items: false, more: vec![], sent_first: false, worn_sets: [-1; 3], station: Default::default(), sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
     }
 
     /// The character joins the server at `address`; the client hears how it goes until the world is there. Err: the client has been told why, or is gone.
@@ -715,8 +717,13 @@ impl Host {
         self.times.lap("bestiary");
         // What an item needs never changes: the page is as it was while as many of each were given.
         let researched = main::get_local_player_creative_tracker(g).item_sacrifices.get().sacrifices_count_by_item_id_cache.get().to_vec();
-        let looked = first || researched != self.researched;
-        let research = if looked { bytes(&|b| host_write::research(g, b)) } else { vec![] };
+        let all = crate::quality::all_items(g);
+        let looked = first || researched != self.researched || all != self.all_items;
+        self.all_items = all;
+        let mut research = if looked { bytes(&|b| host_write::research(g, b)) } else { vec![] };
+        if all {
+            crate::quality::as_if_given(&mut research);
+        }
         let new_research = first || (looked && research != self.research);
         self.times.lap("research");
         frame(&bytes(&|b| host_write::side(g, b)));

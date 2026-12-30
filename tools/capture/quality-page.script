@@ -1,0 +1,33 @@
+# Quality of Life (plan 85) in the arena, with Vein Mining on beforehand (TRS_CAPTURE_SAVES): the option's own page, and its key among the controls.
+0 arena
+100 tele 34878 3078
+120 key escape down
+123 key escape up
+140 move 1796 988
+144 mouse left down
+147 mouse left up
+170 move 771 580
+174 mouse left down
+177 mouse left up
+200 text vein
+216 grab a_vein
+220 move 772 308
+224 mouse left down
+227 mouse left up
+250 grab b_page
+256 move 780 940
+260 mouse left down
+263 mouse left up
+290 move 780 940
+294 mouse left down
+297 mouse left up
+310 grab c_after
+330 move 1796 988
+334 mouse left down
+337 mouse left up
+360 move 771 524
+364 mouse left down
+367 mouse left up
+395 text vein
+420 grab d_controls
+424 end

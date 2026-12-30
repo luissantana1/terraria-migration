@@ -149,6 +149,8 @@ pub const PLAYER_LOCAL_CMD_HOUSE_ASSIGN: u16 = 29;
 /// Kind 32 `CRAFTING_WINDOW`: `ints[0]` 0, the crafting window opened (`NewCraftingUI.Open`: a shop and who is talked to close); 1, the crafting
 /// grid was closed at its station (`CraftingUI.OpenCloseFilter`: the inventory closes too).
 pub const PLAYER_LOCAL_CMD_CRAFTING_WINDOW: u16 = 32;
+/// Kind 33 `SUMMON` (approved by the user, 2026-12-30): the summon buttons of Journey worlds (`trs_game::quality::summon`): `ints[0]` the net id, `ints[1]` 1 for an enemy.
+pub const PLAYER_LOCAL_CMD_SUMMON: u16 = 33;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 

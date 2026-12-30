@@ -10,7 +10,10 @@ half done.
 came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
-**The last thing done:** the **character creation** (2026-12-30, reported by the user; not yet played): colour and pitch bars, smooth style figures, hair styles loaded beforehand, tips; plan 80, last section.
+**The last thing done:** **Quality of Life, second round** (2026-12-30, asked for by the user; not yet played): one card for each option with a "Settings" button, the vein key among the controls,
+three options for Journey worlds (all items, summon NPCs, summon enemies), smooth figures in the list of characters; plan 85.
+
+**Before it:** the **character creation** (2026-12-30, reported by the user; not yet played): colour and pitch bars, smooth style figures, hair styles loaded beforehand, tips; plan 80, last section.
 
 **Before it:** **Quality of Life** (2026-12-30, asked for by the user; not yet played): a page in the settings with eleven options, all off at first (the last: Hotbar Swap); plan 85 says what each does and how
 it is built. The AppImage is older than this.

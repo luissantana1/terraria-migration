@@ -131,8 +131,10 @@ pub fn unfed_powers() -> PowersInput {
 /// The page's input: [`unfed_powers`], the tooltips elaborated (`ShouldPowersBeElaborated` is a client setting, false by default in
 /// vanilla's `CreativePowerSettings`), and no teammate unlocks (the items feed is owed).
 pub fn menu_input() -> MenuInput {
-    MenuInput { powers: unfed_powers(), elaborated: false, teammate_unlocks: false }
+    MenuInput { powers: unfed_powers(), elaborated: false, teammate_unlocks: false, summon: [false; 2] }
 }
+
+const SUMMON_HEADS: [&str; 2] = ["Images/NPC_Head_1", "Images/NPC_Head_Boss_7"];
 
 /// `ItemSlot.Context.CreativeSacrifice`.
 pub const RESEARCH_SLOT: i32 = 30;
@@ -257,6 +259,8 @@ pub struct CreativeOuts {
     pub records: Vec<PlayerLocalCommand>,
     pub mouse_interface: bool,
     pub mouse_text: Vec<String>,
+    /// A summon button was clicked; true: that for enemies.
+    pub summon: Option<bool>,
 }
 
 /// The client's creative powers page and its open state.
@@ -297,6 +301,8 @@ pub struct CreativeClient {
     sent: HashMap<u16, (f32, u32)>,
     /// The world's wind and strongest rain, for the texts over their bars.
     pub weather: [f32; 2],
+    /// Which of the summon buttons are there (Quality of Life); set before the page opens.
+    pub summon: [bool; 2],
     /// The grid's items (`ForEachItemWithResearchProgress`), those researched since the last look at them, and the recipes' materials.
     entries: Vec<ItemEntry>,
     newly: std::collections::BTreeSet<i32>,
@@ -503,7 +509,9 @@ impl CreativeClient {
             if let Some(r) = &f.research {
                 // `_newlyUnlocked`: what was finished while this game is on.
                 let full: std::collections::BTreeSet<u16> = self.research.iter().filter(|r| r.have >= r.needed).map(|r| r.item).collect();
-                if !self.research.is_empty() {
+                // With the option for all items thousands come at a time: those are no news.
+                let more = r.iter().filter(|r| r.have >= r.needed).count().saturating_sub(full.len());
+                if !self.research.is_empty() && more < 1000 {
                     self.newly.extend(r.iter().filter(|r| r.have >= r.needed && !full.contains(&r.item)).map(|r| r.item as i32));
                 }
                 self.research = r.clone();
@@ -610,7 +618,7 @@ impl CreativeClient {
     /// The page's input: the unfed start values, the host's state over them once a feed came, and the toggles' selection (the
     /// client-kept value, which the feed overwrites with the host's on each tick that sends one).
     fn current_input(&self) -> MenuInput {
-        let mut input = menu_input();
+        let mut input = MenuInput { summon: self.summon, ..menu_input() };
         if self.powers.len() == POWER_COUNT {
             apply_host(&mut input.powers, &self.powers);
         }
@@ -739,6 +747,11 @@ impl CreativeClient {
                         }
                     }
                     let Some(index) = p.nodes.buttons.iter().position(|b| within(&p.ui.tree, node, b.node)) else { continue };
+                    if let Click::Summon(enemies) = p.nodes.buttons[index].click {
+                        self.fx.push(FxSound::Legacy(ui_sound(10)));
+                        out.summon = Some(enemies);
+                        continue;
+                    }
                     if let Click::Power { power_id, .. } = p.nodes.buttons[index].click.clone() {
                         // A toggle sends the negation of its selection; a simple button always sends 1 (`UsePower()`).
                         let value = if TOGGLE_IDS.contains(&power_id) {
@@ -808,6 +821,10 @@ impl CreativeClient {
         for b in p.nodes.buttons.iter().filter(|b| over(b.node)) {
             let id = match b.click {
                 Click::Power { power_id, .. } => power_id,
+                Click::Summon(enemies) => {
+                    say(None, if enemies { "Summon enemies" } else { "Summon NPCs" }.into());
+                    continue;
+                }
                 _ => match p.nodes.sliders.iter().find(|s| s.owner == b.owner && s.option == b.option) {
                     Some(s) => s.power_id,
                     None => continue,
@@ -866,6 +883,16 @@ impl CreativeClient {
         let sheet = assets.get(ICON_SHEET);
         for b in &d.buttons {
             group_button(batch, assets, &b.draw)?;
+        }
+        // The Guide's head, and the King Slime's.
+        for (b, m) in d.buttons.iter().filter_map(|b| Some((b, p.nodes.buttons.iter().find(|m| m.node == b.node)?))) {
+            let Click::Summon(enemies) = m.click else { continue };
+            let head = assets.get(SUMMON_HEADS[enemies as usize]);
+            let r = p.ui.tree.dimensions(b.node);
+            let [w, h] = head.size.map(|v| v as f32);
+            if w > 0.0 {
+                batch.draw_at(head.id, head.size, None, [(r.x + r.width / 2.0).round(), (r.y + r.height / 2.0).round()], [255; 4], 0.0, [(w / 2.0).floor(), (h / 2.0).floor()], [1.0, 1.0], 0, 0.0)?;
+            }
         }
         for (r, cell) in d.icons.iter().filter(|_| sheet.size != [0, 0]) {
             let f = trs_ui::creative_powers_helper::icon_frame(sheet.size, *cell);

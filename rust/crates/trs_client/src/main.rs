@@ -3196,7 +3196,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         if options.mods {
                                             trs_client::controls_client::name_modded(&mut t);
                                         }
-                                        menu.controls.mod_keys = if options.mods { menu.mod_keys(true) } else { vec![] };
+                                        menu.controls.mod_keys = menu.mod_keys(true);
                                         menu.controls.open(ui_bridge.assets(), [raw_screen.width as f32, raw_screen.height as f32], hud_screen.ui_scale, t, false);
                                     }
                                     if w.outcome.open_mod_settings {
@@ -3242,6 +3242,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             right_release: hud_screen.mouse_right_release,
                         };
                         menu.mods_frame(ui_bridge.assets(), [raw_screen.width, raw_screen.height], hud_screen.ui_scale, mouse, ui_ticks as f64 * 1000.0 / 60.0);
+                        for [id, enemy] in menu.mods.summoned.drain(..) {
+                            inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SUMMON, reserved: 0, ints: [id, enemy, 0] });
+                        }
                         let drawn = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).and_then(|_| {
                             let r = menu.draw_mods(&mut ui_batch);
                             ui_batch.end().and(r)
@@ -3857,6 +3860,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             if creative.materials.is_empty() {
                                 creative.materials = craft_book.as_ref().map(|b| b.materials.clone()).unwrap_or_default();
                             }
+                            // Ours, in one's own world.
+                            creative.summon = ["journey_npcs", "journey_enemies"].map(|o| online.is_none() && creative.journey() && menu.quality_on(o));
                             creative.toggle(screen, hud_screen.ui_scale, ui_bridge.assets(), creative_player, dead, creative_blocked);
                             if creative.is_open() {
                                 inv_state.close_crafting();
@@ -3875,6 +3880,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let o = creative.update(mouse, hud_screen.mouse_left, journey);
                             for rec in o.records {
                                 inv_route.queue.push(rec);
+                            }
+                            if let (Some(enemies), Some(loc)) = (o.summon, loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                                menu.open_summon(enemies, &|id| loc.lang.npc_name(&loc.manager, id).value(&loc.manager.globals).unwrap_or_default().to_string());
                             }
                             frame_mouse_interface |= o.mouse_interface;
                             if !o.mouse_text.is_empty() {

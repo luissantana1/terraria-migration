@@ -55,6 +55,13 @@ fn usable(g: &Game, p: &Ref<player::Object>, context: i32, slot: i32) -> bool {
     !(8..=12).contains(&context) || player::is_item_slot_unlocked_and_usable(g, p, slot) || item::get_is_air(g, &g.main.mouse_item.get())
 }
 
+/// Journey knows the item: it can be had without end once it is researched.
+fn known(g: &Game, item: i32) -> bool {
+    let (mut have, mut needed) = (0, 0);
+    let tracker = main::get_local_player_creative_tracker(g).item_sacrifices.get();
+    item > 0 && items_sacrificed_unlocks_tracker::try_get_sacrifice_numbers(g, &tracker, item, &mut have, &mut needed) && needed > 0
+}
+
 /// `ItemsSacrificedUnlocksTracker.IsFullyResearched`.
 fn researched(g: &Game, item: i32) -> bool {
     let (mut have, mut needed) = (0, 0);
@@ -165,7 +172,7 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
         30 => {
             let bit = |i: i32| c >> i & 1 != 0;
             let inv = if a == 29 {
-                if !main::get_is_journey_mode(g) || !researched(g, b) {
+                if !main::get_is_journey_mode(g) || !(researched(g, b) || crate::quality::all_items(g) && known(g, b)) {
                     return false;
                 }
                 let item = item::new(g);
@@ -370,6 +377,8 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
             }
         }
         26 => player::quick_stack_all_chests(g, p),
+        // The summon buttons of Journey worlds: a net id, and 1 for an enemy (`quality::summon`).
+        33 => return crate::quality::summon(g, p, a, b == 1),
         32 if !m.player_inventory.get() => return false,
         32 if a == 1 => ingame_ui_windows::close_all(g, true),
         32 => room_for_crafting(g, p),
