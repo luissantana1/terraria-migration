@@ -1,4 +1,4 @@
-# Quality of Life in a Journey world (plan 85), in the arena with TRS_CAPTURE_SAVES=<folder with Mods/settings.txt: quality_of_life:journey_items, journey_npcs, journey_enemies true>: every item, the Eye of Cthulhu, a slime, the Guide.
+# Quality of Life in a Journey world (plan 85), in the arena with TRS_CAPTURE_SAVES=<folder with Mods/settings.txt: quality_of_life:journey true>: every item, the Eye of Cthulhu, a slime, the Guide.
 0 arena
 2 cmd 103 3 3 0
 100 tele 34878 3078

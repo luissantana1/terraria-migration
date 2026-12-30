@@ -103,26 +103,30 @@ of = "tiles"
 default = ["Copper", "Tin", "Iron", "Lead", "Silver", "Tungsten", "Gold", "Platinum", "Demonite", "Crimtane", "Meteorite", "Obsidian", "Hellstone", "Cobalt", "Palladium", "Mythril", "Orichalcum", "Adamantite", "Titanium", "Chlorophyte", "LunarOre", "Sapphire", "Ruby", "Emerald", "Topaz", "Amethyst", "Diamond", "AmberStoneBlock", "ExposedGems", "DesertFossil"]
 
 [[setting]]
+name = "journey"
+title = "Journey Worlds"
+tooltip = "Every item in the duplication menu, and buttons in the powers menu that call townspeople and enemies."
+default = false
+shared = true
+
+[[setting]]
 name = "journey_items"
 title = "All Items"
 tooltip = "The duplication menu has every item from the start, without research. What you researched stays as it is."
-group = "Journey Worlds"
-default = false
+default = true
 shared = true
 
 [[setting]]
 name = "journey_npcs"
 title = "Summon NPCs"
 tooltip = "A button in the powers menu calls townspeople, pets and critters. Somebody who is in the world already comes to you."
-group = "Journey Worlds"
-default = false
+default = true
 
 [[setting]]
 name = "journey_enemies"
 title = "Summon Enemies"
 tooltip = "A button in the powers menu calls enemies and bosses."
-group = "Journey Worlds"
-default = false
+default = true
 
 [[key]]
 name = "vein_mine"

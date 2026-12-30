@@ -17,13 +17,16 @@ pub const TITLE: &str = "Quality of Life";
 pub const NEEDS: (&str, &str) = ("quality_of_life:lasting_bank", "quality_of_life:lasting_potions");
 
 /// What belongs to an option: the menu shows it behind the option's own button.
-const PARTS: [(&str, &str); 6] = [
+const PARTS: [(&str, &str); 9] = [
     ("lasting_bank", "lasting_potions"),
     ("magnet_range", "magnet"),
     ("vein_most", "vein"),
     ("vein_diagonal", "vein"),
     ("vein_list", "vein"),
     ("vein_mine", "vein"),
+    ("journey_items", "journey"),
+    ("journey_npcs", "journey"),
+    ("journey_enemies", "journey"),
 ];
 /// The option a setting or a key (`quality_of_life:name`) is a part of.
 pub fn part_of(key: &str) -> Option<String> {
@@ -94,9 +97,9 @@ pub fn changed(g: &Game) {
         vein: is("vein"),
         vein_most: of("vein_most") as i32,
         diagonal: is("vein_diagonal"),
-        all_items: is("journey_items"),
-        npcs: is("journey_npcs"),
-        enemies: is("journey_enemies"),
+        all_items: is("journey") && is("journey_items"),
+        npcs: is("journey") && is("journey_npcs"),
+        enemies: is("journey") && is("journey_enemies"),
     };
     let old = g.mods.quality.on.replace(new);
     if old.stack != new.stack {

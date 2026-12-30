@@ -381,7 +381,7 @@ fn journey() {
         let all = || (0..200).map(|i| g.main.npc.get().at(i).get()).filter(|n| n.active.get()).collect::<Vec<_>>();
         let take = || trs_game::commands::run(g, &p, 30, [29, 757, 1 << 4]);
         let summon = |kind: i32, enemy: i32| trs_game::commands::run(g, &p, 33, [kind, enemy, 0]);
-        ["journey_items", "journey_npcs", "journey_enemies"].iter().for_each(|o| set(o, "true"));
+        set("journey", "true");
         assert!(!take() && !summon(1, 1), "in no other world");
         trs_game::state::main::set_game_mode(g, 3);
         p.difficulty.set(3);
@@ -404,8 +404,12 @@ fn journey() {
         // A boss from beyond the screen.
         assert!(summon(4, 1));
         assert!(all().iter().any(|n| n.type_.get() == 4));
-        ["journey_items", "journey_npcs", "journey_enemies"].iter().for_each(|o| set(o, "false"));
+        // One of them alone, then all.
         g.main.mouse_item.set(item::new(g));
+        set("journey_items", "false");
+        assert!(!take() && summon(1, 1));
+        set("journey_items", "true");
+        set("journey", "false");
         assert!(!take() && !summon(1, 1) && !summon(17, 0));
     });
 }

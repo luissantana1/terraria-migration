@@ -774,9 +774,12 @@ impl MenuClient {
         (self.mods.page, self.mods.at) = (None, 0.0);
         self.settings_of(quality::NAME);
     }
-    /// Whether an option is on, for the parts of the game that the window does itself.
+    /// Whether an option is on, and the one it is a part of, for the parts of the game that the window does itself.
     pub fn quality_on(&self, name: &str) -> bool {
-        self.settings_folder().is_some_and(|m| settings::saved(&m).get(&format!("{}:{name}", quality::NAME)).is_some_and(|v| v == "true"))
+        let Some(saved) = self.settings_folder().map(|m| settings::saved(&m)) else { return false };
+        let on = |key: &str| quality::all().0.iter().find(|s| s.key == key).is_some_and(|s| saved.get(key).and_then(|v| s.read(v)).unwrap_or(s.default) != 0.0);
+        let key = format!("{}:{name}", quality::NAME);
+        on(&key) && quality::part_of(&key).is_none_or(|o| on(&o))
     }
 
     fn settings_of(&mut self, name: &str) {
@@ -1843,8 +1846,8 @@ mod tests {
         c.quality_page();
         let (page, shown, from, _) = c.mods.want.as_ref().unwrap();
         let Shown::Settings(_, keys) = shown else { panic!() };
-        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 14), "with the words over the Journey options");
-        assert!(page.cards.iter().all(|c| c.state.0 != "On" && c.buttons.len() == [1, 2][["Lasting Potions", "Item Magnet", "Vein Mining"].contains(&c.title.as_str()) as usize] || c.title.is_empty()));
+        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 11));
+        assert!(page.cards.iter().all(|c| c.state.0 != "On" && c.buttons.len() == [1, 2][["Lasting Potions", "Item Magnet", "Vein Mining", "Journey Worlds"].contains(&c.title.as_str()) as usize]));
         // The one that needs another.
         let bank = "From the Piggy Bank";
         c.set_one(&mods, quality::NAME, "quality_of_life:lasting_potions", 1);
@@ -1861,6 +1864,13 @@ mod tests {
         c.set_one(&mods, quality::NAME, "quality_of_life:vein", 1);
         assert_eq!(c.mods.want.as_ref().unwrap().0.cards.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Most Tiles", "Diagonal", "Tiles", "Vein Mining"]);
         assert_eq!(settings::saved(&mods)["quality_of_life:lasting_potions"], "true");
+        // The Journey options count with the one over them.
+        assert!(!c.quality_on("journey_npcs"));
+        c.quality_page();
+        c.set_one(&mods, quality::NAME, "quality_of_life:journey", 0);
+        assert!(c.quality_on("journey_npcs"));
+        c.set_one(&mods, quality::NAME, "quality_of_life:journey", 1);
+        assert_eq!(c.mods.want.as_ref().unwrap().0.cards.iter().map(|c| (c.title.as_str(), c.state.0.as_str())).collect::<Vec<_>>(), [("All Items", "On"), ("Summon NPCs", "On"), ("Summon Enemies", "On")]);
         // The list of tiles.
         c.list_page("quality_of_life:vein_list");
         assert_eq!(c.mods.want.as_ref().unwrap().0.title, "Tiles: 30 blocks");

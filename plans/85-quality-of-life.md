@@ -18,7 +18,8 @@ Asked for by the user on 2026-12-30: a page under the settings with options to s
 | All Items (Journey, user, 2026-12-30) | The duplication menu has every item, researched or not | Shown and taken as if given; nothing is written into the research, so switching it off brings the real state back. Online the server's counts |
 | Summon NPCs, Summon Enemies (Journey, the same) | A button each at the end of the Journey menu opens a searchable list; Summon brings one | Only in single player. A townsperson who is there already comes to the player, a new one has no home yet. Bosses come as from their items, others 20 tiles away at most on a free place. The world stands still while the list is open |
 
-**One card for each option (user, 2026-12-30):** what belongs to an option (range, tiles, key, the piggy bank) is behind a "Settings" button beside "Turn on", no longer a card of its own.
+**One card for each option (user, 2026-12-30):** what belongs to an option (range, tiles, key, the piggy bank) is behind a "Settings" button beside "Turn on", no longer a card of its own. The three of Journey worlds are
+behind one card too ("Journey Worlds", off at first; each of the three is on until it is switched off there).
 
 ## How it is built
 
