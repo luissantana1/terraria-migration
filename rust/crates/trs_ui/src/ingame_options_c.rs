@@ -74,7 +74,7 @@ fn enabled_label(c: &Ctx, key: &str, on: bool) -> String {
     c.env.format(key, &[arg])
 }
 
-/// Category 2, lines 899-1091 (`num19` 0 to 14).
+/// Category 2, lines 899-1091 (`num19` 0 to 14), and a row of ours.
 fn category2(c: &mut Ctx, p: &mut Pass) {
     let s = c.inp.settings.clone();
     let num = p.f.num as f32;
@@ -193,6 +193,11 @@ fn category2(c: &mut Ctx, p: &mut Pass) {
     let t = c.env.text(if s.flashy_effects_world { "UI.FlashyEffectsWorldOn" } else { "UI.FlashyEffectsWorldOff" });
     if f.button_row(c, &t, row) {
         c.out.events.push(E::SetOption(MenuOption::FlashyEffectsWorld(!s.flashy_effects_world)));
+    }
+    row += 1;
+    // Ours.
+    if f.button_row(c, &crate::menu_modes_f::show_fps_label(s.show_fps), row) {
+        c.out.events.push(E::SetOption(MenuOption::ShowFps(!s.show_fps)));
     }
     row += 1;
     p.row = row;

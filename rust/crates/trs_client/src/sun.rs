@@ -50,6 +50,28 @@ pub fn cloud_hides(m: &BgMisc, p: [f32; 2], content: &Content) -> f32 {
     f32::from(a.color[3]) / 255.0 * content.solidity(texture, uv[0] * w, uv[1] * h)
 }
 
+/// What the hills and then the clouds leave free of each point around the sun ([`points`]), 0 to 1. Of the thousands of pieces of a cave only
+/// those that reach the points are asked, and none once nothing is left.
+pub fn free(sun: [f32; 2], hills: &[Sprite], clouds: &[BgMisc], content: &Content) -> [f32; 64] {
+    let points = points(sun);
+    let near: Vec<&Sprite> = hills.iter().filter(|s| touches(s, points[0], points[63])).collect();
+    points.map(|p| {
+        let mut free = 1.0;
+        for a in near.iter().map(|s| hides(s, p, content)).chain(clouds.iter().map(|m| cloud_hides(m, p, content))) {
+            free *= 1.0 - a;
+            if free == 0.0 {
+                break;
+            }
+        }
+        free
+    })
+}
+
+/// Whether a sprite that is not turned reaches the rectangle between two corners.
+pub fn touches(s: &Sprite, first: [f32; 2], last: [f32; 2]) -> bool {
+    (0..2).all(|i| s.dst[i] <= last[i] && s.dst[i] + s.dst[i + 2] >= first[i])
+}
+
 /// How much of the 128 pixels around the sun is sky, 0 to 1: `at` is where it is in the world, `free` what the hills and clouds leave of
 /// each point ([`points`]).
 pub fn visibility(w: &World, at: [f32; 2], free: &[f32; 64]) -> f32 {
@@ -244,6 +266,18 @@ mod tests {
         assert_eq!(visibility(&w, [800.0, 800.0], &[1.0; 64]), 0.5);
         assert_eq!(visibility(&w, [800.0, 1200.0], &[1.0; 64]), 0.0);
         assert_eq!(visibility(&w, [-500.0, 800.0], &[1.0; 64]), 1.0);
+    }
+
+    /// The pieces left out change nothing of what every piece asked says.
+    #[test]
+    fn only_the_pieces_near_the_sun_count() {
+        let content = Content::new();
+        let sun = [400.0, 300.0];
+        let piece = |k: usize| Sprite::solid((k % 50) as f32 * 16.0 + 3.0, (k / 50) as f32 * 16.0 - 5.0, 16.0, 16.0, [0.0, 0.0, 0.0, (k % 7) as f32 / 6.0]);
+        for hills in [(0..2000).map(piece).collect::<Vec<_>>(), (0..2000).step_by(3).map(piece).collect(), vec![Sprite::solid(0.0, 0.0, 1920.0, 300.0, [0.0, 0.0, 0.0, 1.0])], vec![]] {
+            let every = points(sun).map(|p| hills.iter().map(|s| hides(s, p, &content)).fold(1.0, |free, a| free * (1.0 - a)));
+            assert_eq!(free(sun, &hills, &[], &content), every);
+        }
     }
 
     #[test]

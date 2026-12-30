@@ -60,13 +60,15 @@ thread_local! {
     static PLACE: Cell<i32> = const { Cell::new(0) };
     static DRAWN: Cell<u32> = const { Cell::new(0) };
     static ADDS: Cell<bool> = const { Cell::new(false) };
+    /// The two colors of a shader that makes a round shield of what is drawn, and whether it runs.
+    static SHIELD: Cell<([Rgb; 2], bool)> = const { Cell::new(([Rgb(255, 255, 255, 255); 2], false)) };
     /// What was down when the layers were drawn last.
     static DOWN: Cell<[bool; 2]> = const { Cell::new([false; 2]) };
 }
 /// `scale`: 0 the world's, 1 the interface's, 2 none (`InterfaceScaleType`).
 pub fn in_layer(scale: i32, draws: fn() -> bool) { LAYER.set(if scale == 1 { 1 } else { 2 }); ADDS.set(false); draws(); LAYER.set(0); }
 /// Something of the world: in its points, from the upper left corner of the window.
-pub fn in_place(place: i32, draws: impl FnOnce()) { LAYER.set(3); PLACE.set(place); ADDS.set(false); draws(); LAYER.set(0); }
+pub fn in_place(place: i32, draws: impl FnOnce()) { LAYER.set(3); PLACE.set(place); ADDS.set(false); shield(false); draws(); LAYER.set(0); }
 pub fn drawn_so_far() -> u32 { DRAWN.get() }
 /// The window as the world sees it.
 fn of_the_world() -> bool { LAYER.get() == 0 || LAYER.get() == 3 }
@@ -87,13 +89,21 @@ pub fn pointer() -> Pt {
     Pt((of_world(world::POINTER_X) / z) as i32, (of_world(world::POINTER_Y) / z) as i32)
 }
 fn at(p: V2) -> (i32, f32, f32) { if LAYER.get() == 3 { let c = corner(); return (PLACE.get(), p.0 + c.0, p.1 + c.1) } (place::TOP_LEFT, p.0 * point(), p.1 * point()) }
-pub fn add_up(on: bool) { ADDS.set(on) }
+pub fn add_up(on: bool) { ADDS.set(on); shield(false) }
+pub fn shield(on: bool) { let s = SHIELD.get(); SHIELD.set((s.0, on)) }
+/// `UseColor` (0) and `UseSecondaryColor` (1).
+pub fn shield_color(n: usize, c: Rgb) { let mut s = SHIELD.get(); s.0[n] = c; SHIELD.set(s) }
 pub fn sprite_at(p: Pic, to: V2, part: Option<Rect>, c: Rgb, turn: f32, origin: V2, scale: V2, flip: i32) {
     if LAYER.get() == 0 || p.is_null() { return }
     DRAWN.set(DRAWN.get() + 1); let r = part.unwrap_or(Rect(0, 0, p.1, p.2)); let k = point();
     // Adding up: its light only, and nothing of what is behind it is covered.
     let c = if ADDS.get() { let v = |v: u8| (v as u32 * c.3 as u32 / 255) as u8; [v(c.0), v(c.1), v(c.2), 0] } else { [c.0, c.1, c.2, c.3] };
     if c == [0; 4] { return }
+    // The inner color goes over into that of the rim: here it is one between them.
+    let (c, flip) = match SHIELD.get() {
+        (s, true) if LAYER.get() == 3 => { let t = s[0].lerp(s[1], 0.6); let v = |a: u8, b: u8| (a as u32 * b as u32 / 255) as u8; ([v(c[0], t.0), v(c[1], t.1), v(c[2], t.2), c[3]], 4) }
+        _ => (c, flip),
+    };
     sprite(at(to), p.0, [r.0, r.1, r.2, r.3].map(|v| v as f32), c, turn, (origin.0, origin.1), (scale.0 * k, scale.1 * k), flip);
 }
 pub fn sprite_in(p: Pic, to: Rect, part: Option<Rect>, c: Rgb, turn: f32, origin: V2, flip: i32) {

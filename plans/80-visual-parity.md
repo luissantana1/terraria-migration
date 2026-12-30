@@ -183,3 +183,27 @@ sandbox's saved map, which the original loads.
 - **A chest opened and no slots came:** with the crafting grid open. `Player.OpenChest` closes the grid and the crafting window, which hide the slots; the host did so in its own state, but both flags are the client's (`InventoryState::follow_chest`).
 - **Hair styles on the creation screen** were drawn with hard pixels, uneven at a UI scale that is not whole (1.2 at 1080 lines). Only `UICharacter` asks for `PointClamp`; `UIHairStyleButton` takes the sampler of its list.
 - **Create** started a game to write the file: half a second without an answer and a slow frame. The game that shows the figures writes it now (`figures::Asked::Character`); it is kept from going home while the screen is open. Without it one is started as before (`new_character::Writing`).
+
+## Show FPS (2026-12-29, asked for by the user)
+
+- `Main.DrawFPS` (`trs_client/src/fps.rs`): the frames of the last second, top left on the title, bottom left in the game. Vanilla has it on F10 only, does not keep it, and writes updates, liquids and quality beside
+  it. Here it is a row of ours in the video settings (title page 1111 and the window in the game) and F10, kept as `ShowFps` in the settings file.
+
+## 55 frames a second in the corruption's caves (2026-12-29, reported by the user)
+
+- Found with samples of the drawing thread. The background under the ground is thousands of pieces (nine a cell where the light changes), and each cost far too much: what hides the sun asked every
+  piece for each of its 64 points (`sun::free` asks those near it, and stops once nothing is left), each piece made its sheet's name and looked it up (`push_sprite` keeps the last), and the
+  200 pixels around the view were drawn. The threads share the step of the waves (1.7 to 0.9 ms), and the achievements' list is made
+  again only when it changes (0.1 ms). Tried and left out: reusing the pixel before in the step of the waves (slower), and joining a cell's pieces of one colour (no gain).
+- The picture is the same.
+- Fights with Calamity's bosses keep 60 (the script's event `npc`, 697 and the place in `npcs.toml`), but one frame a second took 20 to 27 ms: the texts of the armour sets
+  (`host_write::hover`) looked up all that a text can name for each of them. `given::many_texts` does it once; what is sent is the same (`[PRINT]` of `trs_host --ticks`).
+
+## What mods draw themselves in the world (2026-12-29, found with Supreme Calamitas)
+
+- **Place:** `mod_show::world` took the origin off, and the renderer again: every picture with an origin lay up and to the left by it.
+- **Round shields:** `flip` 4 of `draw_sprite` draws a round shield of the picture's size (`projectiles::shield_quad`, the pillars' `ForceField`). The translator uses it where
+  `CalamityMod:SupremeShield` runs; it is like that shader, not the same. Other shaders of mods are still left out, and their pictures are drawn without them.
+- **Pictures given in `SetStaticDefaults`, `Load` or `PostSetupContent`** were never there: a variable now begins with its picture (`PictureAtStart`, 321 in Calamity).
+- **A picture's number that runs on through the columns** is the number again for the mod's own drawing (`one_number`).
+- `made` is 10: mods translated before have to be translated again for the last three.

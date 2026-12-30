@@ -73,6 +73,7 @@ impl WindowSave {
 const MARK: &str = "TerrariaPortSettings";
 /// No splash at the start (not one of vanilla's keys).
 const SKIP_SPLASH: &str = "SkipSplash";
+const SHOW_FPS: &str = "ShowFps";
 /// The size picked for the full screen. The original has one size for both; the port keeps the window's apart (not vanilla's keys).
 const FULL_SIZE: [&str; 2] = ["FullscreenWidth", "FullscreenHeight"];
 
@@ -228,6 +229,7 @@ impl SettingsFile {
         b("MapEnabled", &mut s.map_enabled);
         b("PlayWhenUnfocused", &mut s.play_when_unfocused);
         b(SKIP_SPLASH, &mut s.skip_splash);
+        b(SHOW_FPS, &mut s.show_fps);
         b("ShowItemText", &mut s.show_item_text);
         i("InvasionBarMode", &mut s.invasion_progress_mode);
         s.team_name_plate_distance = p.contains("TeamNameplateDistance").then(|| p.get_i32("TeamNameplateDistance", 2000));
@@ -393,6 +395,7 @@ impl SettingsFile {
         put_b(p, "FlashyEffectsInterface", s.flashy_effects_interface);
         put_b(p, "PlayWhenUnfocused", s.play_when_unfocused);
         put_b(p, SKIP_SPLASH, s.skip_splash);
+        put_b(p, SHOW_FPS, s.show_fps);
         put_b(p, "UseScreenShake", s.use_screen_shake);
         put_i(p, "PortraitPreference", portrait_to_vanilla(s.portrait_preference));
         if !s.minimap_frame_key.is_empty() {
@@ -453,12 +456,12 @@ mod tests {
         assert!(!f.skip_splash());
         let mut s = MenuSettings::default();
         f.apply_to(&mut s);
-        s.skip_splash = true;
+        (s.skip_splash, s.show_fps) = (true, true);
         assert!(f.save(&s, None));
         let f = SettingsFile::open(&p, true);
         let mut s = MenuSettings::default();
         f.apply_to(&mut s);
-        assert!(f.skip_splash() && s.skip_splash);
+        assert!(f.skip_splash() && s.skip_splash && s.show_fps);
     }
 
     #[test]

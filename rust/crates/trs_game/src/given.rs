@@ -654,6 +654,22 @@ fn shown(s: &Str) -> &str {
     s.0.as_deref().unwrap_or("")
 }
 
+thread_local!(static NAMES_KEPT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
+/// Many texts at once, between which nothing of the game changes: what they can name ([`set_globals`]) is looked up once, not for each.
+pub fn many_texts<T>(g: &Game, make: impl FnOnce() -> T) -> T {
+    struct Kept;
+    impl Drop for Kept {
+        fn drop(&mut self) {
+            NAMES_KEPT.set(false);
+        }
+    }
+    set_globals(g);
+    NAMES_KEPT.set(true);
+    let _kept = Kept;
+    make()
+}
+
 /// The text of a key, with the words put in: by their names, or by their numbers if they have none.
 pub fn text(g: &Game, key: &Str, words: Words) -> Str {
     let t = text_in(g, key, words);
@@ -664,7 +680,7 @@ pub fn text(g: &Game, key: &Str, words: Words) -> Str {
 }
 fn text_in(g: &Game, key: &Str, words: Words) -> Str {
     use trs_lang::format::Arg;
-    if g.language.borrow().as_ref().is_some_and(|l| l.manager.find(shown(key)).is_some_and(|t| t.is_variable())) {
+    if !NAMES_KEPT.get() && g.language.borrow().as_ref().is_some_and(|l| l.manager.find(shown(key)).is_some_and(|t| t.is_variable())) {
         set_globals(g);
     }
     let mut language = g.language.borrow_mut();

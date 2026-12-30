@@ -245,7 +245,12 @@ fn interface(ctx: &mut FrameCtx) {
     }
 }
 
-/// `Main.cs` 51104-51210: mode 1111, the video settings. Row 9 opens the effects page (2008, another part); row 10 (back)
+/// The row of [`MenuSettings::show_fps`], here and in the game's window. Not in vanilla's language files: English only.
+pub fn show_fps_label(on: bool) -> String {
+    if on { "Show FPS On" } else { "Show FPS Off" }.to_string()
+}
+
+/// `Main.cs` 51104-51210: mode 1111, the video settings. Row 9 opens the effects page (2008, another part); row 10 is ours; row 11 (back)
 /// saves the settings and returns to 11. The background scroll `bgScroll` is written each frame from `caveParallax`
 /// (`Math.Round`, ties to even, as vanilla).
 fn video(ctx: &mut FrameCtx) {
@@ -254,9 +259,9 @@ fn video(ctx: &mut FrameCtx) {
 
     ctx.items.y_start = 186;
     ctx.items.spacing = 30;
-    ctx.items.count = 11;
-    ctx.item(10).y_offset = 8;
-    for i in 0..10 {
+    ctx.items.count = 12;
+    ctx.item(11).y_offset = 8;
+    for i in 0..11 {
         ctx.item(i).scale = 0.6;
     }
     let s = ctx.input.settings.clone();
@@ -342,9 +347,15 @@ fn video(ctx: &mut FrameCtx) {
         ctx.set_mode(2008);
     }
 
+    ctx.item(10).text = Some(show_fps_label(s.show_fps));
+    if sel == 10 {
+        ctx.sound(12);
+        ctx.events.push(MenuEvent::SetOption(MenuOption::ShowFps(!s.show_fps)));
+    }
+
     let t = ctx.menu(5);
-    ctx.item(10).text = Some(t);
-    if hit(ctx, 10) {
+    ctx.item(11).text = Some(t);
+    if hit(ctx, 11) {
         ctx.sound(11);
         ctx.events.push(MenuEvent::SaveSettings);
         ctx.set_mode(mode::SETTINGS);
@@ -500,8 +511,8 @@ mod tests {
         let mut s = MenuState::default();
         let f = run_at(&mut s, &i, mode::SETTINGS_VIDEO, -1, false);
         assert!(f.events.contains(&MenuEvent::SetBgScroll(375)));
-        assert_eq!(f.items.count, 11);
-        assert_eq!(f.items.items[10].y_offset, 8);
+        assert_eq!(f.items.count, 12);
+        assert_eq!(f.items.items[11].y_offset, 8);
         assert_eq!(f.items.items[0].text.as_deref(), Some("Video page 1"));
     }
 
@@ -533,9 +544,14 @@ mod tests {
 
         let mut s = MenuState::default();
         let f = run_at(&mut s, &keyed(), mode::SETTINGS_VIDEO, 10, false);
+        assert!(f.events.contains(&MenuEvent::SetOption(MenuOption::ShowFps(true))));
+        assert_eq!(f.items.items[10].text.as_deref(), Some("Show FPS Off"));
+
+        let mut s = MenuState::default();
+        let f = run_at(&mut s, &keyed(), mode::SETTINGS_VIDEO, 11, false);
         assert!(f.events.contains(&MenuEvent::SaveSettings));
         assert!(f.events.contains(&MenuEvent::SetMenuMode(11)));
-        assert_eq!(f.items.items[10].text.as_deref(), Some("Back"));
+        assert_eq!(f.items.items[11].text.as_deref(), Some("Back"));
     }
 
     /// The Settings page's Controls row (row 5, Lang.menu 219, sound 10) opens the controls page (1127) on the title, the same as

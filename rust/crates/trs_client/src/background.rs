@@ -284,56 +284,70 @@ pub fn turns(sheet: i32) -> &'static [i32] {
 
 fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) -> Vec<Sprite> {
     let mut sprites = Vec::new();
+    let mut last = None;
     for d in draws {
-        let key = match d.sheet {
-            Sheet::Background(i) => format!("Images/Background_{i}"),
-            Sheet::Underworld(i) => format!("{UNDERWORLD_FILES}{i}"),
-            Sheet::BlackTile => "Images/Black_Tile".to_string(),
-            Sheet::MagicPixel => "Images/MagicPixel".to_string(),
-            Sheet::Sky(k) => k.name(),
-            Sheet::Rain => "Images/Rain".to_string(),
-            Sheet::Ambient(p) => p.to_string(),
-            Sheet::Event(p) => p.to_string(),
-        };
-        if let Sheet::Background(i) = d.sheet {
-            turns(i).iter().filter(|t| **t != i).for_each(|t| drop(content.texture(&format!("Images/Background_{t}"), renderer)));
-        }
-        // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
-        let texture = match d.sheet {
-            // The magic pixel is vanilla's 1x1 white texture (the fill's colour is the tint).
-            Sheet::BlackTile | Sheet::MagicPixel => TextureId::WHITE,
-            _ => match content.texture(&key, renderer) {
-                Some(t) => t,
-                None => continue,
-            },
-        };
-        let Some((tw, th)) = size_of(texture) else { continue };
-        let src = match d.src {
-            Some([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
-            None => [0.0, 0.0, tw as f32, th as f32],
-        };
-        let dst = match d.dst {
-            Dst::Pos([x, y]) => [x, y, src[2] * d.scale[0], src[3] * d.scale[1]],
-            Dst::Rect([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
-        };
-        let norm = |c: [u8; 4]| c.map(|v| f32::from(v) / 255.0);
-        sprites.push(Sprite {
-            texture,
-            src,
-            dst,
-            color: norm(d.color),
-            corners: d.corners.map(|cs| cs.map(norm)),
-            rot: d.rot,
-            origin: d.origin,
-            flip_x: d.fx & 1 != 0,
-            flip_y: false,
-            blend: Blend::Alpha,
-            shader: trs_render::ShaderId::NONE,
-            params: [0.0; 8],
-            dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point,
-        });
+        push_sprite(d, &mut last, content, renderer, size_of, &mut sprites);
     }
     sprites
+}
+
+/// The texture of a sheet and its size, `None` while it loads.
+fn sheet_texture(sheet: Sheet, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) -> Option<(TextureId, (u32, u32))> {
+    let key = match sheet {
+        Sheet::Background(i) => format!("Images/Background_{i}"),
+        Sheet::Underworld(i) => format!("{UNDERWORLD_FILES}{i}"),
+        Sheet::BlackTile => "Images/Black_Tile".to_string(),
+        Sheet::MagicPixel => "Images/MagicPixel".to_string(),
+        Sheet::Sky(k) => k.name(),
+        Sheet::Rain => "Images/Rain".to_string(),
+        Sheet::Ambient(p) => p.to_string(),
+        Sheet::Event(p) => p.to_string(),
+    };
+    if let Sheet::Background(i) = sheet {
+        turns(i).iter().filter(|t| **t != i).for_each(|t| drop(content.texture(&format!("Images/Background_{t}"), renderer)));
+    }
+    // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
+    let texture = match sheet {
+        // The magic pixel is vanilla's 1x1 white texture (the fill's colour is the tint).
+        Sheet::BlackTile | Sheet::MagicPixel => TextureId::WHITE,
+        _ => content.texture(&key, renderer)?,
+    };
+    size_of(texture).map(|size| (texture, size))
+}
+
+/// The sheet of the draw before, with what [`sheet_texture`] said of it: a cave has thousands of pieces of one sheet.
+type LastSheet = Option<(Sheet, Option<(TextureId, (u32, u32))>)>;
+
+fn push_sprite(d: &BgDraw, last: &mut LastSheet, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, sprites: &mut Vec<Sprite>) {
+    let found = match last {
+        Some((sheet, found)) if *sheet == d.sheet => *found,
+        _ => last.insert((d.sheet, sheet_texture(d.sheet, content, renderer, size_of))).1,
+    };
+    let Some((texture, (tw, th))) = found else { return };
+    let src = match d.src {
+        Some([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
+        None => [0.0, 0.0, tw as f32, th as f32],
+    };
+    let dst = match d.dst {
+        Dst::Pos([x, y]) => [x, y, src[2] * d.scale[0], src[3] * d.scale[1]],
+        Dst::Rect([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
+    };
+    let norm = |c: [u8; 4]| c.map(|v| f32::from(v) / 255.0);
+    sprites.push(Sprite {
+        texture,
+        src,
+        dst,
+        color: norm(d.color),
+        corners: d.corners.map(|cs| cs.map(norm)),
+        rot: d.rot,
+        origin: d.origin,
+        flip_x: d.fx & 1 != 0,
+        flip_y: false,
+        blend: Blend::Alpha,
+        shader: trs_render::ShaderId::NONE,
+        params: [0.0; 8],
+        dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point,
+    });
 }
 
 /// The cloud pass's uniforms (`NextHorizonRenderer.CloudsEnd`, plan 69 L3 part 5): the colour (`uColor`), the celestial body's
@@ -1270,7 +1284,9 @@ impl Background {
         let uni = self.cloud_uniform;
         let view = self.view;
         let mut misc: Vec<BgMisc> = Vec::new();
-        let mut next = 0;
+        let sun = crate::sun::points(self.celestial().0);
+        let (mut next, mut last) = (0, None);
+        sprites.reserve(self.draws.len());
         for (i, d) in self.draws.iter().enumerate() {
             while next < self.cloud_draws.len() && self.cloud_draws[next].after <= i {
                 if let Some(u) = uni {
@@ -1278,7 +1294,12 @@ impl Background {
                 }
                 next += 1;
             }
-            sprites.extend(to_sprites(std::iter::once(d), content, renderer, size_of));
+            push_sprite(d, &mut last, content, renderer, size_of, &mut sprites);
+            // The layers under the ground reach 200 pixels beyond the view: what is not seen is not drawn, but what may hide the sun is kept.
+            let seen = |s: &Sprite| s.rot != 0.0 || s.origin != [0.0; 2] || crate::sun::touches(s, [0.0; 2], [view.0, view.1]) || crate::sun::touches(s, sun[0], sun[63]);
+            if sprites.len() > behind && !sprites.last().is_some_and(seen) {
+                sprites.pop();
+            }
         }
         for c in &self.cloud_draws[next..] {
             if let Some(u) = uni {
@@ -1287,11 +1308,7 @@ impl Background {
         }
         self.misc = misc;
         // What hides the sun: the original counts the pixels drawn over the sky.
-        self.sun_free = crate::sun::points(self.celestial().0).map(|p| {
-            let hills = sprites[behind..].iter().map(|s| crate::sun::hides(s, p, content));
-            let clouds = self.misc.iter().map(|m| crate::sun::cloud_hides(m, p, content));
-            hills.chain(clouds).fold(1.0, |free, a| free * (1.0 - a)) * (1.0 - self.inputs.shimmer_alpha.clamp(0.0, 1.0))
-        });
+        self.sun_free = crate::sun::free(self.celestial().0, &sprites[behind..], &self.misc, content).map(|free| free * (1.0 - self.inputs.shimmer_alpha.clamp(0.0, 1.0)));
         // The shimmer's black over the background, with stars of its own (Main.cs 63552-63573; the original draws the water behind the walls
         // between the two).
         if self.inputs.shimmer_alpha > 0.0 {

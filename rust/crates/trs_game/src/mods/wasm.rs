@@ -347,7 +347,7 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             if v.iter().any(|v| !v.is_finite()) {
                 return Err(wasmtime::Error::msg("a place that is no number"));
             }
-            let what = DrawnWhat::Sprite { picture, part: [v[2] as i32, v[3] as i32, v[4] as i32, v[5] as i32], turn: v[6], origin: [v[7], v[8]], flip: flip as u8 & 3 };
+            let what = DrawnWhat::Sprite { picture, part: [v[2] as i32, v[3] as i32, v[4] as i32, v[5] as i32], turn: v[6], origin: [v[7], v[8]], flip: flip as u8 & 7 };
             super::show::draw(c.data().game()?, &c.data().of, place, 0, [v[0], v[1]], [v[9], v[10]], color, what).map_err(no)
         };
         // `with`: the place, the size, the four corners and the border.

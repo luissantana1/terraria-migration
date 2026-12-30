@@ -14,7 +14,7 @@ Calamity stops ("a List that is null", its list of minibosses with a life bar).
 favourites, craft paths, creatures' drops, its 3 keys and 5 settings (clicked through by script; the user still has to play it). They are run whole as Point Shop is; the parts are our own
 writing (`mod-translator/kit/Vanilla.cs`), and what they ask of the game comes from `trs_game/src/mods/facts.rs`. The host now reads the sizes of vanilla's pictures and letters itself
 (`mods/show.rs`, `know_sizes`), so mods' windows measure as the game does. Its open window costs about 8 ms a tick alone, and its filter for nearby chests stops the game for about a second when it is chosen. Not done: its multiplayer part (favourites of others), and windows of mods that also have items or tiles
-(Magic Storage, Calamity), which are still taken over piece by piece. `made` is 10: installed mods ask to be translated again.
+(Magic Storage, Calamity), which are still taken over piece by piece. `made` is 11: installed mods ask to be translated again.
 
 **Before that:** Point Shop works (2026-12-29): coins from enemies, points, the shop window, buying, search, the points display. Mods built on the library SilkyUI
 are run whole by a small machine in their `mod.wasm`, with our own writing of the library (`mod-translator/README.md`, "Mods built on a window library"). The game draws more

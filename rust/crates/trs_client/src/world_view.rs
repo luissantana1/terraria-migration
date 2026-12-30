@@ -89,7 +89,7 @@ pub struct WorldView {
     /// Plan 72, 10a.11 follow-up 7c: the time spent in each part of [`Self::draw`], summed over the frames drawn (the benchmark reads it).
     pub timings: DrawTimings,
     /// The threads that make the draw lists.
-    pool: rayon::ThreadPool,
+    pub(crate) pool: rayon::ThreadPool,
     check: bool,
     /// Benchmarks and tests: every draw uses this texture and never asks the content.
     pub fixed_texture: Option<TextureId>,

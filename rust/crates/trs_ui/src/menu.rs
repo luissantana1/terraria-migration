@@ -752,6 +752,8 @@ pub struct MenuSettings {
     pub play_when_unfocused: bool,
     /// Ours, not vanilla's (user, 2026-12-27): no splash at the start, the menu comes as soon as the content is there.
     pub skip_splash: bool,
+    /// `Main.showFrameRate`, which vanilla has on F10 only and does not keep; the row in the video settings is ours (user, 2026-12-29).
+    pub show_fps: bool,
     /// `showItemText` (interface row 0), `invasionProgressMode` (row 1: 0 to 2), `placementPreview` (row 2),
     /// `ItemSlot.Options.HighlightNewItems` (row 3), `MouseShowBuildingGrid` (row 4), `GamepadDisableInstructionsDisplay` (row 5).
     pub show_item_text: bool,
@@ -846,6 +848,8 @@ pub enum MenuOption {
     PlayWhenUnfocused(bool),
     /// Ours: [`MenuSettings::skip_splash`].
     SkipSplash(bool),
+    /// Ours: [`MenuSettings::show_fps`].
+    ShowFps(bool),
     ShowItemText(bool),
     InvasionProgressMode(i32),
     PlacementPreview(bool),

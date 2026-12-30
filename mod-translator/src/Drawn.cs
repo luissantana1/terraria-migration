@@ -138,17 +138,25 @@ partial class Translation
 		if (o is IPropertyReferenceOperation { Property: { Name: "GameMode", IsStatic: true, ContainingType.Name: "Main" } }) return new("", "(of_world(world::GAME_MODE) as i32)", v => $"{{ let v_ = {v}; set_of_world(world::GAME_MODE, v_ as f64); }}");
 		if (o is IFieldReferenceOperation { Field: { Name: "mouseInterface", ContainingType.Name: "Player" }, Instance: { } who }) return new($"let e_ = {E(who)};", "e_.is(player::MOUSE_INTERFACE)", v => $"over_interface(e_, {v});"); return null;
 	}
+	/// `GameShaders.Misc["…"]` of a shader that makes a round shield of what is drawn: the port has one like it (`shield`). The others are not known.
+	static bool Shield(IInvocationOperation i)
+	{
+		var on = Bare(i.Instance); while (on is IInvocationOperation more && more.Instance != null) on = Bare(more.Instance);
+		return on is IPropertyReferenceOperation { Property.IsIndexer: true, Arguments: { Length: 1 } n } && n[0].Value.ConstantValue is { HasValue: true, Value: "CalamityMod:SupremeShield" };
+	}
 	string DrawnCall(IInvocationOperation i)
 	{
 		var m = i.TargetMethod.ReducedFrom ?? i.TargetMethod; var given = i.Arguments.Where(x => x.Parameter != null).GroupBy(x => x.Parameter.Name).ToDictionary(x => x.Key, x => x.First().Value); var a = i.Arguments.OrderBy(x => x.Parameter.Ordinal).Select(x => x.Value).ToArray(); string f = m.Name, c = m.ContainingType.Name; string A(int n) => E(a[n]); string On() => E(i.Instance);
 		if (i.TargetMethod.MethodKind == MethodKind.DelegateInvoke && i.Instance?.Type is { } dt && DrawnType(dt, i) is { } fn && fn.StartsWith("Call<")) return $"({On()}).it()({string.Join(", ", a.Select(E))})";
 		if (f == "GetInstance" && c == "ModContent" && Sole(Meant(m.TypeArguments.Length == 1 ? i.TargetMethod.TypeArguments[0] : m.ContainingType))) return OneOf(i.TargetMethod.TypeArguments[0], i);
-		if (f == "GetValueOrDefault" && i.Instance?.Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) return a.Length == 0 ? $"({On()}).unwrap_or_default()" : $"({On()}).unwrap_or({A(0)})"; if (m.DeclaringSyntaxReferences.Length > 0) return null;
+		if (f == "GetValueOrDefault" && i.Instance?.Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) return a.Length == 0 ? $"({On()}).unwrap_or_default()" : $"({On()}).unwrap_or({A(0)})"; if (c == "CalamityUtils" && f == "ExitShaderRegion") return "shield(false)";
+		if (c == "MiscShaderData" && Shield(i)) { string before = Bare(i.Instance) is IInvocationOperation chained ? E(chained) + "; " : ""; if (f is "UseColor" or "UseSecondaryColor" && a.Length == 1) return $"{{ {before}shield_color({(f == "UseColor" ? 0 : 1)}, {A(0)}); }}"; if (f == "Apply") return $"{{ {before}shield(true); }}"; if (f.StartsWith("Use") || f == "SetShaderTexture") return $"{{ {before}}}"; }
+		if (m.DeclaringSyntaxReferences.Length > 0) return null;
 		IOperation Of(string name) => given.GetValueOrDefault(name);
 		switch (c + "." + f)
 		{
 			case "DrawData.Draw": return $"({On()}).draw()"; case "ArmorShaderDataSet.Apply" or "HairShaderDataSet.Apply": if (Value(a[0]) is null or not 0) if (!said.Contains("dyes")) { said.Add("dyes"); Report.Note("drawing", "the colors of a dye are not on what a mod draws itself"); } return "()";
-			case "SpriteBatch.End": return "()"; case "SpriteBatch.Begin": if (Of("effect") is { } fx && !(fx.ConstantValue is { HasValue: true, Value: null })) throw new Unknown(i, "drawing with a shader"); return $"add_up({(Of("blendState") is { } blend && Bare(blend) is IMemberReferenceOperation { Member.Name: "Additive" } ? "true" : "false")})";
+			case "SpriteBatch.End": return "shield(false)"; case "SpriteBatch.Begin": if (Of("effect") is { } fx && !(fx.ConstantValue is { HasValue: true, Value: null })) throw new Unknown(i, "drawing with a shader"); return $"add_up({(Of("blendState") is { } blend && Bare(blend) is IMemberReferenceOperation { Member.Name: "Additive" } ? "true" : "false")})";
 			case "SpriteBatch.Draw" or "Main.EntitySpriteDraw":
 			{
 				string pic = E(Of("texture")), color = E(Of("color")), turn = Of("rotation") is { } r ? E(r) : "0.0", from = Of("origin") is { } g ? E(g) : "V2(0.0, 0.0)", flip = Of("effects") is { } ef ? E(ef) + " as i32" : "0"; string part = Of("sourceRectangle") is not { } s ? "None" : E(s);

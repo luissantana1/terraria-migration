@@ -113,7 +113,7 @@ partial class Translation
 				// What it begins with is worked out when it is first asked for.
 				string own = Named(); forming[member] = own; stores.Add(own); bool later0 = later; later = false;
 				var (was, at, self0) = (now, inside, self); self = null; now = new Made(); inside = c.InstanceConstructors.Concat(c.StaticConstructors).FirstOrDefault() ?? at; begins[member] = (now.Needs, "it begins with itself"); string why = null;
-				try { begin = v == null ? "Default::default()" : Fits(v, TypeOf(member)); } catch (Unknown e) { why = "a variable that begins with " + e.Message; } finally { begins[member] = (now.Needs, why); (now, inside) = (was, at); self = self0; forming.Remove(member); later = later0; } if (why != null) { stores.Remove(own); throw new Unknown(o, why); } now?.Needs.UnionWith(begins[member].Needs);
+				try { begin = (v == null || v.ConstantValue is { HasValue: true, Value: null }) && type == "Pic" && PictureAtStart(member) is { } pic ? pic : v == null ? "Default::default()" : Fits(v, TypeOf(member)); } catch (Unknown e) { why = "a variable that begins with " + e.Message; } finally { begins[member] = (now.Needs, why); (now, inside) = (was, at); self = self0; forming.Remove(member); later = later0; } if (why != null) { stores.Remove(own); throw new Unknown(o, why); } now?.Needs.UnionWith(begins[member].Needs);
 			}
 			name = Named(); fields[member] = name; if (!plain) stores.Add(name);
 			statics[name] = plain ? $"static {name}: Kept<{n}{(first == "0" ? "" : ", " + first)}> = Kept::new();" : $"thread_local! {{ static {name}: Store<{type}> = Store::new(|| {begin}); }}";
