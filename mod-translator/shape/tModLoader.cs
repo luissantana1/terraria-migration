@@ -78,6 +78,7 @@ namespace Terraria
 	{
 		public int damage, aiStyle, type, timeLeft, penetrate, alpha, owner, extraUpdates, frame, frameCounter, spriteDirection, localNPCHitCooldown, ArmorPenetration; public float knockBack, rotation, scale, light; public float[] ai, localAI;
 		public bool friendly, hostile, tileCollide, ignoreWater, netUpdate, hide, minion, usesLocalNPCImmunity; public DamageClass DamageType { get; set; } public void Kill() { } public void CloneDefaults(int t) { }
+		public Terraria.ModLoader.ModProjectile ModProjectile => null; public T GetGlobalProjectile<T>() where T : Terraria.ModLoader.GlobalProjectile => null;
 		public static int NewProjectile(IEntitySource s, Vector2 at, Vector2 speed, int type, int damage, float knock, int owner = -1, float ai0 = 0, float ai1 = 0, float ai2 = 0) => 0;
 		public static int NewProjectile(IEntitySource s, float x, float y, float sx, float sy, int type, int damage, float knock, int owner = -1, float ai0 = 0, float ai1 = 0, float ai2 = 0) => 0;
 		public static Projectile NewProjectileDirect(IEntitySource s, Vector2 at, Vector2 speed, int type, int damage, float knock, int owner = -1, float ai0 = 0, float ai1 = 0, float ai2 = 0) => null;

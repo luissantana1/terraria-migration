@@ -302,7 +302,7 @@ partial class Translation
 		}
 		// `Main.projectile[i].ModProjectile is Bolt b`: which kind it is says it. `P { Fake: false }`: its variables one by one.
 		if (p is IDeclarationPatternOperation { MatchedType: INamedTypeSymbol kind } its && kind.DeclaringSyntaxReferences.Length > 0 && Kind(kind) is "ModProjectile" or "ModNPC" && Kind(kind) == (Kind(t) ?? t?.Name) && !((INamedTypeSymbol)its.MatchedType).IsAbstract)
-			return $"({v}.whole({(Kind(kind) == "ModNPC" ? "npc" : "projectile")}::KIND) == {Number(Kind(kind) == "ModNPC" ? "NPC" : "PROJECTILE", Key(kind))} && {{ {(its.DeclaredSymbol is ILocalSymbol to ? Id(to.Name) + " = " + v + "; " : "")}true }})";
+			return $"({v}.whole({(Kind(kind) == "ModNPC" ? "npc" : "projectile")}::KIND) == {Number(Kind(kind) == "ModNPC" ? "NPC" : "PROJECTILE", Key(kind))} && {{ {(its.DeclaredSymbol is ILocalSymbol to ? Id(to.Name) + " = " + Young(kind, v) + "; " : "")}true }})";
 		if (p is IRecursivePatternOperation { MatchedType: INamedTypeSymbol kind2, DeconstructionSubpatterns.Length: 0 } with && kind2.DeclaringSyntaxReferences.Length > 0 && Kind(kind2) is "ModProjectile" or "ModNPC" && Kind(kind2) == (Kind(t) ?? t?.Name) && !((INamedTypeSymbol)with.MatchedType).IsAbstract)
 		{
 			var b = new System.Text.StringBuilder($"({v}.whole({(Kind(kind2) == "ModNPC" ? "npc" : "projectile")}::KIND) == {Number(Kind(kind2) == "ModNPC" ? "NPC" : "PROJECTILE", Key(kind2))}"); var before = matched; matched = v;
@@ -369,8 +369,8 @@ partial class Translation
 		var m = i.TargetMethod.ReducedFrom ?? i.TargetMethod; var a = i.Arguments.OrderBy(x => x.Parameter.Ordinal).Select(x => x.Value).ToArray(); string f = m.Name, c = m.ContainingType.Name, k = m.ContainingType.ToDisplayString(); string A(int n) => E(a[n]); string On() => E(i.Instance);
 		if (WorldCall(i, m, a) is { } world) return world; if (LandCall(i) is { } land) return land; if (DrawnCall(i) is { } drawn) return drawn;
 		// `GetInstance<Config>()`, the player's own part of a mod.
-		if (f is "GetInstance" && c == "ModContent" && MoreType(m.TypeArguments[0], i) == "The") return "The"; if (f is "GetModPlayer" && a.Length == 0 || f is "GetGlobalNPC" or "GetGlobalProjectile" && a.Length == 0) return MoreType(m.TypeArguments[0], i) == "The" ? "The" : On();
-		if (f is "TryGetModPlayer" or "TryGetGlobalNPC" or "TryGetGlobalProjectile" && a.Length == 1) return $"{{ {P(a[0]).Set(MoreType(m.TypeArguments[0], i) == "The" ? "The" : On())} true }}"; if (f == "GetPacket" && c == "Mod") return "Packet::new()";
+		if (f is "GetInstance" && c == "ModContent" && MoreType(m.TypeArguments[0], i) == "The") return "The"; if (f is "GetModPlayer" && a.Length == 0 || f is "GetGlobalNPC" or "GetGlobalProjectile" && a.Length == 0) return MoreType(m.TypeArguments[0], i) == "The" ? "The" : Young(m.TypeArguments[0], On());
+		if (f is "TryGetModPlayer" or "TryGetGlobalNPC" or "TryGetGlobalProjectile" && a.Length == 1) return $"{{ {P(a[0]).Set(MoreType(m.TypeArguments[0], i) == "The" ? "The" : Young(m.TypeArguments[0], On()))} true }}"; if (f == "GetPacket" && c == "Mod") return "Packet::new()";
 		if (f == "ToString" && a.Length == 0 && i.Instance != null) return i.Instance.Type.TypeKind == TypeKind.Enum ? throw new Unknown(i, "the name of a choice") : $"cat(&[&({E(Unboxed(i.Instance))})])"; if (f == "ToString" && a.Length == 1 && a[0].Type?.SpecialType == SpecialType.System_String && a[0].ConstantValue.Value is string how) return Formed(On(), how, i);
 		if (f == "Equals" && i.Instance != null && a.Length == 1 && SymbolEqualityComparer.Default.Equals(Unboxed(a[0]).Type, i.Instance.Type)) return $"({On()} == {E(Unboxed(a[0]))})";
 		// What tModLoader's own classes answer when a mod says nothing.

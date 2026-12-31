@@ -79,16 +79,16 @@ partial class Translation
 				{
 					bool shot = k == "GlobalProjectile"; string w = shot ? "Projectile" : "Npc", h = shot ? "projectile_all_" : "npc_all_", it = w + "(p)", me = PerEntity(t) ? it + ", " : "", C1 = Snake(t.Name).ToUpperInvariant();
 					string pre = H("PreAI"), ai = H("AI"), post = H("PostAI"), kill = H("OnKill"), hitPlayer = H("OnHitPlayer"), hitNpc = shot ? H("OnHitNPC") : null, effect = shot ? null : H("HitEffect"), rate = shot ? null : H("EditSpawnRate"), collide = shot ? H("OnTileCollide") : null;
-					var kept = fields.Where(f => !f.Key.IsStatic && Derives(t, f.Key.ContainingType)).ToList(); string first = "", gone = "";
-					if (kept.Count > 0 && PerEntity(t)) { counted = true; statics["SEEN_" + C1] = $"static SEEN_{C1}: Seen<{(shot ? 1001 : 201)}> = Seen::new();"; first = $"if SEEN_{C1}.is_new(p) {{ {string.Concat(kept.Select(f => Begin(f.Value, "p")))}}}\n"; gone = $"SEEN_{C1}.gone(p);\n"; }
+					bool kept = PerEntity(t) && Keeps(t); string first = "", gone = "";
+					if (kept) { counted = true; statics["SEEN_" + C1] = $"static SEEN_{C1}: Seen<{(shot ? 1001 : 201)}> = Seen::new();"; first = $"if SEEN_{C1}.is_new(p) {{ {Firsts(t)}}}\n"; gone = $"SEEN_{C1}.gone(p);\n"; }
 					// Its numbers are set and it is new: its own variables begin, then what it says then. A creature is told while the game makes it, a projectile at its first tick.
 					string sets1 = H("SetDefaults"), comes = H("OnSpawn"); if (sets1 != null || comes != null)
 					{
 						if (first == "") { counted = true; statics["SEEN_" + C1] = $"static SEEN_{C1}: Seen<{(shot ? 1001 : 201)}> = Seen::new();"; first = $"if SEEN_{C1}.is_new(p) {{ }}\n"; gone = $"SEEN_{C1}.gone(p);\n"; }
-						if (shot) first = first[..^2] + (sets1 == null ? "" : For(it, $"{sets1}({me}{it});")) + (comes == null ? "" : For(it, $"{comes}({me}{it});")) + "}\n";
+						if (!shot) starting[t] = first; if (shot) first = first[..^2] + (sets1 == null ? "" : For(it, $"{sets1}({me}{it});")) + (comes == null ? "" : For(it, $"{comes}({me}{it});")) + "}\n";
 						else { if (sets1 != null) Part("npc_all_born(p: i32)", gone + first + For(it, $"{sets1}({me}{it});")); if (comes != null) { statics["CAME_" + C1] = $"static CAME_{C1}: Seen<201> = Seen::new();"; first += $"if CAME_{C1}.is_new(p) {{ {For(it, $"{comes}({me}{it});")} }}\n"; gone += $"CAME_{C1}.gone(p);\n"; } }
 					}
-					if (pre != null || first != "") Part(h + "pre_ai(p: i32) -> i32", first + (pre == null ? "" : For(it, $"if !{pre}({me}{it}) {{ go = 0; }}")), "let mut go = 1;\n", "go"); foreach (string x in new[] { ai, post }) if (x != null) Part(h + "post_ai(p: i32)", For(it, $"{x}({me}{it});"));
+					if (PerEntity(t)) starting.TryAdd(t, first); if (pre != null || first != "") Part(h + "pre_ai(p: i32) -> i32", first + (pre == null ? "" : For(it, $"if !{pre}({me}{it}) {{ go = 0; }}")), "let mut go = 1;\n", "go"); foreach (string x in new[] { ai, post }) if (x != null) Part(h + "post_ai(p: i32)", For(it, $"{x}({me}{it});"));
 					if (kill != null || gone != "") Part(h + "kill(p: i32) -> i32", (kill == null ? "" : For(it, $"{kill}({me}{it}{(shot ? ", Projectile(p).whole(projectile::TIME_LEFT)" : "")});")) + gone, "", "1"); if (effect != null) Part("npc_all_hit(p: i32, direction: i32, damage: i32)", For(it, $"{effect}({me}{it}, Hit {{ damage, direction, ..Default::default() }});"));
 					if (hitPlayer != null) Part(h + "hit_player(p: i32, who: i32)", For(it, $"{hitPlayer}({me}{it}, Player(who), Hit {{ damage: {it}.whole({(shot ? "projectile" : "npc")}::DAMAGE), ..Default::default() }});")); if (hitNpc != null) Part(h + "hit_npc(p: i32, n: i32, damage: i32, knock_back: f32, crit: i32)", For(it, $"{hitNpc}({me}{it}, Npc(n), Hit {{ damage, knock_back, crit: crit != 0, direction: {it}.whole(projectile::DIRECTION), pvp: false, ..Default::default() }}, damage);"));
 					if (collide != null) Part(h + "collide(p: i32, x: f32, y: f32) -> i32", For(it, $"if !{collide}({me}{it}, V2(x, y)) {{ go = 0; }}"), "let mut go = 1;\n", "go");

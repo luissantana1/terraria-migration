@@ -221,11 +221,11 @@ mod lately {
     }
     const NPC_LISTS: std::ops::Range<i32> = npc::AI0..npc::LOCAL3 + 1;
     const PROJECTILE_LISTS: std::ops::Range<i32> = projectile::AI0..projectile::LOCAL2 + 1;
-    const NPC_VALUES: usize = plain(NPC_LISTS, npc::NET_UPDATE);
+    const NPC_VALUES: usize = plain(NPC_LISTS, npc::CHASED);
     const PROJECTILE_VALUES: usize = plain(PROJECTILE_LISTS, projectile::HIDE);
     /// Where it is, its size, and what says whether it is a target.
     const SEARCHED: u64 = {
-        let plain = [npc::X, npc::Y, npc::WIDTH, npc::HEIGHT, npc::ACTIVE, npc::LIFE, npc::LIFE_MAX, npc::FRIENDLY, npc::BOSS];
+        let plain = [npc::X, npc::Y, npc::WIDTH, npc::HEIGHT, npc::ACTIVE, npc::LIFE, npc::LIFE_MAX, npc::FRIENDLY, npc::BOSS, npc::CHASED];
         let (mut all, mut n) = (0, 0);
         while n < plain.len() {
             all |= 1 << (if plain[n] < NPC_LISTS.start { plain[n] } else { plain[n] - (NPC_LISTS.end - NPC_LISTS.start) });
@@ -327,7 +327,7 @@ mod lately {
         let (npc, projectile, world) = (&mut *NPC.0.get(), &mut *PROJECTILE.0.get(), &mut *WORLD.0.get());
         match w {
             what::NPC if s < 200 => {
-                if let Some(at) = place(NPC_LISTS, npc::NET_UPDATE, field) {
+                if let Some(at) = place(NPC_LISTS, npc::CHASED, field) {
                     return npc.get(w, s, field, at, true);
                 }
             }
@@ -569,6 +569,11 @@ impl Projectile {
     }
 }
 impl Npc {
+    /// `CanBeChasedBy`: whether shots and minions aim at it; `even_unhurt`: also at one that takes no damage now.
+    #[inline]
+    pub fn can_be_chased(self, even_unhurt: bool) -> bool {
+        self.whole(npc::CHASED) > !even_unhurt as i32
+    }
     pub const SLOTS: i32 = 200;
     /// The nearest enemy that can be hit, nearer than `far` pixels; `seen`: nothing solid between. Much faster than looking at all of them here: for shots that
     /// steer themselves.

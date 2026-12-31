@@ -1,5 +1,5 @@
 // Our own small mod with one of each: a biome its code decides, a mount, words (prefixes) and a townsperson with a shop, a talk and an attack.
-using System; using System.Collections.Generic; using System.Linq; using Microsoft.Xna.Framework; using Terraria; using Terraria.ID; using Terraria.Localization; using Terraria.ModLoader; using Terraria.Utilities;
+using System; using System.Collections.Generic; using System.Linq; using Microsoft.Xna.Framework; using Microsoft.Xna.Framework.Graphics; using Terraria; using Terraria.ID; using Terraria.Localization; using Terraria.ModLoader; using Terraria.Utilities;
 
 namespace LandTest { public class LandTest : Mod { } }
 namespace LandTest.Land
@@ -67,4 +67,63 @@ namespace LandTest.People
 		public override void TownNPCAttackProjSpeed(ref float multiplier, ref float gravityCorrection, ref float randomOffset) { multiplier = 11f; gravityCorrection = 2f; }
 	}
 	public class Stalls : GlobalNPC { public override void ModifyShop(NPCShop shop) { int npcType = shop.NpcType; Condition full = new Condition(Language.GetText("x"), () => Main.moonPhase == 0 || Main.bloodMoon); if (npcType == 17) { shop.Add<Mounts.DiscWhistle>(full).InsertAfter(8, 965); } } }
+	/// Looks for the nearest creature in sight, in the ways mods write it. `ai` and `rotation`: the line is asked for before the distance, which the translator turns around;
+	/// `localAI`: through `See`, which it leaves as it is. Both must say the same.
+	public class Seeker : ModProjectile
+	{
+		public override string Texture => "LandTest/Mounts/DiscWhistle";
+		public override void SetDefaults() { Projectile.width = 10; Projectile.height = 10; Projectile.friendly = true; Projectile.tileCollide = false; Projectile.timeLeft = 600; }
+		public override bool PreDraw(ref Color lightColor) { Texture2D t = ModContent.Request<Texture2D>("LandTest/AFolderWithAVeryLongNameOfItsOwn/AnotherOneThatIsEvenLongerThanThat/ThePictureItself").Value; Main.spriteBatch.Draw(t, new Vector2(100f, 100f), null, lightColor, 0f, new Vector2(t.Width, t.Height) * 0.5f, 1f, SpriteEffects.None, 0f); return false; }
+		private static bool See(Vector2 a, Vector2 b) => Collision.CanHit(a, 1, 1, b, 1, 1);
+		public override void AI()
+		{
+			Vector2 c = Projectile.Center; float most = 700f; int found = -1;
+			for (int i = 0; i < 200; i++) { NPC n = Main.npc[i]; if (n.CanBeChasedBy() && Collision.CanHit(c, 1, 1, n.Center, 1, 1) && Vector2.Distance(c, n.Center) < most) { most = Vector2.Distance(c, n.Center); found = i; } }
+			Projectile.ai[0] = found; most = 700f; found = -1;
+			for (int i = 0; i < 200; i++) { NPC n = Main.npc[i]; if (n.CanBeChasedBy() && See(c, n.Center) && Vector2.Distance(c, n.Center) < most) { most = Vector2.Distance(c, n.Center); found = i; } }
+			Projectile.localAI[0] = found; most = 700f; found = -1;
+			for (int i = 0; i < 200; i++) { NPC n = Main.npc[i]; if (n.CanBeChasedBy(Projectile) && Collision.CanHit(Projectile.Center, 1, 1, n.Center, 1, 1)) { float x = n.position.X + (float)(n.width / 2); float d = Math.Abs(c.X - x) + Math.Abs(c.Y - n.Center.Y); if (d < most) { most = d; found = i; } } }
+			Projectile.ai[1] = found; most = 700f; found = -1;
+			for (int i = 0; i < 200; i++) { NPC n = Main.npc[i]; if (n.CanBeChasedBy(Projectile) && See(Projectile.Center, n.Center)) { float x = n.position.X + (float)(n.width / 2); float d = Math.Abs(c.X - x) + Math.Abs(c.Y - n.Center.Y); if (d < most) { most = d; found = i; } } }
+			Projectile.localAI[1] = found; most = 700f; found = -1;
+			for (int i = 0; i < 200; i++) { if (Main.npc[i].CanBeChasedBy()) { float wide = Main.npc[i].width / 2; bool seen = true; if (wide < most && Projectile.friendly) seen = Collision.CanHit(c, 1, 1, Main.npc[i].Center, 1, 1); if ((Vector2.Distance(c, Main.npc[i].Center) < most) & seen) { most = Vector2.Distance(c, Main.npc[i].Center); found = i; } } }
+			Projectile.ai[2] = found; most = 700f; found = -1;
+			for (int i = 0; i < 200; i++) { if (Main.npc[i].CanBeChasedBy()) { float wide = Main.npc[i].width / 2; bool seen = true; if (wide < most && Projectile.friendly) seen = See(c, Main.npc[i].Center); if ((Vector2.Distance(c, Main.npc[i].Center) < most) & seen) { most = Vector2.Distance(c, Main.npc[i].Center); found = i; } } }
+			Projectile.localAI[2] = found; most = 700f; found = -1;
+			for (int i = 0; i < 200; i++) { NPC n = Main.npc[i]; if (!n.CanBeChasedBy(null, true) || !Collision.CanHit(c, 1, 1, n.Center, 1, 1) || Vector2.Distance(c, n.Center) >= most) continue; most = Vector2.Distance(c, n.Center); found = i; }
+			Projectile.rotation = found;
+		}
+	}
+	/// Says what its maker wrote into it: `Life` and the mark, right after it was made and before its first tick.
+	public class Rift : ModProjectile
+	{
+		public int Life; public int Begun = 3;
+		public override string Texture => "LandTest/Mounts/DiscWhistle";
+		public override void SetDefaults() { Projectile.width = 10; Projectile.height = 10; Projectile.tileCollide = false; Projectile.scale = 0f; Projectile.timeLeft = Life; }
+		public override void AI() { if (Projectile.timeLeft < 45) Projectile.timeLeft = 45; Projectile.ai[0] = Life; Projectile.ai[1] = Begun; Projectile.localAI[0] = Projectile.GetGlobalProjectile<Marks>().Strong ? 1f : 0f; Projectile.localAI[1] = Projectile.GetGlobalProjectile<Marks>().Told; }
+	}
+	public class Marks : GlobalProjectile
+	{
+		public bool Strong; public int Told;
+		public override bool InstancePerEntity => true;
+		public override void OnSpawn(Projectile projectile, Terraria.DataStructures.IEntitySource source) { Told++; }
+	}
+	public static class Ways { public static T ModProjectile<T>(this Projectile projectile) where T : ModProjectile { return projectile.ModProjectile as T; } }
+	/// Makes four rifts: with its kind said and through a number, marked and as they are.
+	public class Opener : ModProjectile
+	{
+		public override string Texture => "LandTest/Mounts/DiscWhistle";
+		public override void SetDefaults() { Projectile.width = 10; Projectile.height = 10; Projectile.tileCollide = false; Projectile.timeLeft = 600; }
+		public override void AI()
+		{
+			int kind = ModContent.ProjectileType<Rift>();
+			int a = Projectile.NewProjectile(Projectile.GetSource_FromAI(), Projectile.Center, Vector2.Zero, ModContent.ProjectileType<Rift>(), 0, 0f, Main.myPlayer);
+			Main.projectile[a].ModProjectile<Rift>().Life = 180; Main.projectile[a].scale = 2f; Main.projectile[a].GetGlobalProjectile<Marks>().Strong = true;
+			int b = Projectile.NewProjectile(Projectile.GetSource_FromAI(), Projectile.Center, Vector2.Zero, kind, 0, 0f, Main.myPlayer);
+			if (Main.projectile[b].ModProjectile is Rift r) r.Life = 90;
+			Main.projectile[b].GetGlobalProjectile<Marks>().Strong = true;
+			Projectile.NewProjectile(Projectile.GetSource_FromAI(), Projectile.Center, Vector2.Zero, ModContent.ProjectileType<Rift>(), 0, 0f, Main.myPlayer);
+			Projectile.NewProjectile(Projectile.GetSource_FromAI(), Projectile.Center, Vector2.Zero, kind, 0, 0f, Main.myPlayer);
+		}
+	}
 }

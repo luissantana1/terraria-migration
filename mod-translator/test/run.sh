@@ -24,7 +24,7 @@ grep -q "BetterBlade.*built on EmberBlade" "$W/Mods/need_test/report.md"; grep -
 E="$W/Mods/ember_test"; grep -q "Cinderling.AI.*a part of it is left out.*mouseItem" "$E/report.md"; [ "$(awk '/^fn /{on=/cinderling_ai/} on' "$E/code/src/lib.rs" | grep -c 'put_velocity\|shoot\|LOCAL\|AI0')" -ge 4 ]; grep -q "fn npc_cinderling_frame" "$E/code/src/lib.rs"; ! grep -q "frame_time" "$E/npcs.toml"
 "$H/translate.sh" "$W/CodeTest.tmod" "$W/Mods"
 # Of what LandTest is made of nothing is left out.
-"$H/translate.sh" "$W/LandTest.tmod" "$W/Mods"; L="$W/Mods/land_test"; grep -q "^## Not taken over: 0" "$L/report.md"; [ "$(cat "$L"/{biomes,mounts,equipment,npcs,shops,talks}.toml | grep -c '^\[\[')" = 15 ]
+"$H/translate.sh" "$W/LandTest.tmod" "$W/Mods"; L="$W/Mods/land_test"; grep -q "^## Not taken over: 0" "$L/report.md"; [ "$(grep -o "/\* late \*/" "$L/code/src/lib.rs" | wc -l)" = 4 ]; [ -z "$(ls "$L/Images" | awk 'length($0) > 68')" ]; grep -q 'Pic("drawn_a_folder_with' "$L/code/src/lib.rs"; [ "$(cat "$L"/{biomes,mounts,equipment,npcs,shops,talks}.toml | grep -c '^\[\[')" = 15 ]
 # FullTest needs the user's own tModLoader: what it uses is not in shape/.
 if T="$(ls -d "${TML:-$HOME/.local/share/Steam/steamapps/common/tModLoader}" 2>/dev/null)" && [ -f "$T/tModLoader.dll" ]; then
   mkdir -p "$W/FullTest"; cp -r "$H/test/FullTest/files/." "$W/FullTest/"; F="$(ls -d "$HOME"/.dotnet/shared/Microsoft.NETCore.App/*/ | tail -1)"; R=()

@@ -73,11 +73,13 @@ partial class Translation
 	// ---- Pictures
 
 	readonly Dictionary<string, string> shown = new();
+	/// The game knows no name of more than 64 letters: of a longer one stand its beginning and a number made of all of it.
+	static string Short(string name) => name.Length <= 64 ? name : name[..54] + "_" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)))[..9].ToLowerInvariant();
 	/// `ModContent.Request<Texture2D>("Mod/Some/Path")`: its name here and its size.
 	string PictureOf(string path, IOperation at)
 	{
 		if (shown.TryGetValue(path, out string known)) return known; string own = path.StartsWith(Mod.Name + "/") ? path[(Mod.Name.Length + 1)..] : throw new Unknown(at, "a picture that is not the mod's"); int w, h; byte[] b;
-		string name = "drawn_" + Snake(own.Replace('/', '_')), made = Path.Combine(to, "Images", name + ".png"); Directory.CreateDirectory(Path.Combine(to, "Images"));
+		string name = Short("drawn_" + Snake(own.Replace('/', '_'))), made = Path.Combine(to, "Images", name + ".png"); Directory.CreateDirectory(Path.Combine(to, "Images"));
 		if (Mod.Files.TryGetValue(own + ".rawimg", out b)) { (w, h, b) = Media.Raw(b, multiplied); if (!File.Exists(made)) Press(made, w, h, b); } else if (Mod.Files.TryGetValue(own + ".png", out b)) { (w, h) = Media.Size(b); File.WriteAllBytes(made, b); } else throw new Unknown(at, "a picture that is not in the mod");
 		Report.Did("pictures"); return shown[path] = $"Pic(\"{name}\", {w}, {h})";
 	}

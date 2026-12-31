@@ -168,5 +168,7 @@ impl<const N: usize> Seen<N> {
     pub const fn new() -> Seen<N> { Seen(Cells::new(0)) }
     /// Whether it was not here in the last tick.
     pub fn is_new(&self, slot: i32) -> bool { let now = TICK.load(Relaxed); self.0.at(slot).swap(now, Relaxed) + 1 < now }
+    /// The same, only asked.
+    pub fn due(&self, slot: i32) -> bool { self.0.at(slot).load(Relaxed) + 1 < TICK.load(Relaxed) }
     pub fn gone(&self, slot: i32) { self.0.at(slot).store(0, Relaxed) }
 }

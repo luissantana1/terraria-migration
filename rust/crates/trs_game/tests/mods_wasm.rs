@@ -531,7 +531,7 @@ fn plain_values_together_are_those_one_by_one() {
         }
         (n.type_.set(BEAST), p.type_.set(BOLT));
         for (what, slot, last, lists) in [
-            (what::NPC, 3, numbers::npc::NET_UPDATE, numbers::npc::AI0..=numbers::npc::LOCAL3),
+            (what::NPC, 3, numbers::npc::CHASED, numbers::npc::AI0..=numbers::npc::LOCAL3),
             (what::PROJECTILE, 7, numbers::projectile::HIDE, numbers::projectile::AI0..=numbers::projectile::LOCAL2),
             (what::WORLD, 0, numbers::world::WINDY, 1..=0),
         ] {
@@ -544,12 +544,12 @@ fn plain_values_together_are_those_one_by_one() {
         let mut one_by_one = vec![];
         reach::block(g, what::NPC, 0, 200, |v| one_by_one.push(v.to_vec())).unwrap();
         for all in [false, true] {
-            let mut to = vec![0xffu8; 200 * 26 * 8];
+            let mut to = vec![0xffu8; 200 * 27 * 8];
             reach::search_npcs(g, all, &mut to).unwrap();
-            for (slot, (row, own)) in to.chunks_exact(26 * 8).zip(&one_by_one).enumerate() {
-                assert_eq!(own.len(), 26);
+            for (slot, (row, own)) in to.chunks_exact(27 * 8).zip(&one_by_one).enumerate() {
+                assert_eq!(own.len(), 27);
                 for (f, (b, v)) in row.chunks_exact(8).zip(own).enumerate() {
-                    let brought = f == 6 || own[6] != 0.0 && (all || [0, 1, 4, 5, 10, 11, 20, 22].contains(&f));
+                    let brought = f == 6 || own[6] != 0.0 && (all || [0, 1, 4, 5, 10, 11, 20, 22, 26].contains(&f));
                     assert_eq!(b, if brought { v.to_le_bytes() } else { [0xff; 8] }, "value {f} of {slot}");
                 }
             }

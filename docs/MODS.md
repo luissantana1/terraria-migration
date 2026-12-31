@@ -159,7 +159,9 @@ are `like` meanwhile, and a chest keeps what is in it.
 ## How much a mod costs
 
 `trs_host -world FILE -savedirectory SAVES/Modded --character FILE --ticks 900 --crowd 200,1000` plays without a window, with 200 NPCs and 1,000 shots of the
-mods, and names each mod's share (`[MOD]`). The whole game has 16.7 ms for a tick.
+mods, and names each mod's share (`[MOD]`). The whole game has 16.7 ms for a tick. `--boss MOD:NAME` keeps one boss there, its life going down over the run, and `[BOSS]` says what it did.
+
+Whether a creature can be aimed at: `n.can_be_chased(false)` (`true`: also what takes no damage now), or `npc::CHASED`, which is only read.
 
 ## Built into the game
 

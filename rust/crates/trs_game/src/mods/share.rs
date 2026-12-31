@@ -44,7 +44,7 @@ impl Share {
         let mut lines: Vec<_> = mods.iter().map(|(of, v)| line("MOD", of, *v)).collect();
         let mut each: Vec<_> = all.values().map(|(of, name, t, c)| (format!("{of}:{name}"), (*t, *c))).collect();
         each.sort_by_key(|f| std::cmp::Reverse(f.1 .0));
-        lines.extend(each.iter().take(20).map(|(name, v)| line("FUNCTION", name, *v)));
+        lines.extend(each.iter().take(60).map(|(name, v)| line("FUNCTION", name, *v)));
         lines
     }
 }

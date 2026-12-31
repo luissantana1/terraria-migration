@@ -146,9 +146,9 @@ macro_rules! values {
 /// The plain values of so many things at once, in the order of `numbers` without the lists (`lately` in `rust/mods/api` reads them; it must be what `value` says).
 pub fn block(g: &Game, kind: i32, first: i32, count: i32, mut put: impl FnMut(&[f64])) -> Result<(), String> {
     macro_rules! plain {
-        ($o:ident, $kind:expr; $($f:ident)*; $($after:ident)*) => {{
+        ($o:ident, $kind:expr; $($f:ident)*; $($after:ident)* $(; $more:expr)?) => {{
             let (at, speed) = ($o.position.get(), $o.velocity.get());
-            put(&[at.x as f64, at.y as f64, speed.x as f64, speed.y as f64, $o.width.get().out(), $o.height.get().out(), $o.active.get().out(), $kind, $($o.$f.get().out(),)* $($o.$after.get().out()),*])
+            put(&[at.x as f64, at.y as f64, speed.x as f64, speed.y as f64, $o.width.get().out(), $o.height.get().out(), $o.active.get().out(), $kind, $($o.$f.get().out(),)* $($o.$after.get().out(),)* $($more)?])
         }};
     }
     // One value (in the bits from 8 on) of so many tiles, one below the other.
@@ -162,7 +162,7 @@ pub fn block(g: &Game, kind: i32, first: i32, count: i32, mut put: impl FnMut(&[
             what::NPC => {
                 let o = an_npc(g, slot)?;
                 plain!(o, super::npc_kind(g, &o) as f64; direction target life life_max damage defense rotation scale alpha knock_back_resist life_regen;
-                    sprite_direction friendly town_npc boss no_gravity no_tile_collide net_update);
+                    sprite_direction friendly town_npc boss no_gravity no_tile_collide net_update; chased(g, &o));
             }
             what::PROJECTILE => {
                 let o = a_projectile(g, slot)?;
@@ -206,11 +206,19 @@ pub fn search_npcs(g: &Game, all: bool, to: &mut [u8]) -> Result<(), String> {
             put(LIFE_MAX, o.life_max.get().out());
             put(FRIENDLY - (LOCAL3 + 1 - AI0), o.friendly.get().out());
             put(BOSS - (LOCAL3 + 1 - AI0), o.boss.get().out());
+            put(CHASED - (LOCAL3 + 1 - AI0), chased(g, &o));
         }
     }
     Ok(())
 }
-const NPC_VALUES: usize = (numbers::npc::NET_UPDATE + 1 - (numbers::npc::LOCAL3 + 1 - numbers::npc::AI0)) as usize;
+const NPC_VALUES: usize = (numbers::npc::CHASED + 1 - (numbers::npc::LOCAL3 + 1 - numbers::npc::AI0)) as usize;
+
+/// `npc::CHASED`.
+#[inline]
+fn chased(g: &Game, n: &Ref<npc::Object>) -> f64 {
+    let may = |even| npc::can_be_chased_by(g, n, Default::default(), even);
+    if may(false) { 2.0 } else { may(true).out() }
+}
 
 fn new_kind(v: f64, count: i32, of: &str) -> Result<i32, String> {
     if (0..count).contains(&(v as i32)) { Ok(v as i32) } else { Err(format!("there is no kind {v} of {of}")) }
@@ -243,6 +251,10 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 SCALE scale; ALPHA alpha; KNOCK_BACK_RESIST knock_back_resist; LIFE_REGEN life_regen; SPRITE_DIRECTION sprite_direction; FRIENDLY friendly; TOWN town_npc; BOSS boss;
                 NO_GRAVITY no_gravity; NO_TILE_COLLIDE no_tile_collide; NET_UPDATE net_update;
                 { AI0 ai 0; AI1 ai 1; AI2 ai 2; AI3 ai 3; LOCAL0 local_ai 0; LOCAL1 local_ai 1; LOCAL2 local_ai 2; LOCAL3 local_ai 3; }
+                numbers::npc::CHASED => {
+                    fixed("whether it is chased")?;
+                    chased(g, &o)
+                }
                 numbers::npc::KIND => {
                     if let Some(v) = new {
                         o.type_.set(new_kind(v, g.npcid.count.get() as i32, "NPC")?);

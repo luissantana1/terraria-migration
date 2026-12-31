@@ -10,8 +10,12 @@ half done.
 came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
-**The last thing done:** **Calamity's failing functions** (2026-12-30, asked for by the user; not yet played): fixed in the translator and the loader, the mod's code untouched; none is
-switched off any more in the stress run; end of plan 84. `made` is 17: mods must be translated again.
+**The last thing done:** **plan 88** (2026-12-30, asked for by the user; not yet played): mods aim as in vanilla, look along a line last, and boss fights can be measured (`--boss`). The boss fights showed two
+faults of the translator, fixed: long names of pictures switched off Calamity's drawing, and what a maker writes into a new shot was lost (the Devourer of Gods' second phase, stealth strikes). `made` is 18: **mods must be
+translated again.**
+
+**Before it:** **Calamity's failing functions** (2026-12-30, asked for by the user; not yet played): fixed in the translator and the loader, the mod's code untouched; none is
+switched off any more in the stress run; end of plan 84.
 
 **Before it:** **performance with heavy mods, rounds 1 and 2** (2026-12-30, asked for by the user; not yet played): mods read values together and keep them, are built for speed, and a call into
 one costs less; then the four fixes of round 2 (entering a world, calls for each shot, homing shots, packing). 200 NPCs and 1,000 shots: 48 ms a tick, then 37, now 34; a usual fight 9.0 to 7.3; plan 87 has the numbers and

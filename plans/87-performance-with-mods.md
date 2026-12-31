@@ -60,5 +60,5 @@ can be walked from there. And two "faster" versions were slower than what they r
 
 - The crowd still takes twice the time a tick has. It is a load for measuring, far more than a usual fight.
 - Entering a world: Cheat Sheet 0.3 s, Calamity 0.23 s, Recipe Browser 0.2 s. The start of the game with these mods before that takes about 3.6 s.
-- The homing shots (3.6 ms) and Calamity's shots that look along a line at every creature (2.4 ms) in the crowd.
+- The homing shots in the crowd (`tiny_flare_ai`). Those that look along a line at every creature: done in plan 88.
 - Vanilla's own list of ideas is in `77-step-12-threads.md` (O1 to O17).

@@ -19,6 +19,8 @@ pub struct Shown {
     /// Since the last tick, in 120ths of a notch.
     wheel: Cell<i32>,
     sizes: RefCell<std::collections::HashMap<String, (i32, i32)>>,
+    /// The names of the mods' pictures: large mods have thousands, and each one drawn is looked up.
+    names: std::cell::OnceCell<std::collections::HashSet<String>>,
 }
 
 /// The window of the one who plays here, for what mods draw on it: its size and the pointer in its own points, how large the interface is, and what is held.
@@ -222,7 +224,8 @@ pub fn draw(g: &Game, of: &str, place: i32, id: i32, at: [f32; 2], size: [f32; 2
     }
     let named = |p: String| {
         let key = if p.contains(':') { p } else { format!("{of}:{p}") };
-        if g.mods.loaded.pictures().any(|(k, _)| *k == key) { Ok(key) } else { Err(format!("there is no picture {key}")) }
+        let names = g.mods.shown.names.get_or_init(|| g.mods.loaded.pictures().map(|p| p.0.clone()).collect());
+        if names.contains(&key) { Ok(key) } else { Err(format!("there is no picture {key}")) }
     };
     let what = match what {
         DrawnWhat::Picture(p) if !p.starts_with("Images/") => DrawnWhat::Picture(named(p)?),

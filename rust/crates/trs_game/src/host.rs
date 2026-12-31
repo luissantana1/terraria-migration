@@ -994,8 +994,43 @@ fn crowd(g: &Game, p: &Ref<player::Object>, npcs: usize, shots: usize, (kinds, f
     }
 }
 
-/// `crowd`: so many NPCs and shots all the time.
-fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, shots]: [usize; 2]) -> i32 {
+/// What a boss did: how often it had to be called, its way in pixels, and the most shots and helpers of enemies beside it.
+#[derive(Default, Debug)]
+struct Seen {
+    called: usize,
+    way: f32,
+    at: Option<Vector2>,
+    shots: usize,
+    npcs: usize,
+    /// Ticks the player was dead.
+    dead: usize,
+}
+
+/// One boss, always there; its life goes down to a twentieth with `left` (1 to 0), so all it does is seen.
+fn boss(g: &Game, p: &Ref<player::Object>, kind: i32, left: f32, seen: &mut Seen) {
+    let here = || (0..200).map(|i| g.main.npc.get().at(i).get()).find(|n| n.active.get() && crate::mods::npc_kind(g, n) == kind);
+    if here().is_none() {
+        (seen.called, seen.at) = (seen.called + 1, None);
+        npc::spawn_on_player(g, p.who_am_i.get(), kind, 0.0, 0.0, 0.0, 0.0);
+    }
+    if let Some(n) = here() {
+        n.life.set((n.life_max.get() as f32 * left.max(0.05)) as i32);
+        let now = n.position.get();
+        seen.way += seen.at.map_or(0.0, |v| (v.x - now.x).hypot(v.y - now.y));
+        seen.at = Some(now);
+    }
+    seen.shots = seen.shots.max((0..1000).map(|i| g.main.projectile.get().at(i).get()).filter(|q| q.active.get() && q.hostile.get()).count());
+    seen.npcs = seen.npcs.max((0..200).map(|i| g.main.npc.get().at(i).get()).filter(|n| n.active.get() && !n.friendly.get()).count());
+    // Bosses leave the dead.
+    seen.dead += p.dead.get() as usize;
+    p.stat_life.set(p.stat_life_max.get());
+    p.creative_god_mode.set(true);
+    p.immune.set(true);
+    p.immune_time.set(60);
+}
+
+/// `crowd`: so many NPCs and shots all the time; `foe`: the name of a boss.
+fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, shots]: [usize; 2], foe: Option<String>) -> i32 {
     let mut h = match Host::start(world, saves) {
         Ok(h) => h,
         Err(e) => {
@@ -1020,8 +1055,13 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     let mut sent: std::collections::BTreeMap<u8, (Vec<u8>, usize, usize)> = Default::default();
     let mut reads = vec![];
     let kinds = of_crowd(&h.g);
+    let mut seen = Seen::default();
+    let foe = foe.map(|f| h.g.mods.loaded.number(crate::mods::load::What::Npc, &f).unwrap_or_else(|| panic!("there is no NPC {f}")));
     for i in 0..n {
         crowd(&h.g, &h.me(), npcs, shots, &kinds);
+        if let Some(kind) = foe {
+            boss(&h.g, &h.me(), kind, 1.0 - i as f32 / n as f32, &mut seen);
+        }
         let t = Instant::now();
         h.tick();
         h.times.tick.push(t.elapsed().as_secs_f64() * 1e3);
@@ -1065,6 +1105,9 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     println!("[READ] the state: {}", of(&reads));
     sent.iter().filter(|s| s.1 .1 as u64 > 200 * n as u64).for_each(|(k, s)| println!("[SENT] kind {k:#x}: {} bytes a tick, {} of them as before", s.1 as u64 / n as u64, s.2 as u64 / n as u64));
     h.g.mods.share.lines(n).iter().for_each(|l| println!("{l}"));
+    if foe.is_some() {
+        println!("[BOSS] {seen:?}");
+    }
     println!("[PRINT] {print:016x}");
     let p = h.me();
     println!("{} stands at {:?}, life {}", path(&p.name.get()), p.position.get(), p.stat_life.get());
@@ -1102,7 +1145,7 @@ pub fn main() -> i32 {
         let mut crowd = after("--crowd").unwrap_or_default().split(',').map(|v| v.parse().unwrap_or(0)).collect::<Vec<_>>();
         crowd.resize(2, 0);
         given::FIXED.store(1, std::sync::atomic::Ordering::Relaxed);
-        return alone(&world, &saves, after("--character"), n, [crowd[0], crowd[1]]);
+        return alone(&world, &saves, after("--character"), n, [crowd[0], crowd[1]], after("--boss"));
     }
     // A new world of a game with mods: they make their places, and it is saved. The world's creation screen shows the `[STEP]` lines.
     if args.iter().any(|a| a == FINISH) {

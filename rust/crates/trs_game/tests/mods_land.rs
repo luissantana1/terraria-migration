@@ -4,7 +4,7 @@
 use trs_game::game::Game;
 use trs_game::mods;
 use trs_game::mods::load::What;
-use trs_game::state::{chest, item, mount, npc, player};
+use trs_game::state::{chest, item, mount, npc, player, projectile};
 use trs_worldgen::rt::{Rand, Ref};
 use trs_worldgen::vals::Vector2;
 
@@ -189,5 +189,83 @@ fn the_townsperson_talks_sells_and_fights() {
         assert_eq!((at(s.attack_type.get()), at(s.attack_time.get()), at(s.attack_average_chance.get()), at(s.danger_detect_range.get())), (0, 60, 20, 600));
         assert_eq!([0, 1, 2, 3, 4].map(|w| mods::town_whole(g, n.clone(), w, -7)).iter().filter(|v| **v == -7).count(), 0);
         assert_eq!([0, 1, 2, 3].map(|w| mods::town_part(g, n.clone(), w, -7.0))[..3], [5.0, 11.0, 2.0]);
+    });
+}
+
+/// Plan 88: a line of sight that the translator asks for last gives the same target, and nobody aims at what cannot be hurt.
+#[test]
+fn targets_are_the_same_whatever_is_asked_first() {
+    land("targets", |g| {
+        let p = g.main.projectile.get().at(0).get();
+        projectile::set_defaults(g, &p, number(g, What::Projectile, "seeker"));
+        p.active.set(true);
+        p.position.set(Vector2::new_f32_f32(8000.0, 8000.0));
+        let mut seed = 7u32;
+        let mut any = |n: u32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            (seed >> 16) % n
+        };
+        let (mut found, mut others) = (0, 0);
+        for round in 0..300 {
+            for i in 0..1600 {
+                let t = g.grid.make(480 + i % 40, 480 + i / 40);
+                t.type_.set(1);
+                t.s_tile_header.set(if any(30) == 0 { 32 } else { 0 });
+            }
+            for i in 0..12 {
+                let n = beast(g, i, 3);
+                n.position.set(Vector2::new_f32_f32(7700.0 + any(600) as f32, 7700.0 + any(600) as f32));
+                match any(6) {
+                    0 => n.dont_take_damage.set(true),
+                    1 => n.immortal.set(true),
+                    2 => n.chaseable.set(false),
+                    3 => n.friendly.set(true),
+                    _ => {}
+                }
+            }
+            mods::pre_projectile_ai(g, p.clone());
+            let (first, last) = (p.ai.get(), p.local_ai.get());
+            for w in 0..3 {
+                let at = first.at(w).get();
+                assert_eq!(at, last.at(w).get(), "round {round}, way {w}");
+                if at >= 0.0 {
+                    let n = g.main.npc.get().at(at as usize).get();
+                    assert!(!n.dont_take_damage.get() && !n.immortal.get() && n.chaseable.get() && !n.friendly.get());
+                }
+            }
+            found += (first.at(0).get() >= 0.0) as i32;
+            others += (p.rotation.get() != first.at(0).get()) as i32;
+        }
+        assert!(found > 50 && others > 5, "{found} {others}: some are found, and one more often where it may be unhurt");
+    });
+}
+
+/// What is made has its first values when its maker writes into it: they do not go again at its first tick.
+#[test]
+fn what_the_maker_writes_stays() {
+    land("maker", |g| {
+        let shot = |i: i32| g.main.projectile.get().at(i as usize).get();
+        let (opener, rift) = (number(g, What::Projectile, "opener"), number(g, What::Projectile, "rift"));
+        // Twice, so that the second four come where the first were.
+        for round in 0..2 {
+            for i in 0..1000 {
+                shot(i).active.set(false);
+            }
+            (0..2).for_each(|_| mods::tick(g));
+            let p = shot(900);
+            projectile::set_defaults(g, &p, opener);
+            p.active.set(true);
+            mods::tick(g);
+            mods::pre_projectile_ai(g, p.clone());
+            let all: Vec<_> = (0..1000).filter(|&i| shot(i).active.get() && shot(i).type_.get() == rift).collect();
+            assert_eq!(all.len(), 4, "round {round}");
+            assert_eq!(shot(all[0]).scale.get(), 2.0);
+            for _ in 0..3 {
+                mods::tick(g);
+                all.iter().for_each(|&i| drop(mods::pre_projectile_ai(g, shot(i))));
+            }
+            let says = |i: i32| [shot(i).ai.get().at(0).get(), shot(i).ai.get().at(1).get(), shot(i).local_ai.get().at(0).get(), shot(i).local_ai.get().at(1).get()];
+            assert_eq!([says(all[0]), says(all[1]), says(all[2]), says(all[3])], [[180.0, 3.0, 1.0, 1.0], [90.0, 3.0, 1.0, 1.0], [0.0, 3.0, 0.0, 1.0], [0.0, 3.0, 0.0, 1.0]], "round {round}");
+        }
     });
 }
