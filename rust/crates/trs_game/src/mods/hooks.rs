@@ -200,6 +200,21 @@ pub trait Hooks {
     /// It is gone (of a larger object: once, with its upper left tile).
     fn tile_break(&self, g: &Game, x: i32, y: i32) {}
 
+    /// Whether the player's object may stand with its origin there; `other`: which of its other ways of standing. And: he has put it.
+    fn tile_may(&self, g: &Game, x: i32, y: i32, with: [i32; 4]) -> bool {
+        true
+    }
+    fn tile_placed(&self, g: &Game, x: i32, y: i32, with: [i32; 4]) {}
+    /// It is laid out to fit those around it. True: the mod has done it itself, and it falls only when it is broken.
+    fn tile_laid(&self, g: &Game, x: i32, y: i32) -> bool {
+        false
+    }
+    /// The own player clicks a slot with shift (`context` as in `ItemSlot`). True: vanilla does nothing more.
+    fn shift_click(&self, g: &Game, p: &Player, context: i32, slot: i32) -> bool {
+        false
+    }
+    /// The file of the world is about to be written.
+    fn world_save(&self, g: &Game) {}
     /// It is struck, before anything happens. `how` and the answer: 1 it only cracks, 2 only dust and sound, 4 it leaves nothing.
     fn tile_hit(&self, g: &Game, x: i32, y: i32, how: i32) -> i32 {
         how
@@ -267,6 +282,10 @@ pub trait Hooks {
     }
     /// Whether a shot takes one of the ammunition; how many times as fast it is used; each tick its place in the hand is set; and what its blade leaves in the air.
     fn uses_ammo(&self, g: &Game, p: &Player) -> bool {
+        true
+    }
+    /// One of it is about to be taken by its use, at this place of his things (-1: not among them); `false`: it is not.
+    fn uses_up(&self, g: &Game, p: &Player, at: i32) -> bool {
         true
     }
     fn use_speed(&self, g: &Game, p: &Player) -> f32 {

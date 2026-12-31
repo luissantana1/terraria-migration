@@ -157,6 +157,10 @@ partial class Translation
 		}
 		object Ev(IOperation o, Going g)
 		{
+			// `GetItems(48, item => item.createTile > -1 && TileID.Sets.BasicChest[item.createTile])`
+			if (Bare(o) is IInvocationOperation chosen && chosen.Arguments.Any(x => x.Value.Syntax is Microsoft.CodeAnalysis.CSharp.Syntax.LambdaExpressionSyntax { Body: { } way } && Regex.IsMatch(way.ToString(), @"^\w+\.createTile > -1 && TileID\.Sets\.BasicChest\[\w+\.createTile\]$"))) return new List<object> { "all chests" };
+			// `GetItems(36, item => item.createTile == 18)`: all that put such a tile down, the first of them on top.
+			if (Bare(o) is IInvocationOperation { Arguments: { Length: >= 2 } } placed && placed.Arguments.OrderBy(x => x.Parameter.Ordinal).ToList() is var pa && Value(pa[0].Value) is int lead && pa[1].Value.Syntax is Microsoft.CodeAnalysis.CSharp.Syntax.LambdaExpressionSyntax { Body: { } which } && Regex.Match(Regex.Replace(which.ToString(), @"\s", ""), @"^(?:\w+\.createTile==(\d+)|\{intcreateTile=\w+\.createTile;return\(createTile==(\d+)(?:\|\|createTile==(\d+))*\)\?true:false;\})$") is { Success: true } said1) return new List<object> { "all that place", lead }.Concat(said1.Groups.Cast<Group>().Skip(1).SelectMany(x => x.Captures).Select(x => (object)int.Parse(x.Value))).ToList();
 			o = Bare(o); if (o == null) return null; if (o is ILocalReferenceOperation or IParameterReferenceOperation && Look(o, g) is { } kept) return kept;
 			if (o is IConditionalOperation { WhenFalse: { } no } c0) { if (Terms(c0.Condition, g) is not { } t || Plain(t) is not { } p) return Terms(c0.Condition, g) == null ? null : Ev(no, g); return p.Count == 0 ? Ev(c0.WhenTrue, g) : new Either(p, Ev(c0.WhenTrue, g), Ev(no, g)); }
 			if (o is IArrayCreationOperation arr) { if (arr.Initializer is { } z) return z.ElementValues.Select(x => Ev(x, g)).ToList(); return arr.DimensionSizes.Length == 1 && Value(arr.DimensionSizes[0]) is { } size ? Enumerable.Repeat<object>(null, Convert.ToInt32(size)).ToList() : null; }
@@ -206,7 +210,7 @@ partial class Translation
 			string where = f switch { "OnSuccess" => "after", "OnFailedRoll" => "missed", "OnFailedConditions" or "AddFail" => "else", "Add" or "Register" or "AddNormalOnly" => "", _ => null };
 			switch (f)
 			{
-				case "RegisterGroup" when m1.ContainingType.Name == "RecipeGroup": if (Value(a[0]) is string food && Food(a[1])) { fed.Add(food); return food; } if (Value(a[0]) is string name && List(Ev(a[1], g)) is { } ids && ids.All(x => x != null)) { groups[name] = ids.Select(x => Vanilla("ItemID", x)).ToArray(); return name; } return null;
+				case "RegisterGroup" when m1.ContainingType.Name == "RecipeGroup": if (Value(a[0]) is string food && Food(a[1])) { fed.Add(food); return food; } if (Value(a[0]) is string name && List(Ev(a[1], g)) is { } ids && ids.All(x => x != null)) { if (ids is [string and "all chests"]) { boxes.Add(name); return name; } if (ids is ["all that place", int top, ..]) { placers[name] = (Vanilla("ItemID", top), ids.Skip(2).Cast<int>().ToArray()); return name; } groups[name] = ids.Select(x => Vanilla("ItemID", x)).ToArray(); return name; } return null;
 				case "DefineNormalOnlyDropSet": case "DefineConditionalDropSet": { var r = f[6] == 'N' ? new Fall { If = new() { new() { Word = "not_expert" } }, At = i } : Lead(a[0], i, g); Put(To(), "", r, g); return r; }
 				case "AddIf" or "AddConditionalPerPlayer": { var r = Lead(a[0], i, g); if (r.Kind != "lost" && Counted(2, V(1, null)) is { } x) r.Kids.Add(x); Put(To(), "", r, g); return r; }
 				case "ChangeDropRate" when its != null: { var x = a.Count > 2 && a[1].Type?.Name != "Fraction" ? Thing(i, V(0, null), V(2, null) is long or int && V(1, null) is long or int ? new Times(Convert.ToInt64(V(1, null)), Convert.ToInt64(V(2, null))) : null, 1L, 1L) : Thing(i, V(0, null), V(1, null), 1L, 1L); if (x != null) { gone.Add(Vanilla("ItemID", x.Item)); Put(root, "", x, g); } return null; }

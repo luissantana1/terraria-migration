@@ -105,7 +105,7 @@ namespace Terraria
 	{
 		public static UnifiedRandom rand; public static Player[] player; public static NPC[] npc; public static Projectile[] projectile; public static Dust[] dust; public static Player LocalPlayer => null; public static int myPlayer, netMode, maxTilesX, maxTilesY, moonPhase; public static int[] projFrames, npcFrameCount;
 		public const int maxNPCs = 200, maxPlayers = 255, maxProjectiles = 1000; public static bool dayTime, hardMode, bloodMoon, eclipse, raining; public static bool expertMode => false; public static bool masterMode => false; public static double time, worldSurface, rockLayer; public static Vector2 MouseWorld => default; public static float GlobalTimeWrappedHourly;
-		public static Item mouseItem; public static bool[] debuff, buffNoSave, buffNoTimeDisplay, tileSolid; public static void NewText(string t, byte r = 255, byte g = 255, byte b = 255) { }
+		public static Item mouseItem, guideItem; public static bool[] debuff, buffNoSave, buffNoTimeDisplay, tileSolid; public static void NewText(string t, byte r = 255, byte g = 255, byte b = 255) { }
 		public static ActiveEntityIterator<NPC> ActiveNPCs => default; public static ActiveEntityIterator<Player> ActivePlayers => default; public static ActiveEntityIterator<Projectile> ActiveProjectiles => default;
 	}
 	public struct ActiveEntityIterator<T> where T : Entity { public ActiveEntityIterator<T> GetEnumerator() => this; public T Current => null; public bool MoveNext() => false; }

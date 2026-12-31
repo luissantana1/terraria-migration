@@ -4,7 +4,7 @@ using System; using System.Collections.Generic; using System.IO; using System.Li
 using Microsoft.CodeAnalysis;
 
 /// A mod that is needed: its libraries, for the compiler, and what of it is in its translated folder, as `item:ore`.
-class Needed { public string Name, Version, Short; public List<string> Libraries = new(); public HashSet<string> There = new(); public Dictionary<INamedTypeSymbol, string> Names; }
+class Needed { public string Name, Version, Short, File; public List<string> Libraries = new(); public HashSet<string> There = new(); public Dictionary<INamedTypeSymbol, string> Names; }
 
 static class Needs
 {
@@ -53,7 +53,7 @@ static class Needs
 		var all = new List<Needed>();
 		foreach (string f in (Environment.GetEnvironmentVariable("TRS_NEEDS") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
 		{
-			var m = TmodFile.Read(f, k => k == "Info" || k.EndsWith(".dll") && (!k.Contains('/') || k.StartsWith("lib/"))); var n = new Needed { Name = m.Name, Version = m.Version, Short = Translation.Snake(m.Name) }; string into = Path.Combine(folder, m.Name); Directory.CreateDirectory(into);
+			var m = TmodFile.Read(f, k => k == "Info" || k.EndsWith(".dll") && (!k.Contains('/') || k.StartsWith("lib/"))); var n = new Needed { Name = m.Name, Version = m.Version, Short = Translation.Snake(m.Name), File = f }; string into = Path.Combine(folder, m.Name); Directory.CreateDirectory(into);
 			foreach (string k in m.Files.Keys.Where(k => k.EndsWith(".dll"))) { string at = Path.Combine(into, Path.GetFileName(k)); File.WriteAllBytes(at, m.Files[k]); n.Libraries.Add(at); }
 			if (Folder(Environment.GetEnvironmentVariable("TRS_OUT") ?? "", m.Name) is { } d) foreach (string t in Directory.EnumerateFiles(d, "*.toml")) foreach (string p in Regex.Split(File.ReadAllText(t), @"(?=^\[\[)", RegexOptions.Multiline))
 				if (Regex.Match(p, @"^\[\[(item|projectile|npc|buff)\]\]") is { Success: true } h && Regex.Match(p, "^name = \"(.*)\"", RegexOptions.Multiline) is { Success: true } name) n.There.Add(h.Groups[1].Value + ":" + name.Groups[1].Value);

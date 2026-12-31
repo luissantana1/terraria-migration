@@ -123,10 +123,10 @@ partial class Translation
 
 	Place P(IOperation o)
 	{
-		o = Bare(o); if (o is IMemberReferenceOperation { Member: var other }) Ours(other, o); if (DrawnPlace(o) is { } drawn) return drawn;
+		o = Bare(o); if (o is IMemberReferenceOperation { Member: var other }) Ours(other, o); if (ThingPlace(o) is { } thing) return thing; if (DrawnPlace(o) is { } drawn) return drawn;
 		if (o is ILocalReferenceOperation { Local: var rl } && refs.TryGetValue(rl, out var stands)) return stands; if (o is IPropertyReferenceOperation rp && Behind(rp) is { } behind) return P(behind);
 		if (o is ILocalReferenceOperation or IParameterReferenceOperation) { string g0 = E(o), n = g0.EndsWith(".clone()") ? g0[..^8] : g0; return new("", g0, v => n + " = " + v + ";"); }
-		if (SavedPlace(o) is { } lasting) return lasting; if (Variable(o) is { } own && stores.Contains(own.Static)) return new($"let slot_ = {own.Slot};", $"{own.Static}.with(|s_| s_.get(slot_))", v => $"{{ let v_ = {v}; {own.Static}.with(|s_| s_.set(slot_, v_)); }}"); else if (Variable(o) is { } kept) { own = kept; string t = Type(o.Type, o); return new($"let slot_ = {own.Slot};", $"{own.Static}.get::<{t}>(slot_)", v => $"{own.Static}.set::<{t}>(slot_, {v});"); }
+		if (SavedPlace(o) is { } lasting) return lasting; if (Variable(o) is { } own && stores.Contains(own.Static)) return new($"let slot_ = {own.Slot};", $"{own.Static}.with(|s_| s_.get(slot_))", v => $"{{ let v_ = {Stays(v, o.Type)}; {own.Static}.with(|s_| s_.set(slot_, v_)); }}"); else if (Variable(o) is { } kept) { own = kept; string t = Type(o.Type, o); return new($"let slot_ = {own.Slot};", $"{own.Static}.get::<{t}>(slot_)", v => $"{own.Static}.set::<{t}>(slot_, {v});"); }
 		if (o is IInvocationOperation { TargetMethod: { ContainingType.Name: "Player", Name: var get } } g && get is "GetDamage" or "GetCritChance" or "GetAttackSpeed" or "GetArmorPenetration" or "GetTotalDamage" or "GetTotalCritChance" or "GetTotalArmorPenetration" or "GetTotalAttackSpeed")
 		{
 			return OfClass(g);
@@ -195,7 +195,7 @@ partial class Translation
 			case IConversionOperation c: return Converted(c);
 			case ILocalReferenceOperation { Local: var hollow } when bare.Contains(hollow): throw new Unknown(o, "what was left out"); case ILocalReferenceOperation { Local: var rl } when refs.TryGetValue(rl, out var stands): return stands.Get;
 			case ILocalReferenceOperation l: return Copied(Type(l.Type, o)) ? Id(l.Local.Name) : Id(l.Local.Name) + ".clone()";
-			case IParameterReferenceOperation p: if (Nothing(p.Type)) throw new Unknown(o, "where something came from"); return (ByValue(p.Parameter) ? Id(p.Parameter.Name) : "(*" + Id(p.Parameter.Name) + ")") + (Copied(Type(p.Type, o)) ? "" : ".clone()");
+			case IParameterReferenceOperation p: if (Nothing(p.Type)) throw new Unknown(o, "where something came from"); return (ByValue(p.Parameter) ? p.Parameter.Name == "_" && p.Parameter.ContainingSymbol is IMethodSymbol { MethodKind: not MethodKind.AnonymousFunction } ? "none_" : Id(p.Parameter.Name) : "(*" + Id(p.Parameter.Name) + ")") + (Copied(Type(p.Type, o)) ? "" : ".clone()");
 			case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.PatternInput } when matched != null: return matched;
 			case IInstanceReferenceOperation: return "me";
 			case IUnaryOperation u: return u.OperatorKind switch { UnaryOperatorKind.Minus => u.Type.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 ? $"{(u.Type.SpecialType == SpecialType.System_Int64 ? "0i64" : "0i32")}.wrapping_sub({E(u.Operand)})" : $"(-{E(u.Operand)})", UnaryOperatorKind.Plus => E(u.Operand), UnaryOperatorKind.Not or UnaryOperatorKind.BitwiseNegation => $"(!{E(u.Operand)})", _ => throw new Unknown(o, "this sign") };
@@ -266,7 +266,7 @@ partial class Translation
 		// `shot.ModProjectile as Bolt`.
 		if (Bare(c.Operand) is IPropertyReferenceOperation { Property: { Name: "ModProjectile" or "ModNPC", ContainingType.Name: "Projectile" or "NPC" }, Instance: { } holder } && Meant(c.Type) is INamedTypeSymbol { IsAbstract: false } sort && Kind(sort) is "ModProjectile" or "ModNPC") return Young(sort, E(holder));
 		if (!c.IsTryCast && c.OperatorMethod == null && (c.Type?.TypeKind == TypeKind.Interface || c.Operand.Type?.TypeKind == TypeKind.Interface) && c.Operand.Type != null && Related(c.Type, c.Operand.Type)) return E(c.Operand); if (c.IsTryCast && Related(c.Type, c.Operand.Type)) return Cast(c.Operand, c.Type); if (c.Operand.ConstantValue is { HasValue: true, Value: null } && c.Type.IsReferenceType) return Empty(c.Type, c); if (c.OperatorMethod != null && c.Operand.Type.Name != "DefenseStat") throw new Unknown(c, "a conversion of the mod's or tModLoader's own"); if (c.OperatorMethod != null) return E(c.Operand);
-		if (c.Type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } n) return c.Operand.ConstantValue is { HasValue: true, Value: null } ? "None" : SymbolEqualityComparer.Default.Equals(n, c.Operand.Type) ? E(c.Operand) : $"Some({E(c.Operand)})";
+		if (c.Type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } n) return c.Operand.ConstantValue is { HasValue: true, Value: null } ? "None" : SymbolEqualityComparer.Default.Equals(n, c.Operand.Type) ? E(c.Operand) : c.Operand.Type is { SpecialType: >= SpecialType.System_SByte and <= SpecialType.System_Double } small && !SymbolEqualityComparer.Default.Equals(small, n.TypeArguments[0]) ? $"Some(({E(c.Operand)}) as {Type(n.TypeArguments[0], c)})": $"Some({E(c.Operand)})";
 		if (c.Type.Name is "Entity" && Thing(c.Operand.Type) != null) return $"Body::from({E(c.Operand)})"; if (c.Operand.Type?.Name == "Entity" && Thing(c.Type) != null) return $"({E(c.Operand)}).into()"; if (Thing(c.Type) != null) return E(c.Operand); string to = Type(c.Type, c), from = Type(c.Operand.Type, c); if (to == from) return E(c.Operand); if (Head(to) == "List" && Head(from) is "Set" or "Queue" or "Dict") return $"List::of(({E(c.Operand)}).all())"; if (from == "char" && !Float(c.Type)) return $"({E(c.Operand)} as u32 as {to})";
 		if (Head(to) is "List" or "Str" or "The" || to == "char" || to == "bool" || from == "bool" || to is "V2" || from is "V2") throw new Unknown(c, "this conversion"); return $"({E(c.Operand)} as {to})";
 	}
@@ -321,18 +321,14 @@ partial class Translation
 	}
 	string Call(IInvocationOperation i)
 	{
-		if (i.TargetMethod.MethodKind == MethodKind.LocalFunction) return Within(i); if (Spark(i) is { } flies) return flies; Ours(i.TargetMethod, i); if (i.TargetMethod.MethodKind == MethodKind.DelegateInvoke && DrawnCall(i) is { } drawn) return drawn; var m = i.TargetMethod.ReducedFrom ?? i.TargetMethod; var a = i.Arguments.OrderBy(x => x.Parameter.Ordinal).Select(x => x.Value).ToArray(); string f = m.Name, c = m.ContainingType.Name, k = m.ContainingType.ToDisplayString();
-		// Calamity finds what a cool-down does by reflection: here it is only a time that runs out, which is what nearly all of them are.
+		if (i.TargetMethod.MethodKind == MethodKind.LocalFunction) return Within(i); if (ThingValue(i) is { } thing) return thing; if (Spark(i) is { } flies) return flies; Ours(i.TargetMethod, i); if (i.TargetMethod.MethodKind == MethodKind.DelegateInvoke && DrawnCall(i) is { } drawn) return drawn; var m = i.TargetMethod.ReducedFrom ?? i.TargetMethod; var a = i.Arguments.OrderBy(x => x.Parameter.Ordinal).Select(x => x.Value).ToArray(); string f = m.Name, c = m.ContainingType.Name, k = m.ContainingType.ToDisplayString();
 		if (HouseCall(i, m, a) is { } house) return house; if (m.DeclaringSyntaxReferences.Length > 0 && m.ReturnsVoid && m.IsStatic && Body(m) is { } wet && wet.Descendants().OfType<IInvocationOperation>().Select(x => x.TargetMethod.Name).ToHashSet() is var calls && calls.Contains("worldGenTilesIgnoreWater") && calls.Contains("QuickWater") && calls.Contains("UpdateLiquid")) return "settle_water()";
-		if (f == "HasCooldown" && c == "CalamityUtils" && a.Length == 2) return $"has_cooldown({E(a[0])}, &{E(a[1])})";
-		if (f == "ContainsKey" && Bare(i.Instance ?? i) is IMemberReferenceOperation { Member: { Name: "cooldowns", ContainingType.Name: "CalamityPlayer" } } cools) return $"has_cooldown({(cools.Instance == null || Bare(cools.Instance) is IInstanceReferenceOperation ? "me" : E(cools.Instance))}, &{E(a[0])})";
-		if (f == "AddCooldown" && c == "CalamityUtils" && a.Length >= 3) { if (i.Parent is not IExpressionStatementOperation) throw new Unknown(i, "a cool-down that is changed later"); Report.Note(Where(inside), "a cool-down is a time that runs out, and is not shown"); return $"add_cooldown({E(a[0])}, &{E(a[1])}, {E(a[2])}, {(a.Length > 3 && a[3].Type?.SpecialType == SpecialType.System_Boolean ? E(a[3]) : "true")})"; }
 		if (f == "SpawnBossBetter" && a.Length == 7 && m.DeclaringSyntaxReferences.Length > 0 && (Bare(a[2]).ConstantValue is { HasValue: true, Value: null } || Bare(a[2]).Type?.Name == "ExactPositionBossSpawnContext")) return $"{{ let b_ = Npc::new({Pair(E(a[0]))}, {E(a[1])}, [{E(a[3])}, {E(a[4])}, {E(a[5])}, {E(a[6])}]); if b_.active() {{ tell_all(&(name_of(names::NPC, b_.kind(), false) + \" has awoken!\"), Rgb(175, 75, 255, 255).whole()); }} b_ }}";
 		if (m.DeclaringSyntaxReferences.Length > 0) 
 		{
 			// What stands behind a `ref` is looked up before and written back after.
 			var before = new StringBuilder(); var after = new StringBuilder(); var given = new string[a.Length]; int k2 = 0; 
-			for (int n = 0; n < a.Length; n++) if (Nothing(m.Parameters[n].Type)) continue; else if (ByValue(m.Parameters[n])) given[n] = E(a[n]); else { var p = P(a[n]); string v = "r" + n + "_"; if (++k2 > 1 && p.Pre != "") throw new Unknown(i, "more than one place given to a method"); before.Append($"{p.Pre} let mut {v} = {p.Get}; "); after.Append(p.Set(v) + " "); given[n] = "&mut " + v; }
+			for (int n = 0; n < a.Length; n++) if (Nothing(m.Parameters[n].Type)) continue; else if (ByValue(m.Parameters[n])) given[n] = E(a[n]); else { var p = P(a[n]); string v = "r" + n + "_"; if (++k2 > 1 && p.Pre != "") { int k3 = k2; string Own2(string x) => Regex.Replace(x, @"\b(e|slot|p|i)_\b", $"${{1}}{k3}_"); if (p.Pre.Count(x => x == '=') != 1) throw new Unknown(i, "more than one place given to a method"); var p0 = p; p = new(Own2(p0.Pre), Own2(p0.Get), v9 => Own2(p0.Set(v9))); } before.Append($"{p.Pre} let mut {v} = {p.Get}; "); after.Append(p.Set(v) + " "); given[n] = "&mut " + v; }
 			string call = Own(m, i.Instance, given.Where(x => x != null).ToArray(), i); return before.Length == 0 ? call : $"{{ {before}let back_ = {call}; {after}back_ }}";
 		}
 		if (MoreCall(i) is { } more) return more; string A(int n) => E(a[n]); string On() => E(i.Instance); string Lib(string rust) => $"({A(0)}).{rust}()";
@@ -383,7 +379,7 @@ partial class Translation
 	{
 		switch (o)
 		{
-			case null or IEmptyOperation or ILocalFunctionOperation: return "";
+			case null or IEmptyOperation or ILocalFunctionOperation: return ""; case var hollow when Hollow(hollow): return ""; case IUsingOperation { Resources: IInvocationOperation { TargetMethod: { Name: "Scope" } } target9 } lease when target9.DescendantsAndSelf().Any(x => x.Type?.Name == "RenderTargetLease"): return S(lease.Body);
 			case IBlockOperation b when b.Operations.Any(x => x is ILabeledOperation): return Jumping(b); case ILabeledOperation l: return S(l.Operation); case IBlockOperation b: return "{\n" + string.Concat(b.Operations.Select(S)) + "}\n";
 			case ITryOperation t: Report.Note(Where(inside), "what goes wrong within its `try` is not caught"); return S(t.Body) + (t.Finally == null ? "" : S(t.Finally));
 			case IExpressionStatementOperation { Operation: IEventAssignmentOperation { Adds: true, EventReference: IEventReferenceOperation { Event.Name: "ModifyHurtInfo" or "ModifyHitInfo" }, HandlerValue: { } later1 } }:
@@ -405,6 +401,7 @@ partial class Translation
 			case IConditionalOperation c when Settled(c.Condition) is { } known: return known ? S(c.WhenTrue) : c.WhenFalse == null ? "" : S(c.WhenFalse);
 			case IConditionalOperation c when Later(c) is { } later: return later;
 			case IConditionalOperation c: return $"if {E(c.Condition)} {Block(c.WhenTrue)}{(c.WhenFalse != null ? " else " + Block(c.WhenFalse) : "")}\n";
+			case IReturnOperation { Kind: OperationKind.YieldReturn, ReturnedValue: { } next }: return $"yield_.add({E(next)});\n"; case IReturnOperation { Kind: OperationKind.YieldBreak }: return "return yield_;\n";
 			case IReturnOperation r when leave != null: return r.ReturnedValue == null ? $"break {leave};\n" : r.ReturnedValue.Type?.SpecialType == SpecialType.System_Void ? Do(r.ReturnedValue) + $"break {leave};\n" : $"break {leave} {E(r.ReturnedValue)};\n";
 			case IReturnOperation r: return r.ReturnedValue == null ? "return;\n" : r.ReturnedValue.Type?.SpecialType == SpecialType.System_Void ? Do(r.ReturnedValue) + "return;\n" : "return " + E(r.ReturnedValue) + ";\n";
 			case IForLoopOperation f: return "{\n" + string.Concat(f.Before.Select(S)) + Loop(f, f.Condition, true, string.Concat(f.AtLoopBottom.Select(S))) + "}\n";
@@ -453,7 +450,7 @@ partial class Translation
 				if (last != null && (SymbolEqualityComparer.Default.Equals(a.Value.Type, last.Type) || !Simple(last.Target))) { string first = Do(last); return first + Set(P(a.Target), E(last.Target), a.Target, last.Target.Type); }
 				return Set(P(a.Target), E(a.Value), a.Target, a.Value.Type);
 			case ICoalesceAssignmentOperation c: { var pc = P(c.Target); return $"{{ {pc.Pre} if ({pc.Get}).is_null() {{ {pc.Set(E(c.Value))} }} }}\n"; }
-			case IConditionalAccessOperation or IAwaitOperation: return E(Bare(o)) + ";\n";
+			case IConditionalAccessOperation or IAwaitOperation or IDeconstructionAssignmentOperation: return E(Bare(o)) + ";\n";
 			case ICompoundAssignmentOperation c:
 				if (c.Target.Type.SpecialType == SpecialType.System_String) { var ps = P(c.Target); return $"{{ {ps.Pre} {ps.Set($"cat(&[&({ps.Get}), &({E(Unboxed(c.Value))})])")} }}\n"; } var p = P(c.Target); var t = c.Target.Type; string left = p.Get; bool stat = t.Name is "StatModifier" or "DefenseStat"; ITypeSymbol sum = c.OperatorMethod != null || stat ? t : c.OperatorKind is BinaryOperatorKind.LeftShift or BinaryOperatorKind.RightShift ? t : c.Value.Type;
 				if (!stat && Thing(t) == null && c.OperatorMethod == null && Type(sum, c) != Type(t, c)) left = $"({left} as {Type(sum, c)})"; string v = Two(c.OperatorKind, left, "n_", c.OperatorMethod != null ? t : sum, c); if (!stat && c.OperatorMethod == null && Type(sum, c) != Type(t, c)) v = $"({v} as {Type(t, c)})";
@@ -522,11 +519,13 @@ partial class Translation
 		{
 			if (Refused.TryGetValue(d.Name, out string why)) throw new Unknown(null, "its Rust does not hold: " + why); if (m.MethodKind == MethodKind.Constructor) { d.Text = Constructor(m, d.Name); return d; } var b = Body(m); if (b == null) throw new Unknown(null, "it has no code here"); var ps = m.Parameters.Where(p => !Nothing(p.Type)).ToList(); bool spawn = m.Name == "SpawnChance";
 			string head = string.Join(", ", (Me(m) is { } me && !spawn ? new[] { "mut me: " + me } : Array.Empty<string>()).Concat(spawn ? new[] { "player_: Player, x_: i32, y_: i32" } : ps.Select(p => ByValue(p) ? $"mut {(p.Name == "_" ? "none_" : Id(p.Name))}: {Type(p.Type, b)}" : $"{Id(p.Name)}: &mut {Type(p.Type, b)}")));
-			string text, back = Type(m.ReturnType, b); var needs = new HashSet<Made>(d.Needs); bool loose0 = loose; loose = false;
+			string text, back = Back(m, b); var needs = new HashSet<Made>(d.Needs); bool loose0 = loose; loose = false;
 			try { text = Block(b); }
 			// A long method of a thing would be lost for one line of it: once more, and now a statement can be left out wherever it stands.
 			catch (Unknown) when (Kind(its) is "ModNPC" or "ModProjectile" && (m.ReturnsVoid || m.Name is "PreAI" or "PreDraw") || Kind(its) is "GlobalNPC" or "GlobalProjectile" && m.Name is "PreAI" or "PreDraw" || (Sole(its) || Family(its) != null) && m.ReturnsVoid || Family(its) != null && m.Name == "AI") { loose = d.Cut = true; d.Needs = needs; foreach (var v in b.DescendantsAndSelf().OfType<IVariableDeclaratorOperation>()) { gone.Remove(v.Symbol); bare.Remove(v.Symbol); } text = Block(b); }
 			finally { loose = loose0; }
+			// `yield return`: all of them at once, in a list.
+			if (b.Descendants().Any(o => o.Kind is OperationKind.YieldReturn or OperationKind.YieldBreak)) { if (!back.StartsWith("List<") || !text.StartsWith("{")) throw new Unknown(b, "yield return in " + back); text = $"{{\nlet yield_ = {back.Replace("List<", "List::<")}::new();\n{text[1..^1]}return yield_;\n}}"; } else
 			if (back != "()" && !m.ReturnsVoid && b is IBlockOperation k && (k.Operations.LastOrDefault() is not IReturnOperation || k.Operations.Any(o => o is ILabeledOperation))) text = text[..^1] + "#[allow(unreachable_code)]\n{ unreachable!() }\n}";
 			d.Text = $"fn {d.Name}({head}){(back == "()" ? "" : " -> " + back)} {Once(text)}\n";
 		}
@@ -546,7 +545,7 @@ partial class Translation
 					if (c.StaticConstructors.FirstOrDefault(x => x.DeclaringSyntaxReferences.Length > 0) is { } begin) { var d = Translate(begin); if (Good(d)) first.Add(d.Name + "();"); else Report.Miss(Where(begin), d.Error ?? "it needs something that could not be translated"); }
 		}
 		Begins();
-		foreach (var t in things.Where(t => Things5.Contains(Kind(t))))
+		foreach (var t in things.Where(t => Things5.Contains(Kind(t)) && (JustThese == null || JustThese.Contains(t.Name))))
 		{
 			if (Own(t, "SetStaticDefaults") is not { } set || Body(set) is not { } body) continue;
 			static ISymbol Into(IOperation o) => Bare(o) switch { IArrayElementReferenceOperation a => Into(a.ArrayReference), IPropertyReferenceOperation { Property.IsIndexer: true, Instance: { } i } => Into(i), IMemberReferenceOperation m => m.Member, _ => null };
@@ -594,10 +593,17 @@ partial class Translation
 	const string HELD = "with_item(Player(p).held()); ", START = "@fresh(p)@ ";
 	public string Code()
 	{
+		// The program has the rest (`BothCode`).
+		var theirs = things.ToList(); if (RunsBoth) things.RemoveAll(t => !InPieces(t)); try { return Pieces(); } finally { things.Clear(); things.AddRange(theirs); }
+	}
+	/// For whoever works on the translator: `TMOD_ONLY=Class,Other` translates what these do and nothing else, in seconds.
+	static readonly HashSet<string> JustThese = Environment.GetEnvironmentVariable("TMOD_ONLY")?.Split(',').ToHashSet();
+	string Pieces()
+	{
 		var output = new StringBuilder(); var used = new HashSet<string>(); var reset = new List<string>(); var ticks = new List<string>(); bool counts = false;
 		string Hook(INamedTypeSymbol t, string name, Func<IMethodSymbol, bool> which = null)
 		{
-			if (Own(t, name, which) is not { IsOverride: true } m || inFile.Contains(m)) return null; used.Add(t.Name + "." + name); var d = Translate(m, t); if (Good(d)) { Report.Did("methods with code"); return d.Name; }
+			if (JustThese != null && !JustThese.Contains(t.Name)) return null; if (Own(t, name, which) is not { IsOverride: true } m || inFile.Contains(m) || RunsBoth && Kind(t) == "ModSystem" && name != "ModifyWorldGenTasks") return null; used.Add(t.Name + "." + name); var d = Translate(m, t); if (Good(d)) { Report.Did("methods with code"); return d.Name; }
 			Report.Miss(Where(m), d.Error ?? "it needs something that could not be translated"); return null;
 		}
 		void Out(string sign, string body) => output.Append("#[no_mangle]\npub extern \"C\" fn ").Append(sign).Append(" {\n").Append(body).Append("\n}\n");
@@ -612,7 +618,7 @@ partial class Translation
 			{
 				case "ModItem":
 					if (Hook(t, "UpdateInventory") is { } carry) ticks.Add($"(|p: Player| {{ let kind = {Number("ITEM", Name + ":" + n)}; for i in 0..=58 {{ if Item::of(p, i).kind() == kind {{ with_item(Item::of(p, i)); {carry}(p); }} }} }})");
-					if (Hook(t, "CanUseItem") is { } can) Out($"item_{n}_can_use(p: i32) -> i32", HELD + $"{can}(Player(p)) as i32"); if (Hook(t, "UseItem") is { } use) Out($"item_{n}_use(p: i32)", HELD + $"{use}(Player(p));"); if (Hook(t, "HoldItem") is { } hold) Out($"item_{n}_hold(p: i32)", HELD + $"{hold}(Player(p));");
+					if (Hook(t, "CanUseItem") is { } can) Out($"item_{n}_can_use(p: i32) -> i32", HELD + $"{can}(Player(p)) as i32"); if (Hook(t, "UseItem") is { } use) Out($"item_{n}_use(p: i32)", HELD + $"used(Player(p), {use}(Player(p)));"); if (Hook(t, "HoldItem") is { } hold) Out($"item_{n}_hold(p: i32)", HELD + $"{hold}(Player(p));");
 					if (Hook(t, "AltFunctionUse") is { } alt) Out($"item_{n}_alt_use(p: i32) -> i32", HELD + $"{alt}(Player(p)) as i32"); if (sets.Contains(n) && Hook(t, "UpdateArmorSet") is { } whole) Out($"set_{n}_equip(p: i32)", START + $"with_item(Item::of(Player(p), 60)); {whole}(Player(p));");
 					string aimed = Hook(t, "ModifyShootStats"); if (aimed != null)
 						{
@@ -620,6 +626,7 @@ partial class Translation
 						}
 						else if (Hook(t, "Shoot") is { } shoot) Out($"item_{n}_shoot(p: i32, x: f32, y: f32, sx: f32, sy: f32, kind: i32, damage: i32, knock_back: f32) -> i32", HELD + $"{shoot}(Player(p), V2(x, y), V2(sx, sy), kind, damage, knock_back) as i32");
 					if (Hook(t, "OnHitNPC") is { } hit) Out($"item_{n}_hit_npc(p: i32, n: i32, damage: i32, knock_back: f32, crit: i32)", HELD + $"{hit}(Player(p), Npc(n), Hit {{ damage, knock_back, crit: crit != 0, direction: Player(p).whole(player::DIRECTION), pvp: false, ..Default::default() }}, damage);");
+					{ string asks = Hook(t, "ConsumeItem"), then = Hook(t, "OnConsumeItem"); if (asks != null || then != null) Out($"item_{n}_uses_up(p: i32, at: i32) -> i32", "with_item(if at < 0 { Player(p).held() } else { Item::of(Player(p), at) }); " + (asks == null ? "" : $"if !{asks}(Player(p)) {{ return 0; }} ") + (then == null ? "" : $"{then}(Player(p)); ") + "1"); }
 					if (Hook(t, "CanConsumeAmmo") is { } cc) Out($"item_{n}_uses_ammo(p: i32) -> i32", HELD + $"{cc}(Item(-1), Player(p)) as i32"); if (Hook(t, "UseSpeedMultiplier") is { } us) Out($"item_{n}_use_speed(p: i32) -> f32", HELD + $"{us}(Player(p))");
 					string lies = Hook(t, "UseStyle"), rests = Hook(t, "HoldStyle"), size = PicOf(t) is var pic0 ? $"Rect(0, 0, {pic0}.1, {pic0}.2)" : null; if (lies != null || rests != null) Out($"item_{n}_style(p: i32, hold: i32)", HELD + (lies == null ? "" : $"if hold == 0 {{ {lies}(Player(p), {size}); }} ") + (rests == null ? "" : $"if hold != 0 {{ {rests}(Player(p), {size}); }}"));
 					if (Hook(t, "MeleeEffects") is { } me1) Out($"item_{n}_blade(p: i32, x: i32, y: i32, width: i32, height: i32)", HELD + $"{me1}(Player(p), Rect(x, y, width, height));");
@@ -669,11 +676,11 @@ partial class Translation
 		if (regens[0] != "") Out("player_bad_regen(p: i32)", regens[0]); if (regens[1] != "") Out("player_regen(p: i32)", regens[1]); if (regens[2] != "") Out("player_natural_regen(p: i32, regen: f32) -> f32", "let mut regen = regen;\n" + regens[2] + "regen");
 		Sold(Out); Asked(Out); if (around.Any(a => a.Count > 0)) Out("player_around(p: i32)", string.Join("\n", around.SelectMany(a => a)));
 		BlowsOut(Out); Bodies(); Filled(); Bodies();
-		foreach (var m in unplaced) if (!Taken(m)) Report.Miss(Where(m), "the port has no place where this is called");
-		Last(Out, counts, reset.Count > 0 || ticks.Count > 0);
+		if (JustThese == null) foreach (var m in unplaced) if (!Taken(m)) Report.Miss(Where(m), "the port has no place where this is called");
+		AtTilesLast(Out); Bodies(); Last(Out, counts, reset.Count > 0 || ticks.Count > 0);
 		if (ticks.Count > 0 || reset.Count > 0) Out("player_tick(p: i32)", "" + (reset.Count > 0 ? "fresh(p);\n" : "") + string.Concat(ticks.Select(x => x + "(Player(p));\n")) + (reset.Count > 0 ? "DUE.set(p, false);" : ""));
 		// A projectile that only must not end as the one it is like has a function too.
-		foreach (var t in firsts) output.Replace(Firsts(t), Filled(t)); if (output.Length == 0) return null; var good = choices.Values.ToList().Select(Text).ToList(); good.AddRange(made.Values.Where(Good).Select(d => d.Text)); good.AddRange(Youngs());
+		foreach (var t in firsts) output.Replace(Firsts(t), Filled(t)); if (output.Length == 0) return null; var good = choices.Values.ToList().Select(Text).ToList(); good.AddRange(made.Values.Where(Good).Select(d => d.Text)); good.AddRange(helpers.Values.Where(Good).Select(d => d.Text)); good.AddRange(Youngs());
 		// A list that only something left out fills: C# would stop at a list that is not there.
 		var put = Regex.Matches(string.Join("\n", good) + output, @"\b([A-Z][A-Z0-9_]+)\.with\(\|s_\| s_\.set\(").Select(m => m.Groups[1].Value).ToHashSet();
 		foreach (string n in stores.Where(n => !put.Contains(n)).ToList()) if (Regex.Match(statics[n], @"Store<(List|Set|Dict|Queue)<.*> = Store::new\(\|\| Default::default\(\)\)") is { Success: true } l) { statics[n] = statics[n].Replace("Store::new(|| Default::default())", $"Store::new(|| {l.Groups[1].Value}::new())"); if (fields.FirstOrDefault(f => f.Value == n).Key is { } f) Report.Note(Where(f), "what fills this list is left out: it is empty"); } return string.Join("\n", statics.Values) + "\n\n" + string.Concat(owned.Values.Where(o => o.Error == null).Select(o => o.Text)) + string.Join("\n", good) + "\n" + output;

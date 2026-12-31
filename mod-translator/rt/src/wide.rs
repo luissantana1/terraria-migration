@@ -213,8 +213,36 @@ static THIS: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1
 pub fn with_item(i: Item) { THIS.store(i.0, Relaxed) }
 pub fn this_item() -> Item { let i = THIS.load(Relaxed); if i < 0 { Player(me()).held() } else { Item(i) } }
 pub fn whose_item() -> i32 { let i = this_item().0; if i >= 1000 { (i - 1000) / 100 } else { 256 } }
+/// What `UseItem` said: with `true` its use has begun, and what is used up by it goes (vanilla does so itself for what it knows: potions, shots, tiles).
+pub fn used(p: Player, said: Option<bool>) {
+    let i = p.held();
+    let vanillas = [item::HEAL_LIFE, item::HEAL_MANA, item::BUFF, item::SHOOT].iter().any(|f| i.whole(*f) > 0) || i.whole(item::TILE) >= 0 || i.whole(item::WALL) >= 0;
+    if said == Some(true) && i.whole(item::CONSUMABLE) != 0 && !vanillas {
+        let long = i.whole(item::USE_TIME).max(1);
+        p.put(player::ITEM_TIME_MAX, long);
+        // One more: it is counted down once before vanilla looks whether it has just begun.
+        p.put(player::ITEM_TIME, long + 1);
+    }
+}
 /// The one of this kind that is worn, or else the one in the hand.
 pub fn with_worn(p: i32, kind: i32) { with_item((60..80).map(|i| Item::of(Player(p), i)).find(|i| i.kind() == kind).unwrap_or(Player(p).held())) }
+
+/// How many hearts, fruits and stars he has eaten: vanilla keeps only what they came to.
+pub fn eaten(p: Player, what: i32) -> i32 {
+    let life = p.whole(player::STAT_LIFE_MAX);
+    match what { 0 => (p.whole(player::STAT_MANA_MAX) - 20) / 20, 1 => (life.min(400) - 100) / 20, _ => (life - 400) / 5 }.clamp(0, [9, 15, 20][what as usize])
+}
+pub fn has_eaten(p: Player, what: i32, n: i32) {
+    if what == 0 { return p.put(player::STAT_MANA_MAX, 20 + 20 * n.clamp(0, 9)); }
+    let (hearts, fruits) = if what == 1 { (n.clamp(0, 15), eaten(p, 2)) } else { (eaten(p, 1), n.clamp(0, 20)) };
+    p.put(player::STAT_LIFE_MAX, 100 + 20 * hearts + 5 * fruits);
+}
+/// Whether he reaches a tile as he does to use it.
+pub fn reaches(p: Player, x: i32, y: i32) -> bool {
+    let (at, size, wide, high) = (p.position(), p.size(), p.whole(player::LAST_TILE_RANGE_X).min(20), p.whole(player::LAST_TILE_RANGE_Y).min(20));
+    let end = |v: f32| (v / 16.0).ceil() as i32 - 1;
+    x >= (at.0 / 16.0) as i32 - wide && x <= end(at.0 + size.0) + wide && y >= (at.1 / 16.0) as i32 - high && y <= end(at.1 + size.1) + high
+}
 
 pub trait Bodily: Thing { fn hitbox(self) -> Rect { let (p, s) = (self.position(), self.size()); Rect(p.0 as i32, p.1 as i32, s.0 as i32, s.1 as i32) } }
 impl<T: Thing> Bodily for T {}

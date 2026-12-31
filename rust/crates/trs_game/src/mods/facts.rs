@@ -147,6 +147,36 @@ fn of_npc(g: &Game, n: i32) -> Option<Vec<i32>> {
     ])
 }
 
+/// The slots of a player by what a mod calls them.
+fn slots(g: &Game, p: &Ref<player::Object>, of: &str) -> Result<Arr<Ref<item::Object>>, String> {
+    let bank = |b: &Var<Ref<chest::Object>>| if b.get().is_null() { Arr::from_vec(vec![]) } else { b.get().item.get() };
+    Ok(match of {
+        "inventory" => p.inventory.get(),
+        "armor" => p.armor.get(),
+        "dye" => p.dye.get(),
+        "miscEquips" => p.misc_equips.get(),
+        "miscDyes" => p.misc_dyes.get(),
+        "bank" => bank(&p.bank),
+        "bank2" => bank(&p.bank2),
+        "bank3" => bank(&p.bank3),
+        "bank4" => bank(&p.bank4),
+        "mouse" => Arr::from_vec(vec![g.main.mouse_item.get()]),
+        _ => return Err(format!("a player holds nothing called {of}")),
+    })
+}
+/// An item as it comes out of nothing; `kind` 0: none.
+fn made(g: &Game, kind: i32, stack: i32, prefix: i32) -> Ref<item::Object> {
+    let i = item::new(g);
+    if kind > 0 {
+        crate::given::item_set_defaults(g, &i, kind, Default::default());
+        if prefix > 0 {
+            crate::given::item_prefix_i32(g, &i, prefix);
+        }
+        i.stack.set(stack.clamp(1, i.max_stack.get().max(1)));
+    }
+    i
+}
+
 /// The list `name`, of number `n`; empty when there is none.
 pub fn facts(g: &Game, name: &str, n: i32) -> Result<Vec<i32>, String> {
     let me = || a_player(g, g.main.my_player.get());
@@ -198,6 +228,104 @@ pub fn facts(g: &Game, name: &str, n: i32) -> Result<Vec<i32>, String> {
             }
         }
         return Ok(vec![1]);
+    }
+    // Item `n` (as the API numbers them) is this now: `becomes:item:stack:prefix`, or as another one: `like:NUMBER`. `swap:NUMBER`: each lies where the other did.
+    if let Some((what, of)) = name.split_once(':').filter(|w| matches!(w.0, "becomes" | "like" | "swap" | "room")) {
+        let v: Vec<i32> = of.split(':').filter_map(|v| v.parse().ok()).collect();
+        match (what, &v[..]) {
+            ("becomes", &[kind, stack, prefix]) => super::reach::put_item(g, n, made(g, kind, stack, prefix))?,
+            ("like", &[from]) => {
+                let was = super::reach::item_at(g, from)?;
+                let i = made(g, if was.stack.get() > 0 { was.type_.get() } else { 0 }, was.stack.get(), was.prefix.get() as i32);
+                i.favorited.set(was.favorited.get());
+                super::reach::put_item(g, n, i)?;
+            }
+            ("swap", &[from]) => {
+                let (a, b) = (super::reach::item_at(g, n)?, super::reach::item_at(g, from)?);
+                super::reach::put_item(g, n, b)?;
+                super::reach::put_item(g, from, a)?;
+            }
+            // Whether player `n` has room for that item outside the void bag.
+            ("room", &[from]) => {
+                let s = player::item_space_item(g, &a_player(g, n)?, super::reach::item_at(g, from)?);
+                return Ok(vec![(s.can_take_item && !s.item_is_going_to_void_vault) as i32]);
+            }
+            _ => return Err(format!("{name:?} lacks a number")),
+        }
+        return Ok(vec![1]);
+    }
+    if let Some(of) = name.strip_prefix("slots:") {
+        let p = a_player(g, n)?;
+        return Ok(slots(g, &p, of)?.to_list().to_vec().iter().flat_map(|i| if i.is_null() || i.type_.get() <= 0 || i.stack.get() <= 0 { [0; 4] } else { [i.type_.get(), i.stack.get(), i.prefix.get() as i32, i.favorited.get() as i32] }).collect());
+    }
+    // What only the game itself changes, where one plays alone.
+    let alone = g.main.net_mode.get() == 0;
+    let numbers = |of: &str| of.split(':').filter_map(|v| v.parse::<i32>().ok()).collect::<Vec<_>>();
+    // `put:LIST:SLOT:item:stack:prefix:favorite`: this lies in that slot of player `n` now.
+    if let Some((of, v)) = name.strip_prefix("put:").and_then(|v| v.split_once(':')).filter(|_| alone) {
+        let (p, v) = (a_player(g, n)?, numbers(v));
+        let &[slot, kind, stack, prefix, favorite] = &v[..] else { return Err(format!("{name}: not a slot and an item")) };
+        let i = made(g, kind, stack, prefix);
+        i.favorited.set(favorite != 0 && kind > 0);
+        if of == "mouse" {
+            g.main.mouse_item.set(i.clone());
+            if player::get_selected_item(g, &p) == 58 {
+                p.inventory.get().at(58).set(i);
+            }
+            return Ok(vec![1]);
+        }
+        let all = slots(g, &p, of)?;
+        if !(0..all.len()).contains(&slot) {
+            return Err(format!("{of} has no slot {slot}"));
+        }
+        all.at(slot as usize).set(i);
+        return Ok(vec![1]);
+    }
+    // `into:item:stack:prefix:favorite`: into the bag of player `n`; how much finds no room.
+    if let Some(of) = name.strip_prefix("into:").filter(|_| alone) {
+        let (p, v) = (a_player(g, n)?, numbers(of));
+        let &[kind, stack, prefix, favorite] = &v[..] else { return Err(format!("{name}: not an item")) };
+        if kind <= 0 {
+            return Ok(vec![0]);
+        }
+        let i = made(g, kind, stack, prefix);
+        i.favorited.set(favorite != 0);
+        let left = player::get_item(g, &p, i, g.get_item_settings.quick_transfer_from_slot.get());
+        return Ok(vec![if left.type_.get() > 0 { left.stack.get() } else { 0 }]);
+    }
+    if let Some((what, of)) = name.split_once(':').filter(|w| alone && matches!(w.0, "chest" | "sign" | "talk")) {
+        let (p, v) = (a_player(g, n)?, of.parse::<i32>().map_err(|_| format!("{name}: no number"))?);
+        match what {
+            "chest" => p.chest.set(v),
+            "sign" => p.sign.set(v),
+            _ => player::set_talk_npc(g, &p, v.clamp(-1, 199)),
+        }
+        return Ok(vec![1]);
+    }
+    // `lay:x:y:which:value`: the kind (0) of the tile there or its place in the picture (1, 2).
+    if let Some(of) = name.strip_prefix("lay:").filter(|_| alone) {
+        let v = numbers(of);
+        let &[x, y, which, value] = &v[..] else { return Err(format!("{name}: not a tile")) };
+        let Some(t) = super::reach::tile_at(g, x, y) else { return Ok(vec![]) };
+        match which {
+            0 if (0..g.tile_id.count.get() as i32).contains(&value) => t.type_.set(value as u16),
+            1 => t.frame_x.set(value as i16),
+            2 => t.frame_y.set(value as i16),
+            _ => return Err(format!("{name}: not a value of a tile")),
+        }
+        return Ok(vec![1]);
+    }
+    if let Some(of) = name.strip_prefix("frame:") {
+        let v = numbers(of);
+        if let &[x, y] = &v[..] {
+            super::reach::frame_tile(g, x, y)?;
+        }
+        return Ok(vec![]);
+    }
+    if let Some(of) = name.strip_prefix("later:") {
+        let s = &g.shimmer_transforms_recipe_sets;
+        let all = if of == "golem" { s.post_golem.get() } else { s.post_skeletron.get() };
+        return Ok(if all.is_null() { vec![] } else { all.to_list().to_vec().iter().enumerate().filter(|v| *v.1).map(|v| v.0 as i32).collect() });
     }
     // What a mod lets count for player `n` as if he wore it: `prefix`, `armor` or `equip`, then the item and its prefix.
     if let Some(of) = name.strip_prefix("wear:") {
@@ -253,6 +381,12 @@ pub fn facts(g: &Game, name: &str, n: i32) -> Result<Vec<i32>, String> {
         // The tiles of a whole column from the top, -1 where there is none.
         "column" => Ok((0..g.main.max_tiles_y.get()).map(|y| super::reach::tile(g, n, y)).collect()),
         // How many there are: items, NPCs, tiles, projectiles, recipes, words (prefixes), mods, the place of the mod's own is not said.
+        "tile" => Ok(super::reach::tile_at(g, n & 0xffff, n >> 16).filter(|t| super::tiles::active(*t)).map_or(vec![], |t| vec![super::objects::own_kind(g, n & 0xffff, n >> 16), t.frame_x.get() as i32, t.frame_y.get() as i32])),
+        "shimmer" => {
+            let i = made(g, n, 1, 0);
+            i.stack.set(i.max_stack.get().max(1));
+            Ok(vec![item::can_shimmer(g, &i) as i32, item::get_shimmer_equivalent_type(g, &i, false), shimmer_transforms::get_decrafting_recipe_index(g, item::get_shimmer_equivalent_type(g, &i, true)), item::find_decraft_amount(g, &i)])
+        }
         "counts" => {
             let l = &g.mods.loaded;
             let most = |vanilla: i32, ids: &mut dyn Iterator<Item = i32>| ids.fold(vanilla, |m, i| m.max(i + 1));
@@ -349,6 +483,15 @@ pub fn facts(g: &Game, name: &str, n: i32) -> Result<Vec<i32>, String> {
             let all = g.armor_i_ds_wing_sets.stats.get();
             whole((!all.is_null() && (0..all.len()).contains(&n)).then(|| all.at(n as usize).get()).map(|w| vec![w.fly_time, w.acc_run_speed_override.to_bits() as i32, w.acc_run_acceleration_mult.to_bits() as i32]))
         }
+        "loose" => Ok(vec![super::reach::loose_item(g)]),
+        // The kind of a mount; the last five are the bits of an `f32`.
+        "mount" => {
+            let all = g.mount.mounts.get();
+            whole((!all.is_null() && (0..all.len()).contains(&n)).then(|| all.at(n as usize).get()).filter(|m| !m.is_null()).map(|m| {
+                let f = |v: &Var<f32>| v.get().to_bits() as i32;
+                vec![m.flight_time_max.get(), m.fatigue_max.get(), m.height_boost.get(), m.jump_height.get(), m.total_frames.get(), m.buff.get(), f(&m.acceleration), f(&m.run_speed), f(&m.dash_speed), f(&m.jump_speed), f(&m.fall_damage)]
+            }))
+        }
         // `n`: the tile and 65536 times its style. Width, height, what lies between two parts of the picture.
         "object" => {
             let o = tile_object_data::get_tile_data_i32_i32_i32(g, n & 0xffff, n >> 16, 0);
@@ -399,6 +542,7 @@ pub fn text(g: &Game, key: &str) -> Option<String> {
                 let all = g.recipe_group.recipe_groups.get();
                 all.contains_key(&n).then(|| any_of(g, n, &all.get(&n)))
             }
+            "world" => g.main.world_name.get().0.map(|s| s.to_string()),
             "station" => trs_lang::map_legend::built_in().and_then(|m| m.name(n & 0xffff, n >> 16)).map(str::to_string),
             "mod" => l.mods.get(usize::try_from(n).ok()?).map(|m| m.name.clone()),
             "title" => l.mods.get(usize::try_from(n).ok()?).map(|m| l.title_of(&m.name).to_string()),

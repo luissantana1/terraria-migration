@@ -100,7 +100,8 @@ pub fn leave_object(g: &Game, n: i32) {
         }
     }
 }
-/// The number a tile has when it does not wear another's.
+/// The number a tile has when it does not wear another's: what a mod reads is this one, also while vanilla handles the object.
+#[inline]
 pub fn own_kind(g: &Game, x: i32, y: i32) -> i32 {
     let now = g.grid.at(x, y).type_.get() as i32;
     g.mods.objects.0.borrow().iter().rev().find(|s| s.parts.contains(&(x, y)) && now < VANILLA_TILES).map_or(now, |s| s.own)

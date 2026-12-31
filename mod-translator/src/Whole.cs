@@ -10,7 +10,7 @@ partial class Whole
 		LDELEM, STELEM, LDELEMA, ISINST, CAST, BOX, BOXN, UNBOXN, ZERO, LDVF, NEWDEL, DELINV, THROW, RETHROW, LEAVE, ENDFIN, MISS, ARRDATA, CATCH, DEREF, BOXAT, FILTER }
 	class NotKnown : Exception { public NotKnown(string s) : base(s) { } }
 
-	readonly SimpleCompilation c; readonly IModule mod, kit; readonly Dictionary<string, ITypeDefinition> stands = new(), helps = new(); readonly Mapper map;
+	readonly SimpleCompilation c; readonly IModule mod, kit; /* Libraries of mods it needs, whose classes the kit does not stand for: their steps go into the program too. */ readonly HashSet<IModule> with = new(); readonly Dictionary<string, ITypeDefinition> stands = new(), helps = new(); readonly Mapper map;
 	/// What it needs and nobody has, and who asks for it.
 	public readonly SortedDictionary<string, SortedSet<string>> Missing = new(StringComparer.Ordinal); public readonly SortedSet<string> Foreign = new(StringComparer.Ordinal); public int Methods => methods.Count(m => m.Of.ParentModule == mod); public readonly List<string> Kinds = new(); /* `GlobalNPC.PreAI`: what of the kit's the mod does itself. */ public readonly HashSet<string> Does = new();
 
@@ -27,15 +27,15 @@ partial class Whole
 
 	public Whole(string library, string kitFile, IEnumerable<string> folders)
 	{
-		var find = new UniversalAssemblyResolver(library, false, ".NETCoreApp,Version=v8.0"); foreach (string d in folders) find.AddSearchDirectory(d);
+		var needs = new HashSet<MetadataFile>(); string beside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(library)), "needs"); var find = new UniversalAssemblyResolver(library, false, ".NETCoreApp,Version=v8.0"); foreach (string d in folders) find.AddSearchDirectory(d); if (Directory.Exists(beside)) foreach (string d in Directory.EnumerateDirectories(beside, "*", SearchOption.AllDirectories)) find.AddSearchDirectory(d); if (Directory.Exists(beside)) find.AddSearchDirectory(beside);
 		const TypeSystemOptions how = TypeSystemOptions.None; var all = new Dictionary<string, MetadataFile>(); var order = new List<MetadataFile>(); var main = new PEFile(library); var own = new PEFile(kitFile); var fx = Path.GetDirectoryName(typeof(object).Assembly.Location);
-		void Go(MetadataFile f) { if (!all.TryAdd(f.Name, f)) return; order.Add(f); if (f != main && f != own && Path.GetDirectoryName(f.FileName) != fx) return; foreach (var r in f.AssemblyReferences) if (!all.ContainsKey(r.Name)) { string there = Path.Combine(fx, r.Name + ".dll"); var g = File.Exists(there) ? new PEFile(there) : find.Resolve(r); if (g != null) Go(g); } }
+		void Go(MetadataFile f) { if (!all.TryAdd(f.Name, f)) return; order.Add(f); if (Path.GetFullPath(f.FileName).StartsWith(beside + "/")) needs.Add(f); else if (f != main && f != own && Path.GetDirectoryName(f.FileName) != fx) return; foreach (var r in f.AssemblyReferences) if (!all.ContainsKey(r.Name)) { string there = Path.Combine(fx, r.Name + ".dll"); var g = File.Exists(there) ? new PEFile(there) : find.Resolve(r); if (g != null) Go(g); } }
 		Go(main); Go(own); c = new SimpleCompilation(main.WithOptions(how), order.Skip(1).Select(f => f.WithOptions(how))); mod = c.MainModule; kit = c.Modules.First(m => m.AssemblyName == own.Name);
 		foreach (var t in kit.TypeDefinitions)
 		{
 			var marks = t.GetAttributes().Where(a => a.AttributeType.Name is "IsAttribute" or "HasAttribute").ToList(); foreach (var a in marks) (a.AttributeType.Name == "IsAttribute" ? stands : helps)[(string)a.FixedArguments[0].Value] = t; if (marks.Count == 0) stands[t.ReflectionName] = t;
 		}
-		map = new Mapper(stands);
+		map = new Mapper(stands); foreach (var f in needs) if (c.Modules.FirstOrDefault(m => m.AssemblyName == f.Name) is { } l && !l.TypeDefinitions.Any(t => t.Accessibility == Accessibility.Public && stands.ContainsKey(t.ReflectionName) && t.Namespace != "")) with.Add(l);
 	}
 
 	// ---- Types
@@ -72,7 +72,7 @@ partial class Whole
 	{
 		if (i.Set == 0) { i.Set = 1; if (i.Of.GetDefinition() is { } d && Mine(d) && d.Methods.FirstOrDefault(m => m.IsStatic && m.Name == ".cctor") is { } s) { if (i.Id < 0) { i.Id = types.Count; types.Add(i); } i.Init = Get(s.Specialize(new TypeParameterSubstitution(i.Of.TypeArguments, null))).Id + 1; } } return i;
 	}
-	bool Mine(ITypeDefinition d) => d.ParentModule == mod || d.ParentModule == kit;
+	bool Mine(ITypeDefinition d) => d.ParentModule == mod || d.ParentModule == kit || with.Contains(d.ParentModule);
 	IType Base(IType t) { t = Map(t); if (t is ArrayType) return c.FindType(KnownTypeCode.Array); var d = t.GetDefinition(); if (d == null || d.Kind == TypeKind.Interface) return null; var b = t.DirectBaseTypes.FirstOrDefault(x => x.Kind != TypeKind.Interface); return b == null ? null : Map(b); }
 	IEnumerable<IType> Chain(IType t) { for (t = Map(t); t != null; t = Base(t)) yield return t; }
 	readonly Dictionary<string, HashSet<string>> above = new(); readonly Dictionary<string, List<IType>> faces = new();
@@ -145,6 +145,8 @@ partial class Whole
 	readonly Dictionary<string, Send> sends = new(); bool again;
 	Send Asked(IMethod m) { string k = Key(m); if (!sends.TryGetValue(k, out var s)) { sends[k] = s = new Send { Id = sends.Count, Of = m }; again = true; } return s; }
 	readonly Dictionary<string, (int Id, IType To)> casts = new(); int CastTo(IType t) { t = Map(t); if (!casts.TryGetValue(Name(t), out var s)) casts[Name(t)] = s = (casts.Count, t); return s.Id; }
+	/// One that gives back something narrower than the one it stands for: a new place for the compiler, and still the same method.
+	static bool Narrower(IMethod x) => x.IsVirtual && !x.IsStatic && x.GetAttributes().Any(a => a.AttributeType.Name == "PreserveBaseOverridesAttribute");
 	/// The body `t` has for `m`, or null.
 	IMethod Impl(IType t, IMethod m)
 	{
@@ -154,14 +156,16 @@ partial class Whole
 			foreach (var c1 in Chain(t))
 			{
 				if (Help(c1, m) is { } h) return h; if (c1.GetDefinition() is not { } d) continue; foreach (var x in Has(d).Where(x => !x.IsStatic && x.IsExplicitInterfaceImplementation && x.Name.EndsWith("." + m.Name))) { var y = With(x, c1, m.TypeArguments); if (y.ExplicitlyImplementedInterfaceMembers.Any(i => i.Name == m.Name && Same(Map(i.DeclaringType).GetDefinition(), owner.GetDefinition()) && (Name(Map(i.DeclaringType)) == Name(owner) || Has(d).Count(z => z.Name == x.Name) == 1)) && y.Parameters.Count == m.Parameters.Count) return y; }
-				foreach (var x in Has(d).Where(x => !x.IsStatic && x.Name == m.Name && x.TypeParameters.Count == m.TypeArguments.Count && x.Parameters.Count == m.Parameters.Count)) { var y = With(x, c1, m.TypeArguments); if (Fit(y)) return x.IsAbstract || x.IsVirtual || x.IsOverride ? Impl(t, y) : y; }
+				foreach (var x in Has(d).Where(x => !x.IsStatic && x.Name == m.Name && x.TypeParameters.Count == m.TypeArguments.Count && x.Parameters.Count == m.Parameters.Count)) { var y = With(x, c1, m.TypeArguments); /* `Step GetEnumerator()` of a list is not what `IEnumerable<T>` asks for. */ if (IsValue(Map(y.ReturnType)) && Map(m.ReturnType).Kind == TypeKind.Interface) continue; if (Fit(y)) return x.IsAbstract || x.IsVirtual || x.IsOverride ? Impl(t, y) : y; }
 			}
+			// What compares any objects is asked to compare two of one kind.
+			if (owner is ParameterizedType) foreach (var x in All(t)) if (x is ParameterizedType p && Same(p.GetDefinition(), owner.GetDefinition()) && Name(p) != Name(owner) && Fits(p, owner) && Impl(t, With((IMethod)m.MemberDefinition, p, m.TypeArguments)) is { } wide) return wide;
 			return m.HasBody ? m : null;
 		}
 		foreach (var c1 in Chain(t))
 		{
 			if (Help(c1, m) is { } h) return h; if (c1.GetDefinition() is not { } d) continue; if (Same(d, owner.GetDefinition())) return m.IsAbstract ? null : m;
-			foreach (var x in Has(d).Where(x => x.IsOverride && x.Name == m.Name && x.Parameters.Count == m.Parameters.Count)) { var y = With(x, c1, m.TypeArguments); if (Fit(y)) return y.IsAbstract ? null : y; }
+			foreach (var x in Has(d).Where(x => (x.IsOverride || Narrower(x)) && x.Name == m.Name && x.Parameters.Count == m.Parameters.Count)) { var y = With(x, c1, m.TypeArguments); if (Fit(y)) return y.IsAbstract ? null : y; }
 		}
 		return null;
 	}
@@ -173,15 +177,25 @@ partial class Whole
 	{
 		var host = kit.TypeDefinitions.First(t => t.ReflectionName == "Host"); var enters = Has(host).Where(m => m.IsStatic && m.Accessibility == Accessibility.Public && !m.IsConstructor).Select(m => (m.Name, Get(m))).ToList(); var text = Made(c.FindType(KnownTypeCode.String)); var wrong = Made(kit.TypeDefinitions.First(t => t.ReflectionName == "Core.Error")); Made(kit.TypeDefinitions.First(t => t.ReflectionName == "Core.Kind")); Made(new ArrayType(c, c.FindType(KnownTypeCode.Byte)));
 		var makes = new List<(T, M, string)>(); bool Marked(ITypeDefinition t, string a) => t.GetAttributes().Any(x => x.AttributeType.Name == a);
-		foreach (var t in mod.TypeDefinitions.Where(t => t.Kind == TypeKind.Class && !t.IsAbstract && !t.IsStatic && t.TypeParameterCount == 0).OrderBy(t => t.ReflectionName, StringComparer.Ordinal))
+		// Those of a library run in this program too: it has them for itself.
+		foreach (var t in with.Append(mod).Distinct().SelectMany(m => m.TypeDefinitions).Where(t => t.Kind == TypeKind.Class && !t.IsAbstract && !t.IsStatic && t.TypeParameterCount == 0).OrderBy(t => t.ReflectionName, StringComparer.Ordinal))
 		{
-			var of = Chain(t).Select(x => x.GetDefinition()).FirstOrDefault(d => d != null && d.ParentModule == kit && Marked(d, "MadeAttribute")); if (of == null) continue; if (of.GetAttributes().First(x => x.AttributeType.Name == "MadeAttribute").FixedArguments is { Length: > 0 } only && only[0].Value is string need && !Marked(t, need)) continue;
+			var of = Chain(t).Select(x => x.GetDefinition()).FirstOrDefault(d => d != null && d.ParentModule == kit && Marked(d, "MadeAttribute")); if (Marked(t, "AutoloadAttribute") && t.GetAttributes().First(x => x.AttributeType.Name == "AutoloadAttribute").FixedArguments is { Length: > 0 } auto && auto[0].Value is false) continue;
+			// What the game loads and has no list for: the mod's own kinds of things.
+			of ??= All(t).Select(x => x.GetDefinition()).FirstOrDefault(d => d != null && d.Name == "ILoadable" && d.ParentModule == kit); if (of == null) continue; if (of.Name == "ILoadable")
+			{
+				// An NPC or a shot has gone into the port's own lists; one that rewrites the game's steps finds none to rewrite.
+				if (Chain(t).Any(x => x.Name is "ModNPC" or "ModProjectile" or "ModBuff" or "ModPrefix" or "ModWall")) continue; if (Chain(t).Any(x => x.Name == "TagSerializer")) continue; if (Chain(t).FirstOrDefault(x => x.Name is "ModCommand" or "ModMapLayer" or "ModPylon" or "PreJITFilter") is { } none) { Missing[none.Name + ": " + t.Name] = new(StringComparer.Ordinal) { t.Name }; continue; } if (Chain(t).Any(x => x.FullName == "SerousCommonLib.API.Edit")) { Missing["what it changes in the game's own code: " + t.Name] = new(StringComparer.Ordinal) { t.Name }; continue; }
+			}
+			 if (of.GetAttributes().FirstOrDefault(x => x.AttributeType.Name == "MadeAttribute")?.FixedArguments is { Length: > 0 } only && only[0].Value is string need && !Marked(t, need)) continue;
 			foreach (var m in t.Methods.Where(m => m.IsOverride && !m.IsAccessor))
 			{
+				// A method the mod itself began is called by the mod itself.
+				if (Chain(t).Skip(1).Any(x => x.GetDefinition() is { } b && (b.ParentModule == mod || with.Contains(b.ParentModule)) && b.Methods.Any(y => y.Name == m.Name && (y.IsVirtual || y.IsAbstract) && !y.IsOverride))) continue;
 				Does.Add(of.Name + "." + m.Name); var known = Chain(t).Select(x => x.GetDefinition()).Where(d => d != null && d.ParentModule == kit).SelectMany(d => d.Methods).Where(x => x.Name == m.Name).ToList(); if (known.Count == 0) { string what = of.Name + "." + m.Name; if (!Missing.TryGetValue(what, out var by)) Missing[what] = by = new(StringComparer.Ordinal); by.Add(t.Name); }
 				else if (known.Any(x => x.GetAttributes().Any(a => a.AttributeType.Name == "NeverAttribute"))) Never.Add(t.Name + "." + m.Name);
 			}
-			if (t.Methods.FirstOrDefault(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0) is { } ctor) { makes.Add((Made(t), Get(ctor), of.Name + ":" + (Rank(t, of) ?? inner(t.Name)))); Kinds.Add(of.Name); }
+			if (t.Methods.FirstOrDefault(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0) is { } ctor) { makes.Add((Made(t), Get(ctor), (of.Name == "Mod" && t.ParentModule != mod ? "Library" : of.Name) + ":" + (Rank(t, of) ?? inner(t.Name)))); Kinds.Add(of.Name); }
 		}
 		// `[RegisterUI(layer, priority)]`: which window lies over which.
 		string Rank(ITypeDefinition t, ITypeDefinition of) => of.Name == "BaseBody" ? (t.GetAttributes().FirstOrDefault(a => a.AttributeType.Name == "RegisterUIAttribute")?.FixedArguments.Select(a => a.Value).OfType<int>().FirstOrDefault() ?? 0).ToString() : null;
@@ -229,7 +243,7 @@ partial class Whole
 	static ILOpCode Long(ILOpCode o) => o >= ILOpCode.Br_s && o <= ILOpCode.Blt_un_s ? o + (ILOpCode.Br - ILOpCode.Br_s) : o == ILOpCode.Leave_s ? ILOpCode.Leave : o;
 
 	/// Of .NET's own library only what is plain enough to be read from there.
-	static readonly HashSet<string> Small = new() { "System.Collections.Generic.KeyValuePair`2", "System.Collections.Generic.KeyValuePair", "System.Nullable`1", "System.ValueTuple`2", "System.ValueTuple`3", "System.ValueTuple`4", "System.Range", "System.Index", "System.TimeSpan" };
+	static readonly HashSet<string> Small = new() { "System.Collections.Generic.KeyValuePair`2", "System.Nullable`1", "System.ValueTuple`2", "System.ValueTuple`3", "System.ValueTuple`4", "System.Range", "System.Index", "System.TimeSpan" };
 	void Compile(M g)
 	{
 		var m = g.Of; var code = g.Code; string who = g.Key.Split('(')[0]; void W(Op o, int a = 0) { if (a < 0 || a >= 1 << 24) throw new NotKnown("a number that is too large"); code.Add((uint)o | (uint)a << 8); } void X(int v) => code.Add((uint)v);
@@ -267,6 +281,8 @@ partial class Whole
 		{
 			var con = only; only = null; var given = raw.Parameters.Select(p => Map(p.Type)).ToList(); int n = given.Sum(Slots); var outs = new List<E>(); for (int i = 0; i < given.Count; i++) outs.Add(Pop()); if (!raw.IsStatic) outs.Add(Pop()); var back = Map(raw.ReturnType); string of = Name(Map(raw.DeclaringType)); bool looks = raw.Name.StartsWith("get_") || raw.Name is "Equals" or "GetHashCode" or "ToString";
 			if (Map(raw.DeclaringType).Kind == TypeKind.Delegate && raw.Name == "Invoke") { g.Gives[code.Count] = Slots(back); W(Op.DELINV, n); PushT(back); return; }
+			// A place taken for one of another kind, or for a number and back, is the same one.
+			if (of == "Core.Raws" || of == "System.Runtime.CompilerServices.Unsafe" && raw.Name == "As" && given.Count == 1 && given[0].Kind == TypeKind.ByReference) { Push(new E { K = K(back), T = back, Back = outs[0].Back }); return; }
 			if (raw.Name == "InitializeArray" && lastField != null) { W(Op.POP, 1); Data(lastField); lastField = null; return; }
 			// The kit's own for all objects (`ToString`) is only for those that have none.
 			void Which(IMethod t) { if (t.IsStatic && !raw.IsStatic && (raw.IsVirtual || raw.IsAbstract || raw.IsOverride) && Map(raw.DeclaringType) is not ArrayType && raw.DeclaringTypeDefinition is { IsSealed: false }) { W(Op.VCALL, Asked(raw).Id); X(n); } else Asks(t); }
@@ -281,16 +297,18 @@ partial class Whole
 		}
 		void Data(IField f) { var fd = (IField)f.MemberDefinition; var fm = (MetadataModule)fd.ParentModule; var row = fm.MetadataFile.Metadata.GetFieldDefinition((FieldDefinitionHandle)fd.MetadataToken); var elem = stackElem; int size = Code(elem) switch { KnownTypeCode.Boolean or KnownTypeCode.Byte or KnownTypeCode.SByte => 1, KnownTypeCode.Char or KnownTypeCode.Int16 or KnownTypeCode.UInt16 => 2, KnownTypeCode.Int64 or KnownTypeCode.UInt64 or KnownTypeCode.Double => 8, _ => 4 }; var r = fm.MetadataFile.GetSectionData(row.GetRelativeVirtualAddress()).GetReader(); g.Gives[code.Count] = arrayCount; W(Op.ARRDATA, size == 8 ? 2 : 1); for (int i = 0; i < arrayCount; i++) switch (Code(elem)) { case KnownTypeCode.Boolean or KnownTypeCode.Byte: X(r.ReadByte()); break; case KnownTypeCode.SByte: X(r.ReadSByte()); break; case KnownTypeCode.Int16: X(r.ReadInt16()); break; case KnownTypeCode.Char or KnownTypeCode.UInt16: X(r.ReadUInt16()); break; default: X(r.ReadInt32()); if (size == 8) X(r.ReadInt32()); break; } }
 		// A variable: its place in the object, or the methods the kit has instead.
+		// What each `Main` or the like has in the game the kit may have once for all: who has it is then not asked.
+		bool once = false;
 		(int At, IType T, IMethod Get, IMethod Set, IType Owner)? Var(int token)
 		{
-			var f = (IField)((IField)module.ResolveEntity(MetadataTokens.EntityHandle(token), context)).Specialize(sub); var on = Map(f.DeclaringType); string fn = f.Name;
+			var f = (IField)((IField)module.ResolveEntity(MetadataTokens.EntityHandle(token), context)).Specialize(sub); var on = Map(f.DeclaringType); string fn = f.Name; once = false;
 			for (var x = on; x != null; x = Base(x)) if (x.GetDefinition() is { } d)
 			{
 				// What .NET sets itself: only what the kit says (`string.Empty`).
 				if (f.IsStatic && !Mine(d)) { if (helps.TryGetValue(d.ReflectionName, out var said) && said.Properties.FirstOrDefault(y => y.Name == fn) is { Getter: { } known }) return (0, Map(known.ReturnType), known, null, x); if (!Small.Contains(d.ReflectionName)) break; }
 				// A constant has no place to be read from: the kit must have it as a variable where the library has.
-				if (d.Fields.FirstOrDefault(y => y.Name == fn && !y.IsConst) is { } v) { var vt = Map(v.Type.AcceptVisitor(x.GetSubstitution())); if (v.IsStatic) return (Static(Name(x) + "::" + fn, vt), vt, null, null, x); return (Info(x).Fields[Name(d) + "::" + fn].At, vt, null, null, x); }
-				if (d.Properties.FirstOrDefault(y => y.Name == fn && y.Getter != null) is { } p) return (0, Map(p.ReturnType.AcceptVisitor(x.GetSubstitution())), With(p.Getter, x, Array.Empty<IType>()), p.Setter == null ? null : With(p.Setter, x, Array.Empty<IType>()), x);
+				if (d.Fields.FirstOrDefault(y => y.Name == fn && !y.IsConst) is { } v) { var vt = Map(v.Type.AcceptVisitor(x.GetSubstitution())); once = v.IsStatic && !f.IsStatic; if (v.IsStatic) return (Static(Name(x) + "::" + fn, vt), vt, null, null, x); return (Info(x).Fields[Name(d) + "::" + fn].At, vt, null, null, x); }
+				if (d.Properties.FirstOrDefault(y => y.Name == fn && y.Getter != null) is { } p) { once = p.IsStatic && !f.IsStatic; return (0, Map(p.ReturnType.AcceptVisitor(x.GetSubstitution())), With(p.Getter, x, Array.Empty<IType>()), p.Setter == null ? null : With(p.Setter, x, Array.Empty<IType>()), x); }
 			}
 			Miss(Name(on) + "." + fn); lostType = Map(f.Type); return null;
 		}
@@ -330,18 +348,20 @@ partial class Whole
 				}
 				case ILOpCode.Ldfld:
 				{
-					var v = Var(r.ReadInt32()); var e = Pop(); if (v == null) { PushT(lostType); break; } var (a, t, get, _, _) = v.Value; if (get != null) { Asks(get); PushT(t); break; }
+					var v = Var(r.ReadInt32()); var e = Pop(); if (v == null) { PushT(lostType); break; } var (a, t, get, _, on) = v.Value; if (once) { W(Op.POP, e.N); if (get != null) Plainly(get); else { Begin(on); W(Op.LDS, a); X(Slots(t)); } PushT(t); break; } if (get != null) { Asks(get); PushT(t); break; }
 					if (e.K == 's') { W(Op.PICK, e.N); X(a); X(Slots(t)); } else { W(Op.LDF, a); X(Slots(t)); } PushT(t); break;
 				}
 				case ILOpCode.Ldflda:
 				{
-					var v = Var(r.ReadInt32()); var e = Pop(); if (v == null) { PushT(new ByReferenceType(lostType)); break; } var (a, t, get, set, _) = v.Value;
+					var v = Var(r.ReadInt32()); var e = Pop(); if (v == null) { PushT(new ByReferenceType(lostType)); break; } var (a, t, get, set, whose) = v.Value; if (once) { W(Op.POP, e.N); if (get != null) { int n1 = Slots(t), to1 = Temp(n1); Plainly(get); Store(to1, n1); Shows(to1, n1); Push(new E { K = 'o', T = new ByReferenceType(t), Back = (-1, to1, n1, set) }); break; } Begin(whose); W(Op.LDSA, a); PushT(new ByReferenceType(t)); break; }
 					if (get != null) { int on = Temp(1), n = Slots(t), to = Temp(n); W(Op.ST, on); W(Op.LD, on); Asks(get); Store(to, n); Shows(to, n); Push(new E { K = 'o', T = new ByReferenceType(t), Back = (on, to, n, set) }); break; } W(Op.ADDA, a); Push(new E { K = 'o', T = new ByReferenceType(t), Back = e.Back }); break;
 				}
-				case ILOpCode.Stfld: { var v = Var(r.ReadInt32()); if (v == null) { Pop(); Pop(); break; } var (a, t, get, set, _) = v.Value; As(t); Pop(); var on = Pop(); if (get != null) { if (set == null) Miss("a change of " + get.Name[4..]); else Asks(set); } else { W(Op.STF, a); X(Slots(t)); Back(on); } break; }
+				case ILOpCode.Stfld: { var v = Var(r.ReadInt32()); if (v == null) { Pop(); Pop(); break; } var (a, t, get, set, whose) = v.Value; As(t); Pop(); var on = Pop(); if (once) { int n1 = Slots(t); if (get == null) { Begin(whose); W(Op.STS, a); X(n1); } else if (set == null) Miss("a change of " + get.Name[4..]); else Plainly(set); W(Op.POP, on.N); break; } if (get != null) { if (set == null) Miss("a change of " + get.Name[4..]); else Asks(set); } else { W(Op.STF, a); X(Slots(t)); Back(on); } break; }
 				case ILOpCode.Ldsfld: { var v = Var(r.ReadInt32()); if (v == null) { PushT(lostType); break; } var (a, t, get, _, on) = v.Value; if (get != null) Plainly(get); else { Begin(on); W(Op.LDS, a); X(Slots(t)); } PushT(t); break; }
 				case ILOpCode.Ldsflda: { var v = Var(r.ReadInt32()); if (v == null) { PushT(new ByReferenceType(lostType)); break; } var (a, t, get, set, on) = v.Value; if (get != null) { int n = Slots(t), to = Temp(n); Plainly(get); Store(to, n); Shows(to, n); Push(new E { K = 'o', T = new ByReferenceType(t), Back = (-1, to, n, set) }); break; } Begin(on); W(Op.LDSA, a); PushT(new ByReferenceType(t)); break; }
 				case ILOpCode.Stsfld: { var v = Var(r.ReadInt32()); if (v == null) { Pop(); break; } var (a, t, get, set, on) = v.Value; As(t); Pop(); if (get != null) { if (set == null) Miss("a change of " + get.Name[4..]); else Plainly(set); } else { Begin(on); W(Op.STS, a); X(Slots(t)); } break; }
+				// `stackalloc X[n]` with a `Span` made of it at once: the kit makes a list of n.
+				case ILOpCode.Sizeof: { TypeAt(r.ReadInt32()); W(Op.C32); X(1); PushT(c.FindType(KnownTypeCode.Int32)); break; } case ILOpCode.Localloc: Pop(); W(Op.POP, 1); W(Op.C32); X(0); Push(new E { K = 'o', T = c.FindType(KnownTypeCode.Object) }); break;
 				case ILOpCode.Newarr: { var t = TypeAt(r.ReadInt32()); Pop(); stackElem = t; var a = new ArrayType(c, t); W(Op.NEWARR, Made(a).Id); PushT(a); break; } case ILOpCode.Ldlen: { var e = Pop(); W(Op.LDLEN, e.T is ArrayType a ? Slots(a.ElementType) : 1); PushT(c.FindType(KnownTypeCode.IntPtr)); break; }
 				case ILOpCode.Ldelem: { var t = TypeAt(r.ReadInt32()); Pop(); Pop(); W(Op.LDELEM, Slots(t)); PushT(t); break; } case ILOpCode.Ldelema: { var t = TypeAt(r.ReadInt32()); Pop(); Pop(); W(Op.LDELEMA, Slots(t)); PushT(new ByReferenceType(t)); break; } case ILOpCode.Stelem: { var t = TypeAt(r.ReadInt32()); As(t); Pop(); Pop(); Pop(); W(Op.STELEM, Slots(t)); break; }
 				case ILOpCode.Ldelem_ref: { Pop(); var e = Pop(); W(Op.LDELEM, 1); PushT(e.T is ArrayType a ? a.ElementType : c.FindType(KnownTypeCode.Object)); break; } case >= ILOpCode.Ldelem_i1 and <= ILOpCode.Ldelem_r8: { Pop(); Pop(); W(Op.LDELEM, 1); PushT(c.FindType(o switch { ILOpCode.Ldelem_r4 => KnownTypeCode.Single, ILOpCode.Ldelem_r8 => KnownTypeCode.Double, ILOpCode.Ldelem_i8 or ILOpCode.Ldelem_i => KnownTypeCode.Int64, _ => KnownTypeCode.Int32 })); break; }
@@ -354,7 +374,7 @@ partial class Whole
 				case ILOpCode.Unbox_any: { var t = TypeAt(r.ReadInt32()); Pop(); if (!IsValue(t)) W(Op.CAST, CastTo(t)); else if (Name(t).StartsWith("System.Nullable`1")) W(Op.UNBOXN, Slots(t.TypeArguments[0])); else { Made(t); W(Op.CAST, CastTo(t)); W(Op.LDF, 0); X(Slots(t)); } PushT(t); break; } case ILOpCode.Unbox: { var t = TypeAt(r.ReadInt32()); Pop(); Made(t); W(Op.CAST, CastTo(t)); PushT(new ByReferenceType(t)); break; }
 				case ILOpCode.Isinst or ILOpCode.Castclass: { var t = TypeAt(r.ReadInt32()); Pop(); var to = Name(t).StartsWith("System.Nullable`1") ? t.TypeArguments[0] : t; W(o == ILOpCode.Isinst ? Op.ISINST : Op.CAST, CastTo(to)); PushT(IsValue(t) ? c.FindType(KnownTypeCode.Object) : t); break; }
 				case ILOpCode.Ldftn: { var t = Find(module.ResolveMethod(MetadataTokens.EntityHandle(r.ReadInt32()), context).Specialize(sub)) ?? throw new NotKnown("a function that is not known"); W(Op.C32); X(Get(t).Id); PushT(c.FindType(KnownTypeCode.IntPtr)); break; } case ILOpCode.Ldvirtftn: { var t = Find(module.ResolveMethod(MetadataTokens.EntityHandle(r.ReadInt32()), context).Specialize(sub)) ?? throw new NotKnown("a function that is not known"); Pop(); W(Op.LDVF, Asked(t).Id); PushT(c.FindType(KnownTypeCode.IntPtr)); break; }
-				case ILOpCode.Ldtoken: { var token = MetadataTokens.EntityHandle(r.ReadInt32()); var e = token.Kind == HandleKind.FieldDefinition ? module.ResolveEntity(token, context) as IField : null; if (e != null) { lastField = e; W(Op.C32); X(0); } else { var tt = Real(module.ResolveType(token, context)); W(Op.C32); X(Made(tt).Id); ByName(tt); } Push(new E { K = 's', T = c.FindType(KnownTypeCode.Object) }); break; }
+				case ILOpCode.Ldtoken: { var token = MetadataTokens.EntityHandle(r.ReadInt32()); var e = token.Kind == HandleKind.FieldDefinition ? module.ResolveEntity(token, context) as IField : null; if (e != null) { lastField = e; W(Op.C32); X(0); } else if (token.Kind is not (HandleKind.TypeDefinition or HandleKind.TypeReference or HandleKind.TypeSpecification)) { Miss("a method or variable as a value (ldtoken)"); W(Op.C32); X(0); } else { var tt = Real(module.ResolveType(token, context)); W(Op.C32); X(Made(tt).Id); ByName(tt); } Push(new E { K = 's', T = c.FindType(KnownTypeCode.Object) }); break; }
 				case ILOpCode.Endfilter: { Pop(); int n = 0; while (!(handlers[n].Kind == ExceptionRegionKind.Filter && handlers[n].FilterOffset < il && handlers[n].HandlerOffset == r.Offset)) n++; W(Op.FILTER, n); fall = false; break; }
 				default: throw new NotKnown("the step " + o);
 			}
@@ -366,6 +386,8 @@ partial class Whole
 		void Fill(IMethod t) { if (t.Parameters.Count > 0) As(Map(t.Parameters[^1].Type)); }
 		words[body.GetILReader().Length] = code.Count; foreach (var (w, to) in fix) code[w] = tables.Contains(w) ? (uint)words[to] : code[w] & 255 | (uint)words[to] << 8;
 		foreach (var e in handlers) { if (e.Kind == ExceptionRegionKind.Filter) { g.Eh.Add(new[] { 3u, (uint)words[e.TryOffset], (uint)words[e.TryOffset + e.TryLength], (uint)words[e.FilterOffset], (uint)words[e.HandlerOffset] }); continue; } int set = e.Kind == ExceptionRegionKind.Catch ? CastTo(TypeAt(MetadataTokens.GetToken(e.CatchType))) : 0; g.Eh.Add(new[] { e.Kind == ExceptionRegionKind.Catch ? 0u : e.Kind == ExceptionRegionKind.Fault ? 2u : 1u, (uint)words[e.TryOffset], (uint)words[e.TryOffset + e.TryLength], (uint)words[e.HandlerOffset], (uint)set }); }
+		// For whoever looks for a mistake: which step of the program is which of the mod's.
+		if (Environment.GetEnvironmentVariable("TMOD_STEPS") is { } look && g.Key.Split('(')[0].EndsWith(look)) { var q = body.GetILReader(); while (q.RemainingBytes > 0) { int il = q.Offset; var o = ILParser.DecodeOpCode(ref q); int from = q.Offset; ILParser.SkipOperand(ref q, o); int token = q.Offset - from == 4 ? BitConverter.ToInt32(body.GetILBytes(), from) : 0; string name = ""; try { if (token >> 24 is 4 or 6 or 10 or 43) name = module.ResolveEntity(MetadataTokens.EntityHandle(token), context)?.ReflectionName; } catch (Exception) { } Console.Error.WriteLine($"{look} {(words.TryGetValue(il, out int w) ? w : -1)} {o} {name}"); } }
 		g.Locals = at - g.Args; g.Most = most + 8;
 	}
 	IType lostType, stackElem; int arrayCount;

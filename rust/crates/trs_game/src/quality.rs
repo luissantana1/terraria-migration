@@ -249,7 +249,17 @@ fn keeps_wormhole(g: &Game) -> bool {
     }
     true
 }
+/// The same where vanilla's code does not say who uses it: whoever has it among his things.
 #[inline]
+pub fn runs_out(g: &Game, i: Item) -> bool {
+    if on(g).lasting == 0 || !is_potion(&i) {
+        return true;
+    }
+    let all = g.main.player.get();
+    let whose = (0..255).map(|n| all.at(n).get()).find(|p| !p.is_null() && p.active.get() && (0..59).any(|n| p.inventory.get().at(n).get().same(&i)));
+    whose.is_none_or(|p| uses_up(g, p, i))
+}
+/// Whether one of it is taken when this player uses it.
 pub fn uses_up(g: &Game, p: Player, i: Item) -> bool {
     if on(g).lasting == 0 || !is_potion(&i) {
         return true;

@@ -147,6 +147,12 @@ pub const PLACES: [&str; 24] = [
 /// stands. In a world's file it is `like` (`saves`).
 #[derive(Debug)]
 pub struct Tile {
+    /// It needs nothing under it.
+    pub floating: bool,
+    /// One can stand on it, as on a table.
+    pub stand_on: bool,
+    /// So many pictures side by side belong to one style; the styles lie below each other.
+    pub style_frames: i32,
     pub key: String,
     pub like: i32,
     pub title: String,
@@ -1062,7 +1068,8 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
     let name = good_name(&mut t)?;
     let said = |e: String| format!("{name}: {e}");
     let like = text(&mut t, "like")?.ok_or(format!("{name}: no like, the tile of vanilla it behaves like"))?;
-    let like = tile_id::search_id(&like).ok_or(format!("{name}: vanilla has no tile {like:?}"))?;
+    // Or its number.
+    let like = tile_id::search_id(&like).or_else(|| like.parse().ok().filter(|n| (0..VANILLA_TILES).contains(n))).ok_or(format!("{name}: vanilla has no tile {like:?}"))?;
     if NOT_LIKE.contains(&like) {
         return Err(format!("{name}: a mod's tile cannot be like this one"));
     }
@@ -1122,8 +1129,11 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
     }
     let (crystal, sign) = (picture(folder, &format!("{name}_tile_crystal"))?, picture(folder, &format!("{name}_tile_map"))?.map(|p| p.0));
     let drop = text(&mut t, "drop")?;
+    let yes = |t: &mut Table, key: &str| maybe(t, key).map(|v| v.unwrap_or(false)).map_err(|e| format!("{name}: {e}"));
+    let (floating, stand_on) = (yes(&mut t, "floating")?, yes(&mut t, "stand_on")?);
+    let style_frames = t.remove("style_frames").map_or(Ok(1), |v| whole(&v, 1, 100)).map_err(|e| format!("{name}: style_frames {e}"))?;
     nothing_left(&t).map_err(said)?;
-    Ok(Tile { key: format!("{owner}:{name}"), like, title, size: size.transpose()?, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, light_below, glow: picture(folder, &format!("{name}_tile_glow"))?.map(|p| p.0), pylon, crystal, sign, drop, open, ore })
+    Ok(Tile { floating, stand_on, style_frames, key: format!("{owner}:{name}"), like, title, size: size.transpose()?, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, light_below, glow: picture(folder, &format!("{name}_tile_glow"))?.map(|p| p.0), pylon, crystal, sign, drop, open, ore })
 }
 
 /// `[[wall]] name = "ember_wall", like = "Stone", drop = "none"`.

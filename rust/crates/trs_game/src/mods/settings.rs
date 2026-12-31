@@ -363,6 +363,30 @@ pub fn set_list(g: &Game, key: &str, all: &[i32]) -> Result<(), String> {
     }
     Ok(())
 }
+/// A mod's code has changed it: it counts at once, and is saved with `keep`.
+pub fn change(g: &Game, key: &str, v: f64) -> Result<(), String> {
+    let s = g.mods.loaded.settings().find(|s| s.key == key).ok_or(format!("there is no setting {key}"))?;
+    let v = match &s.kind {
+        Kind::List(..) => return Err(format!("{key} is a list")),
+        Kind::Switch => (v != 0.0) as i32 as f64,
+        Kind::Choice(all) => v.clamp(0.0, all.len() as f64 - 1.0).trunc(),
+        Kind::Number { min, max, .. } => v.clamp(*min, *max),
+    };
+    g.mods.settings.values.borrow_mut().insert(key.to_string(), v);
+    Ok(())
+}
+/// What the code of mod `of` has changed goes into the file.
+pub fn keep(g: &Game, of: &str) {
+    let saves = g.save_path();
+    let Some(mods) = folder(saves.0.as_deref().unwrap_or_default()) else { return };
+    let was = values(&g.mods.loaded, &saved(&mods));
+    for s in g.mods.loaded.settings().filter(|s| s.key.split_once(':').is_some_and(|k| k.0 == of) && !matches!(s.kind, Kind::List(..)) && !(s.shared && g.main.net_mode.get() == 1)) {
+        let Some(now) = g.mods.settings.values.borrow().get(&s.key).copied().filter(|v| was.get(&s.key) != Some(v)) else { continue };
+        if let Err(e) = save(&mods, &s.key, (now != s.default).then(|| s.written(now))) {
+            eprintln!("[MODS] the setting {} was not saved: {e}", s.key);
+        }
+    }
+}
 pub fn setting(g: &Game, key: &str) -> Result<f64, String> {
     g.mods.settings.values.borrow().get(key).copied().ok_or(format!("there is no setting {key}"))
 }

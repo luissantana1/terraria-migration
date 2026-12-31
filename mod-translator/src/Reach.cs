@@ -205,7 +205,7 @@ partial class Translation
 		}
 		catch (Unknown e) when (!e.Message.Contains(TooMuch) && Apart(o))
 		{
-			if (needs != null) now.Needs = needs; foreach (var x in o.DescendantsAndSelf()) { if (x is IVariableDeclaratorOperation v) gone.Add(v.Symbol); if (x is IAssignmentOperation a && Root(a.Target) is { } r) gone.Add(r); if (x is IIncrementOrDecrementOperation n && Root(n.Target) is { } r2) gone.Add(r2); if (x is IArgumentOperation { Parameter.RefKind: RefKind.Ref or RefKind.Out } g && Root(g.Value) is { } r3) gone.Add(r3); if (x is IDeclarationPatternOperation { DeclaredSymbol: ILocalSymbol p }) gone.Add(p); }
+			if (needs != null) now.Needs = needs; foreach (var x in o.DescendantsAndSelf()) { if (x is IVariableDeclaratorOperation v) gone.Add(v.Symbol); if (x is IAssignmentOperation a && Root(a.Target) is { } r) gone.Add(r); if (x is IIncrementOrDecrementOperation n && Root(n.Target) is { } r2) gone.Add(r2); if (x is IArgumentOperation { Parameter.RefKind: RefKind.Ref or RefKind.Out } g && Root(g.Value) is { } r3) gone.Add(r3); if (x is IDeclarationPatternOperation { DeclaredSymbol: ILocalSymbol p }) gone.Add(p); if (x is IRecursivePatternOperation { DeclaredSymbol: ILocalSymbol p2 }) gone.Add(p2); }
 			int big = Steps(o); if (InsteadOfVanillas) { lacks[inside] = lacks.GetValueOrDefault(inside) + big; if (lacks[inside] > 25) throw new Unknown(o, TooMuch); } Report.Miss(Where(inside), (big > 8 ? $"a part of it ({big} steps) is left out: " : "a part of it is left out: ") + e.Message); return "";
 		}
 	}

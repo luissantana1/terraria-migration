@@ -1,0 +1,11 @@
+Items: {
+	Desk: {
+		DisplayName: Desk
+		Tooltip: Keeps one thing
+		Content: It was written here
+	}
+}
+Rests: {
+	Short: Short rest
+	Hard: Hard rest
+}

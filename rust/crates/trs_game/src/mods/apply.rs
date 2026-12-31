@@ -79,13 +79,31 @@ pub fn recipes(g: &Game) {
         of.iter().for_each(|r| steps.iter().for_each(|s| change(g, r, s)));
     }
     // Vanilla's come first; those of mods have a name.
-    let mine: Vec<(&str, Ref<recipe_group::Object>)> = c.own_groups.iter().map(|(name, items, fed)| {
+    let mine: Vec<(&str, Ref<recipe_group::Object>)> = c.own_groups.iter().map(|(name, items, [fed, chests], places)| {
         let mut items = items.clone();
         if *fed {
             let i = item::new(g);
             for kind in (1..g.item_id_sets.shimmer_transform_to_item.get().len()).filter(|k| !items.contains(k)).collect::<Vec<_>>() {
                 crate::given::item_set_defaults(g, &i, kind, Default::default());
                 if i.buff_type.get() > 0 && i.type_.get() == kind && g.buff_id_sets.is_well_fed.get().at(i.buff_type.get() as usize).get() {
+                    items.push(kind);
+                }
+            }
+        }
+        if !places.is_empty() {
+            let i = item::new(g);
+            for kind in (1..terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT).filter(|k| !items.contains(k)).collect::<Vec<_>>() {
+                crate::given::item_set_defaults(g, &i, kind, Default::default());
+                if i.type_.get() == kind && places.contains(&i.create_tile.get()) {
+                    items.push(kind);
+                }
+            }
+        }
+        if *chests {
+            let i = item::new(g);
+            for kind in (1..g.item_id_sets.shimmer_transform_to_item.get().len()).filter(|k| !items.contains(k)).collect::<Vec<_>>() {
+                crate::given::item_set_defaults(g, &i, kind, Default::default());
+                if i.type_.get() == kind && i.create_tile.get() >= 0 && g.tile_id_sets.basic_chest.get().at(i.create_tile.get() as usize).get() {
                     items.push(kind);
                 }
             }

@@ -17,6 +17,9 @@ pub mod op {
 }
 const HIGH: u64 = 1 << 63;
 const STACK: usize = 1 << 18;
+/// For looking for a mistake: `TMOD_WATCH=Page::Refresh,Zone cargo build` says each time one of these begins.
+const WATCH: Option<&str> = option_env!("TMOD_WATCH");
+fn watched(all: &[Method], m: usize) -> bool { static W: std::sync::OnceLock<Vec<bool>> = std::sync::OnceLock::new(); W.get_or_init(|| all.iter().map(|a| WATCH.is_some_and(|w| w.split(',').any(|w| a.name.contains(w)))).collect())[m] }
 pub mod flag { pub const VALUE: u32 = 1; pub const ARRAY: u32 = 2; pub const DELEGATE: u32 = 4; pub const WEAK: u32 = 8; }
 
 pub struct Type { pub name: String, pub size: usize, pub flags: u32, refs: Vec<u32>, init: u32, names: Vec<(i64, String)> }
@@ -276,7 +279,7 @@ impl Vm {
     fn begin(&mut self, t: usize) -> Went<()> { if self.begun[t] { return Ok(()) } self.begun[t] = true; let c = self.types[t].init; if c > 0 { self.call(c - 1, &[])?; } Ok(()) }
 
     fn run(&mut self, m: usize) -> Went<()> {
-        if self.deep > 500 { return Err(self.throw("it calls itself without end")) }
+        if self.deep > 500 { let w = format!("it calls itself without end: {}", self.methods[m].name); return Err(self.throw(&w)) }
         self.deep += 1;
         let r = if let Some(Some(f)) = self.real.get(m) { let at = self.sp - self.methods[m].args; f(self, at); self.pending().map_or(Ok(()), Err) } else { self.go(m) }; self.deep -= 1; r
     }
@@ -287,7 +290,7 @@ impl Vm {
         enum Open { To(u32), Thrown(u64) }
         let mut frames: Vec<Frame> = Vec::with_capacity(16); let mut m = first; let mut pc = 0usize; let mut code: *const u32; let mut base; let mut floor; let mut open: Vec<Open> = Vec::new(); let mut caught = 0u64; let mut past: Option<(u32, usize)> = None;
         let mut sp = self.sp;
-        macro_rules! enter { ($m:expr) => {{ m = $m; let t = &self.methods[m]; code = t.code.as_ptr(); base = sp - t.args; floor = base + t.args + t.locals; let most = floor + t.most + 8; if most > STACK || frames.len() > 4000 { return Err(self.throw("it calls itself without end")) } none(&mut self.stack[base + t.args..floor]); sp = floor; pc = 0; }}; }
+        macro_rules! enter { ($m:expr) => {{ m = $m; let t = &self.methods[m]; code = t.code.as_ptr(); base = sp - t.args; floor = base + t.args + t.locals; let most = floor + t.most + 8; if most > STACK || frames.len() > 4000 { let mut w = format!("it calls itself without end ({} deep, {} calls, {most} of the stack): {}", self.deep, frames.len(), self.methods[m].name); for f in frames.iter().rev().take(12) { w.push_str(" < "); w.push_str(&self.methods[f.m].name); } return Err(self.throw(&w)) } none(&mut self.stack[base + t.args..floor]); sp = floor; pc = 0; if WATCH.is_some() { let n = &self.methods[m].name; if watched(&self.methods, m) { crate::whole_game::seen(&format!("{}{n} {:?}", " ".repeat(frames.len().min(40)), &self.stack[base..base + self.methods[m].args])) } } }}; }
         // The top of the stack is `sp` here; `self.sp` is told before anything else runs.
         let st = self.stack.as_mut_ptr(); enter!(m);
         'steps: loop {
@@ -295,7 +298,7 @@ impl Vm {
             #[cfg(feature = "profile")]
             if self.steps(m) { let mut w = self.methods[m].name.clone(); for f in frames.iter().rev() { w.push_str(" < "); w.push_str(&self.methods[f.m].name); } return Err(self.throw(&format!("it takes too long: {w}"))) }
             let went: Went<()> = 'step: {
-                macro_rules! fail { ($($t:tt)*) => {{ let w = format!($($t)*); break 'step Err(self.throw(&w)) }}; }
+                macro_rules! fail { ($($t:tt)*) => {{ let w = format!("{} at {pc}", format!($($t)*)); if WATCH.is_some() { crate::whole_game::seen(&format!("!! {}: {w}", self.methods[m].name)) } break 'step Err(self.throw(&w)) }}; }
                 // The stack never moves, and `enter!` has looked whether the method has room on it.
                 macro_rules! pop { () => {{ sp -= 1; unsafe { *st.add(sp) } }}; }
                 macro_rules! push { ($v:expr) => {{ let v_ = $v; unsafe { *st.add(sp) = v_ }; sp += 1; }}; }
@@ -413,7 +416,7 @@ impl Vm {
             loop {
                 let (at, after) = past.take().unwrap_or((pc as u32 - 1, 0)); if self.trace.len() < 600 { let n = self.methods[m].name.clone(); self.trace.push_str(if self.trace.is_empty() { "in " } else { " < " }); self.trace.push_str(&n); }
                 let ty = self.type_of(t) as usize; let found = self.methods[m].eh.iter().skip(after).find(|c| at >= c.from && at < c.to && (c.kind != 0 || self.casts[c.set as usize][ty / 64] >> (ty % 64) & 1 == 1)).map(|c| (c.kind, c.at));
-                if let Some((kind, to)) = found { sp = floor; pc = to as usize; if kind == 0 || kind == 3 { self.stack[sp] = t; sp += 1; self.caught = std::mem::take(&mut self.trace); } else { open.push(Open::Thrown(t)); } break }
+                if let Some((kind, to)) = found { sp = floor; pc = to as usize; if kind == 0 || kind == 3 { self.stack[sp] = t; sp += 1; self.caught = std::mem::take(&mut self.trace); if WATCH.is_some() { crate::whole_game::seen(&format!("!! caught {}", self.caught)) } } else { open.push(Open::Thrown(t)); } break }
                 let Some(f) = frames.pop() else { return Err(Thrown(t)) }; m = f.m; code = self.methods[m].code.as_ptr(); pc = f.pc; base = f.base; floor = f.floor; open = f.open;
             }
         }
@@ -434,6 +437,6 @@ impl Vm {
     fn next_finally(m: &Method, at: u32, to: u32) -> Option<u32> { m.eh.iter().find(|c| c.kind == 1 && at >= c.from && at < c.to && !(to >= c.from && to < c.to)).map(|c| c.at) }
     fn pending(&mut self) -> Option<Thrown> { if self.waits == 0 { None } else { Some(Thrown(std::mem::take(&mut self.waits))) } }
     /// From within a native.
-    pub fn fails(&mut self, why: &str) -> u64 { let t = self.throw(why); self.waits = t.0; 0 }
+    pub fn fails(&mut self, why: &str) -> u64 { if WATCH.is_some() { crate::whole_game::seen(&format!("!! {why}")) } let t = self.throw(why); self.waits = t.0; 0 }
     pub fn fails_with(&mut self, t: Thrown) -> u64 { self.waits = t.0; 0 }
 }

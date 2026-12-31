@@ -11,7 +11,7 @@ partial class Translation
 	readonly List<string> starts = new(), enters = new(), awakes = new();
 	readonly List<string> world = new(), everywhere = new(), draws = new(), loads = new();
 	delegate string Hooking(INamedTypeSymbol t, string name, Func<IMethodSymbol, bool> which = null);
-	static readonly string[] Awake = { "Load", "OnModLoad", "SetStaticDefaults", "PostSetupContent", "PostAddRecipes" }, Silent = { "Unload", "OnModUnload", "PreSaveAndQuit", "OnWorldUnload", "AddRecipes" };
+	static readonly string[] Awake = { "Register", "Load", "OnModLoad", "ResizeArrays", "SetStaticDefaults", "PostSetupContent", "PostAddRecipes" }, Silent = { "Unload", "OnModUnload", "PreSaveAndQuit", "OnWorldUnload", "AddRecipes" };
 	static readonly string[] WorldTicks = { "PreUpdateWorld", "PostUpdateWorld", "PreUpdateInvasions", "PostUpdateInvasions" };
 	static readonly string[] AllTicks = { "PreUpdateEntities", "PreUpdatePlayers", "PostUpdatePlayers", "PreUpdateNPCs", "PostUpdateNPCs", "PreUpdateProjectiles", "PostUpdateProjectiles", "PreUpdateItems", "PostUpdateItems", "PreUpdateTime", "PostUpdateTime", "PostUpdateEverything" };
 
@@ -24,7 +24,7 @@ partial class Translation
 		{
 			string k = Kind(t); string H(string name, Func<IMethodSymbol, bool> which = null) => hook(t, name, which); foreach (string a in Awake) if ((a != "SetStaticDefaults" || k is not ("ModTile" or "ModWall")) && H(a) is { } w)
 				// Of a class with one for each NPC or projectile there is none yet: only what does not ask for its own.
-				if (Own(t, a) is var am && Me(am) is not { } one) awakes.Add(w + "();"); else if (Body(am).Descendants().Any(o => o is IInstanceReferenceOperation)) Report.Miss(t.Name + "." + a, "it asks for its own NPC or projectile before there is one"); else awakes.Add($"{w}({one}(0));");
+				if (Own(t, a) is var am && Me(am) == "Sole") awakes.Add($"{w}({OneOf(t, null)});"); else if (Me(am) is not { } one) awakes.Add(w + "();"); else if (Body(am).Descendants().Any(o => o is IInstanceReferenceOperation)) Report.Miss(t.Name + "." + a, "it asks for its own NPC or projectile before there is one"); else awakes.Add($"{w}({one}(0));");
 			 foreach (string s in Silent) used.Add(t.Name + "." + s);
 			// Only those a global class is for.
 			string For(string what, string line) => H("AppliesToEntity") is { } f ? $"if {f}({(PerEntity(t) ? what + ", " : "")}{what}, true) {{ {line} }}" : line;
@@ -35,7 +35,7 @@ partial class Translation
 					foreach (string h in WorldTicks) if (H(h) is { } w) world.Add(w + "();"); foreach (string h in AllTicks) if (H(h) is { } w) everywhere.Add(w + "();"); foreach (string h in new[] { "ClearWorld", "OnWorldLoad", "PostWorldLoad" }) if (H(h) is { } w) loads.Add(w + "();");
 					if (Own(t, "ModifyInterfaceLayers") is { IsOverride: true } layers) Layers(t, layers, used);
 					if (H("ResetNearbyTileEffects") is { } none) around[0].Add(none + "();"); if (H("TileCountsAvailable") is { } counted1) around[1].Add($"{counted1}(List::of((0..4096).map(tiles_around).collect()));");
-					foreach (string h in new[] { "UpdateUI", "PostUpdateInput" }) if (H(h) is { } w) draws.Add(w + (h == "UpdateUI" ? "(The);" : "();")); if (H("PostWorldGen") is { } gen) madeLast.Add(gen + "();");
+					foreach (string h in new[] { "UpdateUI", "PostUpdateInput" }) if (H(h) is { } w) draws.Add(w + (h == "UpdateUI" ? "(The);" : "();")); if (H("PostDrawTiles") is { } over) draws.Add($"in_place(place::WORLD, || {{ {over}(); }});"); if (H("PostWorldGen") is { } gen) madeLast.Add(gen + "();");
 					foreach (string h in new[] { "ModifyWorldGenTasks", "ModifyHardmodeTasks" }) if (Own(t, h) is { IsOverride: true } tasks) Passes(t, tasks, h == "ModifyWorldGenTasks" ? making.Add : hard.Add, used); break;
 				case "ModCommand":
 					if (H("Action") is { } act)
@@ -46,7 +46,13 @@ partial class Translation
 					break;
 				case "ModTile":
 				{
-					string n = "tile_" + Names[t]; if (Gone.Contains("tile:" + Names[t])) break; if (H("RightClick") is { } rc) Part($"{n}_use(_p: i32, x: i32, y: i32) -> i32", "", $"{rc}(x, y) as i32", " "); if (H("KillMultiTile") is { } km) Part($"{n}_break(x: i32, y: i32)", $"{km}(x, y, 0, 0);");
+					string n = "tile_" + Names[t]; if (Gone.Contains("tile:" + Names[t])) break;
+					string woken = ""; if (WithThing(t, out int thing))
+					{
+						var needs1 = now = new Made(); try { string wake = Waking(null); if (!Good(needs1)) throw new Unknown(null, "it needs something that could not be translated"); foreach (string f1 in new[] { $"{n}_placed(x: i32, y: i32, _kind: i32, _style: i32, _way: i32, _other: i32)", $"{n}_near(x: i32, y: i32, seen: i32)" }) Part(f1, $"{wake}({thing}, x, y);"); woken = $"{wake}({thing}, x, y);\n"; }
+						catch (Unknown e) { Report.Miss(t.Name, "what stands at it: " + e.Message); } finally { now = null; }
+					}
+					if (H("RightClick") is { } rc) Part($"{n}_use(_p: i32, x: i32, y: i32) -> i32", "", $"{woken}{rc}(x, y) as i32", " "); if (H("KillMultiTile") is { } km) Part($"{n}_break(x: i32, y: i32)", $"{km}(x, y, 0, 0);");
 					if (H("KillTile") is { } kt) Part($"{n}_struck(x: i32, y: i32, how_: i32) -> i32", $"{kt}(x, y, &mut fail, &mut effect, &mut none);", "let (mut fail, mut effect, mut none) = (how_ & 1 != 0, how_ & 2 != 0, how_ & 4 != 0);\n", "how(fail, effect, none)");
 					if (H("HitWire") is { } hw) Part($"{n}_wire(x: i32, y: i32)", $"{hw}(x, y);"); if (H("CanExplode") is { } ce) Part($"{n}_explodes(x: i32, y: i32) -> i32", "", $"{ce}(x, y) as i32", " "); if (H("RandomUpdate") is { } ru) Part($"{n}_tick(x: i32, y: i32)", $"{ru}(x, y);"); if (H("NearbyEffects", q => q.Parameters.Length == 3) is { } ne) Part($"{n}_near(x: i32, y: i32, seen: i32)", $"{ne}(x, y, seen != 0);"); break;
 				}
@@ -60,7 +66,7 @@ partial class Translation
 				case "GlobalItem":
 				{
 					const string held = "Player(p).held()";
-					if (H("CanUseItem") is { } can) Part("item_all_can_use(p: i32) -> i32", For(held, $"if !{can}({held}, Player(p)) {{ return 0; }}"), "", "1"); if (H("UseItem") is { } use) Part("item_all_use(p: i32)", For(held, $"{use}({held}, Player(p));")); if (H("HoldItem") is { } hold) Part("item_all_hold(p: i32)", For(held, $"{hold}({held}, Player(p));"));
+					if (H("CanUseItem") is { } can) Part("item_all_can_use(p: i32) -> i32", For(held, $"if !{can}({held}, Player(p)) {{ return 0; }}"), "", "1"); if (H("UseItem") is { } use) Part("item_all_use(p: i32)", For(held, $"used(Player(p), {use}({held}, Player(p)));")); if (H("HoldItem") is { } hold) Part("item_all_hold(p: i32)", For(held, $"{hold}({held}, Player(p));"));
 					if (H("Shoot") is { } shoot) Part("item_all_shoot(p: i32, x: f32, y: f32, sx: f32, sy: f32, kind: i32, damage: i32, knock_back: f32) -> i32", For(held, $"if !{shoot}({held}, Player(p), V2(x, y), V2(sx, sy), kind, damage, knock_back) {{ go = 0; }}"), "let mut go = 1;\n", "go");
 					if (H("OnHitNPC") is { } hit) Part("item_all_hit_npc(p: i32, n: i32, damage: i32, knock_back: f32, crit: i32)", For(held, $"{hit}({held}, Player(p), Npc(n), Hit {{ damage, knock_back, crit: crit != 0, direction: Player(p).whole(player::DIRECTION), pvp: false, ..Default::default() }}, damage);"));
 					if (H("Update") is { } up) { Part("item_all_tick(i: i32)", For("Item(i)", $"{up}(Item(i), &mut 0.1, &mut 7.0);")); Report.Note(t.Name + ".Update", "how fast an item falls stays vanilla's"); }

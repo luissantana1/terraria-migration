@@ -20290,7 +20290,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         num9 += 1;
                     }
                 }
-                if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
+                if ((item.stack.get() > 0i32) && crate::mods::runs_out(g, item.clone())) {
                     item.stack.set(item.stack.get() - 1);
                 }
             }
@@ -20391,7 +20391,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         num12 += 1;
                     }
                 }
-                if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
+                if ((item.stack.get() > 0i32) && crate::mods::runs_out(g, item.clone())) {
                     item.stack.set(item.stack.get() - 1);
                 }
             }
@@ -20405,7 +20405,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 } else if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
                     net_message::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
-                if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
+                if ((item.stack.get() > 0i32) && crate::mods::runs_out(g, item.clone())) {
                     item.stack.set(item.stack.get() - 1);
                 }
             }
@@ -20429,7 +20429,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
-                if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
+                if ((item.stack.get() > 0i32) && crate::mods::runs_out(g, item.clone())) {
                     item.stack.set(item.stack.get() - 1);
                 }
             } else {
@@ -20526,7 +20526,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     flag7 = flag8.expect("InvalidOperationException");
                 }
                 if flag7 {
-                    if ((item.stack.get() > 0i32) && crate::mods::uses_up(g, this.clone(), item.clone())) {
+                    if ((item.stack.get() > 0i32) && crate::mods::runs_out(g, item.clone())) {
                         item.stack.set(item.stack.get() - 1);
                     }
                     if (item.stack.get() <= 0i32) {
@@ -40493,6 +40493,16 @@ pub fn place_thing_tiles_place_it<'a>(
                 data.alternate,
                 data,
             );
+            crate::mods::placed(
+                g,
+                this.clone(),
+                g.player.tile_target_x.get(),
+                g.player.tile_target_y.get(),
+                tile_to_create,
+                style,
+                this.direction.get(),
+                data.alternate,
+            );
             if (((g.main.net_mode.get() == 1i32) && !unsafe { g.main.tile_container.r() }.at((tile_to_create) as usize).get()) && (tile_to_create != 423i32)) {
                 net_message::send_object_placement(
                     g,
@@ -41048,6 +41058,20 @@ pub fn place_thing_tiles_try_placing<'a>(
             false,
             forced_random,
         );
+        if (can_place
+            && !crate::mods::may_place(
+                g,
+                this.clone(),
+                g.player.tile_target_x.get(),
+                g.player.tile_target_y.get(),
+                tile_to_create,
+                place_style,
+                this.direction.get(),
+                data.alternate,
+            ))
+        {
+            can_place = false;
+        }
         player::place_thing_tiles_block_placement_if_over_players(g, &mut can_place, &mut data);
         player::place_thing_tiles_block_placement_for_repeated_pigronatas(g, &mut can_place, &mut data);
         player::place_thing_tiles_block_placement_for_repeated_pumpkins(g, &mut can_place, &mut data);

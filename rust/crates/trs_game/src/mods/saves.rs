@@ -233,6 +233,10 @@ fn put_npc(g: &Game, k: Kept) -> Option<Kept> {
             g.mods.tiles.ores.borrow_mut().insert(k.item);
             return None;
         }
+        "text" => {
+            g.mods.gear.of_world.borrow_mut().insert(k.item, k.word);
+            return None;
+        }
         "new" => {
             g.mods.tiles.fresh.set(true);
             return None;
@@ -306,10 +310,15 @@ pub fn player_without<R>(g: &Game, file: &Path, p: &Ref<player::Object>, write: 
 }
 /// The same for the world.
 pub fn world_without<R>(g: &Game, write: impl FnOnce() -> R) -> (Option<String>, R) {
+    // The code of mods says what it keeps, if somebody plays here.
+    if !g.mods.entered.borrow().is_null() {
+        g.mods.each_world(|m| m.world_save(g));
+    }
     let (mut kept, (npcs, (tiles, r))) = without(g, |f| of_world(g, f), || without_npcs(g, || super::tiles::without_tiles(g, write)));
     kept.extend(npcs);
     let ores = g.mods.tiles.ores.borrow().iter().map(|k| ("ore".to_string(), k.clone(), 1)).collect::<Vec<_>>();
     kept.extend(tiles.into_iter().chain(ores).map(|(at, item, stack)| Kept { at, item, stack, prefix: 0, favorite: false, word: String::new() }));
+    kept.extend(g.mods.gear.of_world.borrow().iter().map(|(k, v)| Kept { at: "text".into(), item: k.clone(), stack: 1, prefix: 0, favorite: false, word: v.clone() }));
     kept.extend(g.mods.waiting.borrow().world.clone());
     (to_text(kept), r)
 }
@@ -496,6 +505,7 @@ pub fn world_loaded(g: &Game, file: &Path) {
     g.mods.marks_changed.update(|n| n.wrapping_add(1));
     g.mods.marks.borrow_mut().clear();
     g.mods.tiles.ores.borrow_mut().clear();
+    g.mods.gear.of_world.borrow_mut().clear();
     g.mods.tiles.fresh.set(false);
     let rest = put(g, read(file), |f| of_world(g, f)).into_iter().filter_map(|k| put_npc(g, k)).collect();
     g.mods.waiting.borrow_mut().world = rest;

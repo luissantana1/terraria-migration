@@ -118,6 +118,21 @@ pub fn wall_drop(g: &Game, t: TileRef) -> i32 {
     if own < VANILLA_WALLS { 0 } else { left(g, What::Wall, own) }
 }
 
+/// Which style of its kind stands there (`TileObjectData.GetTileStyle`).
+fn style_of(g: &Game, d: &Ref<tile_object_data::Object>, t: TileRef) -> i32 {
+    use tile_object_data as data;
+    let (x, y) = (t.frame_x.get() as i32 / data::get_coordinate_full_width(g, d).max(1), t.frame_y.get() as i32 / data::get_coordinate_full_height(g, d).max(1));
+    let (wrap, each) = (data::get_style_wrap_limit(g, d), data::get_style_multiplier(g, d).max(1));
+    if wrap == 0 || !data::get_style_horizontal(g, d) { 0 } else { (x + y * wrap) / each }
+}
+/// The item that puts this style of the tile, or the one that puts the first.
+fn item_of(g: &Game, kind: i32, style: i32) -> i32 {
+    let l = &g.mods.loaded;
+    let puts = |id: i32| g.content_samples.items_by_type.get().get(&id);
+    let own = (style > 0).then(|| l.items().map(|i| i.0).find(|id| { let i = puts(*id); !i.is_null() && i.create_tile.get() == kind && i.place_style.get() == style })).flatten();
+    own.unwrap_or_else(|| left(g, What::Tile, kind))
+}
+
 fn say_broken(g: &Game, x: i32, y: i32, kind: i32) {
     g.mods.who(Of::Tile, kind).iter().for_each(|m| m.tile_break(g, x, y));
 }
@@ -137,6 +152,25 @@ pub fn hit_tile(g: &Game, x: i32, y: i32, fail: bool, effect_only: bool, no_item
         return how;
     }
     g.mods.who(Of::Tile, g.grid.at(x, y).type_.get() as i32).iter().fold(how, |how, m| m.tile_hit(g, x, y, how))
+}
+/// Whether the player's object may stand there, and that he has put it.
+#[inline]
+pub fn may_place(g: &Game, _p: Player, x: i32, y: i32, kind: i32, style: i32, way: i32, other: i32) -> bool {
+    g.mods.hooks.get().is_none() || g.mods.who(Of::Tile, kind).iter().all(|m| m.tile_may(g, x, y, [kind, style, way, other]))
+}
+#[inline]
+pub fn placed(g: &Game, _p: Player, x: i32, y: i32, kind: i32, style: i32, way: i32, other: i32) {
+    if g.mods.hooks.get().is_some() {
+        g.mods.who(Of::Tile, kind).iter().for_each(|m| m.tile_placed(g, x, y, [kind, style, way, other]));
+    }
+}
+#[inline]
+pub fn shift_click(g: &Game, _inv: Arr<Ref<item::Object>>, context: i32, slot: i32) -> bool {
+    if g.mods.hooks.get().is_none() {
+        return false;
+    }
+    let p = g.main.player.get().at(g.main.my_player.get() as usize).get();
+    g.mods.who(Of::Player, 0).iter().any(|m| m.shift_click(g, &p, context, slot))
 }
 /// Tells the mods that ask for it which tiles are around the one who plays here: on his screen, and as far as vanilla looks for biomes (85 and 62 tiles).
 pub fn near(g: &Game, p: &Player) {
@@ -170,6 +204,10 @@ pub fn frame_tile(g: &Game, x: i32, y: i32, kind: i32) -> bool {
     if g.mods.loaded.tile(kind).is_none() {
         return false;
     }
+    // One that hangs in the air and that its mod lays out itself falls only when it is broken.
+    if !g.world_gen.is_generating_or_loading_world.get() && size(g, kind) == (1, 1) && g.mods.who(Of::Tile, kind).iter().fold(false, |done, m| m.tile_laid(g, x, y) || done) {
+        return true;
+    }
     let (w, d) = (&g.world_gen, object(g, kind));
     if d.is_null() || w.destroy_object.get() || w.is_generating_or_loading_world.get() {
         return true;
@@ -180,6 +218,7 @@ pub fn frame_tile(g: &Game, x: i32, y: i32, kind: i32) -> bool {
         return true;
     }
     let there = |p: &(i32, i32)| Some(g.grid.at(p.0, p.1)).filter(|t| active(*t) && t.type_.get() as i32 == kind);
+    let style = parts.iter().find_map(|p| there(p)).map_or(0, |t| style_of(g, &d, t));
     if parts.iter().any(|p| there(p).is_none()) || !stands(g, kind, &d, (left, top), &parts) && super::objects::may_go(g, kind, (left, top)) {
         w.destroy_object.set(true);
         for p in &parts {
@@ -189,7 +228,7 @@ pub fn frame_tile(g: &Game, x: i32, y: i32, kind: i32) -> bool {
         }
         w.destroy_object.set(false);
         super::objects::forget(g, kind, (left, top));
-        fall(g, kind, (left, top), (wide, high));
+        fall(g, kind, style, (left, top), (wide, high));
         for i in left - 1..=left + wide {
             for j in top - 1..=top + high {
                 world_gen::tile_frame(g, i, j, false, false);
@@ -230,12 +269,12 @@ fn stands(g: &Game, kind: i32, d: &Ref<tile_object_data::Object>, (left, top): (
 }
 
 /// An object is gone: what it leaves.
-fn fall(g: &Game, kind: i32, (x, y): (i32, i32), (wide, high): (i32, i32)) {
+fn fall(g: &Game, kind: i32, style: i32, (x, y): (i32, i32), (wide, high): (i32, i32)) {
     // A single one has left its item by itself.
     if (wide, high) == (1, 1) {
         return;
     }
-    let item = left(g, What::Tile, kind);
+    let item = item_of(g, kind, style);
     if item > 0 {
         let of = entity_source_wiring::new(g, x, y);
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(g, of, x * 16, y * 16, wide * 16, high * 16, item, 1, false, 0, 0, None, Default::default());
@@ -308,6 +347,27 @@ pub fn lists(g: &Game) {
         data.set(id, if t.pylon.is_some() { super::pylons::plan(g, data.get(t.like)) } else { data.get(t.like) });
         if let Some(size) = t.size.filter(|_| !data.get(id).is_null()) {
             data.set(id, of_size(g, data.get(id), size, t.image.as_ref().map_or(0, |i| i.1 .1)));
+        }
+        if (t.floating || t.style_frames > 1) && !data.get(id).is_null() {
+            let of = data.get(id);
+            let was = g.tile_object_data.read_only_data.get();
+            // Never on the plan it shares with vanilla's.
+            let o = if t.size.is_some() { of } else { of_size(g, of.clone(), (tile_object_data::get_width(g, &of), tile_object_data::get_height(g, &of)), t.image.as_ref().map_or(0, |i| i.1 .1)) };
+            g.tile_object_data.read_only_data.set(false);
+            if t.floating {
+                tile_object_data::set_anchor_bottom(g, &o, Default::default());
+            }
+            if t.style_frames > 1 {
+                tile_object_data::set_style_horizontal(g, &o, true);
+                tile_object_data::set_style_multiplier(g, &o, t.style_frames);
+                tile_object_data::set_style_wrap_limit(g, &o, t.style_frames);
+            }
+            tile_object_data::calculate(g, &o);
+            g.tile_object_data.read_only_data.set(was);
+            data.set(id, o);
+        }
+        if t.stand_on {
+            g.main.tile_solid_top.get().at(id as usize).set(true);
         }
         if g.main.tile_frame_important.get().at(id as usize).get() && data.get(id).is_null() {
             g.mods.notes.borrow_mut().push(format!("{}: vanilla has no plan of what it is like: every tile of it stands alone", t.key));

@@ -1,0 +1,42 @@
+# Magic Storage, translated: a heart and a unit are put, the window opened, wood stored by a click, torches by shift and a click, and the search written into.
+# Needs Magic Storage and SerousCommonLib in TRS_CAPTURE_MODS; 6234 and 6236 are its heart and unit when no other mod has items. The first click only waits for the arena.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 400 400 200 200
+101 give 0 6234 1
+102 give 1 6236 5
+103 give 4 9 77
+110 aim 56 -4
+114 mouse left down
+118 mouse left up
+300 mouse left down
+304 mouse left up
+330 key 2 down
+342 key 2 up
+350 aim 88 -4
+356 mouse left down
+362 mouse left up
+390 grab placed
+396 aim 58 -10
+410 mouse right down
+414 mouse right up
+470 grab open
+480 move 250 50
+500 mouse left down
+504 mouse left up
+520 move 330 570
+530 mouse left down
+534 mouse left up
+560 move 200 50
+570 key shift down
+580 mouse left down
+584 mouse left up
+600 key shift up
+640 grab stored
+650 move 430 428
+660 mouse left down
+664 mouse left up
+690 text to
+720 grab searched

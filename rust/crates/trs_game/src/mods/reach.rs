@@ -720,13 +720,13 @@ pub fn drop_item(g: &Game, x: f32, y: f32, kind: i32, stack: i32) -> Result<i32,
 
 // ---- 14c-3a
 
-fn tile_at(g: &Game, x: i32, y: i32) -> Option<trs_worldgen::tile::TileRef<'_>> {
+pub(super) fn tile_at(g: &Game, x: i32, y: i32) -> Option<trs_worldgen::tile::TileRef<'_>> {
     let inside = x >= 0 && y >= 0 && x < g.main.max_tiles_x.get() && y < g.main.max_tiles_y.get();
     inside.then(|| g.grid.at(x, y)).filter(|t| !t.is_null())
 }
 /// Its number, or -1.
 pub fn tile(g: &Game, x: i32, y: i32) -> i32 {
-    tile_at(g, x, y).filter(|t| tile::active(g, *t)).map_or(-1, |t| t.type_.get() as i32)
+    tile_at(g, x, y).filter(|t| tile::active(g, *t)).map_or(-1, |_| super::objects::own_kind(g, x, y))
 }
 pub fn wall(g: &Game, x: i32, y: i32) -> i32 {
     tile_at(g, x, y).map_or(0, |t| t.wall.get() as i32)
@@ -921,12 +921,22 @@ pub fn message(g: &Game, text: &str, red: i32, green: i32, blue: i32) {
 
 /// From here on the items of the banks: 4,000 numbers for each player, 1,000 for each bank.
 const BANKS: i32 = 100_000;
+/// The one at the pointer, and from there on those that lie nowhere (`facts("loose", 0)` makes one).
+const POINTER: i32 = 1_999_999;
+const LOOSE: i32 = 2_000_000;
 /// The numbers of `numbers::item`.
 fn an_item(g: &Game, slot: i32) -> Result<(Ref<item::Object>, Option<Ref<world_item::Object>>), String> {
     let none = || format!("there is no item {slot}");
     if (0..400).contains(&slot) {
         let w = g.main.item.get().at(slot as usize).get();
         return Ok((w.inner.get(), Some(w)));
+    }
+    if slot == POINTER {
+        let i = g.main.mouse_item.get();
+        return if i.is_null() { Err(none()) } else { Ok((i, None)) };
+    }
+    if slot >= LOOSE {
+        return g.mods.loose.borrow().get((slot - LOOSE) as usize).map(|i| (i.clone(), None)).ok_or_else(none);
     }
     // The piggy bank, the safe, the forge and the vault of a player.
     if slot >= BANKS {
@@ -943,6 +953,52 @@ fn an_item(g: &Game, slot: i32) -> Result<(Ref<item::Object>, Option<Ref<world_i
         _ => return Err(none()),
     };
     if i.is_null() { Err(none()) } else { Ok((i, None)) }
+}
+/// The item itself, wherever it lies.
+pub fn item_at(g: &Game, slot: i32) -> Result<Ref<item::Object>, String> {
+    an_item(g, slot).map(|i| i.0)
+}
+/// The number of a new item that lies nowhere.
+pub fn loose_item(g: &Game) -> i32 {
+    let mut all = g.mods.loose.borrow_mut();
+    all.push(item::new(g));
+    LOOSE + all.len() as i32 - 1
+}
+/// This item is there now. What lies in the world stays what it is; what a player has only changes where one plays alone.
+pub fn put_item(g: &Game, slot: i32, i: Ref<item::Object>) -> Result<(), String> {
+    if slot >= LOOSE {
+        return g.mods.loose.borrow_mut().get_mut((slot - LOOSE) as usize).map(|to| *to = i).ok_or(format!("there is no item {slot}"));
+    }
+    if slot < 1000 {
+        return Err(format!("the item {slot} lies in the world"));
+    }
+    if g.main.net_mode.get() != 0 {
+        return Ok(());
+    }
+    if slot == POINTER {
+        g.main.mouse_item.set(i.clone());
+        let p = a_player(g, g.main.my_player.get())?;
+        if player::get_selected_item(g, &p) == 58 {
+            p.inventory.get().at(58).set(i);
+        }
+        return Ok(());
+    }
+    if slot >= BANKS {
+        let (at, place) = ((slot - BANKS) / 1000, (slot - BANKS) % 1000);
+        let p = a_player(g, at / 4)?;
+        let bank = [&p.bank, &p.bank2, &p.bank3, &p.bank4][at as usize % 4].get().item.get();
+        if place < bank.len() {
+            bank.at(place as usize).set(i);
+        }
+        return Ok(());
+    }
+    let p = a_player(g, (slot - 1000).div_euclid(100))?;
+    match (slot - 1000).rem_euclid(100) {
+        n @ 0..=58 => p.inventory.get().at(n as usize).set(i),
+        n @ 60..=79 => p.armor.get().at(n as usize - 60).set(i),
+        _ => return Err(format!("there is no item {slot}")),
+    }
+    Ok(())
 }
 fn item_value(g: &Game, slot: i32, field: i32, new: Option<f64>) -> Result<f64, String> {
     use numbers::item as n;
@@ -1029,7 +1085,7 @@ fn tile_value(g: &Game, x: i32, y: i32, field: i32, new: Option<f64>) -> Result<
     }
     Ok(match field {
         n::HAS => tile::active(g, t) as i32,
-        n::KIND => t.type_.get() as i32,
+        n::KIND => super::objects::own_kind(g, x, y),
         n::WALL => t.wall.get() as i32,
         n::SLOPE => tile::slope(g, t) as i32,
         n::HALF => tile::half_brick(g, t) as i32,
