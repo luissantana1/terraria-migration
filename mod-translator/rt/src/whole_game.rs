@@ -60,6 +60,14 @@ fn slots_into(v: &mut Vm, on: u64, at: usize, of: i32, value: u64) {
 fn as_object(v: &mut Vm, of: i32, x: u64) -> u64 { if of < 0 || !v.shapes.get(&(of as u32)).is_some_and(|s| matches!(s.kind, 2 | 3 | 4 | 5 | 9)) { return x } let o = v.new_of(of as u32); v.slots_mut(o)[0] = x; o }
 fn made_again(v: &mut Vm, ty: u32) -> u64 { let Some(n) = v.makes.iter().position(|m| m.ty == ty) else { return v.fails("this kind cannot be made again") }; match v.make_loose(n) { Ok(o) => o, Err(e) => v.fails_with(e) } }
 
+fn value_at(what: i32, slot: i32, n: i32) -> f32 { match what { what::NPC => Npc(slot).get(n), what::PLAYER => Player(slot).get(n), what::PROJECTILE => Projectile(slot).get(n), what::DUST => Dust(slot).get(n), what::ITEM => Item(slot).get(n), _ => of_world(n) } }
+thread_local! { static NAMED: RefCell<Vec<[i32; 6]>> = const { RefCell::new(Vec::new()) }; }
+/// The number of a value the kit says by its name. A text that stands in the program is looked for once.
+fn named(v: &mut Vm, what: i32, name: u64) -> Option<i32> {
+    let at = Vm::number(name); let once = v.stands(name) && (0..6).contains(&what); if once { let n = NAMED.with_borrow(|a| a.get(at).map_or(-1, |x| x[what as usize])); if n >= 0 { return Some(n) } }
+    let n = v.text(name); let Some(x) = field(what, &n) else { v.fails(&format!("the port has no value {n}")); return None };
+    if once { NAMED.with_borrow_mut(|a| { if a.len() <= at { a.resize(at + 1, [-1; 6]) } a[at][what as usize] = x; }) } Some(x)
+}
 fn field(what: i32, name: &str) -> Option<i32> { let all = match what { what::NPC => NPC, what::PLAYER => PLAYER, what::WORLD => WORLD, what::ITEM => ITEM, what::PROJECTILE => PROJECTILE, what::DUST => DUST, _ => return None }; all.iter().find(|x| x.0 == name).map(|x| x.1) }
 macro_rules! named { ($n:ident $m:ident: $($f:ident)*) => { const $n: &[(&str, i32)] = &[$((stringify!($f), $m::$f)),*]; }; }
 named! { PROJECTILE projectile: X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE KIND DIRECTION OWNER AI_STYLE DAMAGE FRIENDLY HOSTILE }
@@ -140,7 +148,8 @@ fn find(name: &str) -> Option<Native> {
         "G.Note" |v, s| { hint_of_item_with(v.i(s), v.i(s + 1), &v.t(s + 2)); 0 }; "G.IconOf" |v, s| { item_icon((v.f(s), v.f(s + 1)), v.f(s + 2), v.f(s + 3), multiplied(v.a(s + 4)), v.i(s + 5), v.i(s + 6)); 0 };
         "G.Part" |v, s| { let n = v.t(s); let p = |k: usize| v.f(s + k); sprite((place::TOP_LEFT, p(1), p(2)), &n, [p(3), p(4), p(5), p(6)], multiplied(v.a(s + 9)), p(10), (p(11), p(12)), (p(7), p(8)), v.i(s + 13)); 0 };
         "G.KeepSettings" |v, s| { let o = v.a(s); if o == 0 { return 0 } let ty = v.type_of(o); let mut x: Vec<String> = own_places(v, ty).into_iter().map(|n| format!("{n}:{}:", v.slots(o)[n])).collect(); x.extend(v.settings.iter().filter(|s| s.kind < 4 && s.ty == ty).map(|s| format!("{}:{}:{}", s.slot, v.slots(o)[s.slot], set_to(&s.name)))); keep_text(Player(of_world(world::ME) as i32), &format!("config_{}", snake(&v.types[ty as usize].name)), &x.join(" ")); 0 };
-        "G.Field" |v, s| { let n = v.t(s + 1); match field(v.i(s), &n) { Some(x) => i(x), None => v.fails(&format!("the port has no value {n}")) } }; "G.Get" |v, s| f(match v.i(s) { what::NPC => Npc(v.i(s + 1)).get(v.i(s + 2)), what::PLAYER => Player(v.i(s + 1)).get(v.i(s + 2)), what::PROJECTILE => Projectile(v.i(s + 1)).get(v.i(s + 2)), what::DUST => Dust(v.i(s + 1)).get(v.i(s + 2)), what::ITEM => Item(v.i(s + 1)).get(v.i(s + 2)), _ => of_world(v.i(s + 2)) });
+        "G.Field" |v, s| { let n = v.t(s + 1); match field(v.i(s), &n) { Some(x) => i(x), None => v.fails(&format!("the port has no value {n}")) } }; "G.Get" |v, s| f(value_at(v.i(s), v.i(s + 1), v.i(s + 2))); "G.Named" |v, s| match named(v, v.i(s), v.a(s + 2)) { Some(n) => f(value_at(v.i(s), v.i(s + 1), n)), None => 0 };
+        "N.Empty" |v, s| { let a = v.a(s); if a != 0 { v.slots_mut(a).fill(0) } 0 };
         "G.Set" |v, s| { let (n, x) = (v.i(s + 2), v.d(s + 3) as f32); match v.i(s) { what::NPC => Npc(v.i(s + 1)).set(n, x), what::PLAYER => Player(v.i(s + 1)).set(n, x), what::ITEM => Item(v.i(s + 1)).set(n, x), what::PROJECTILE => Projectile(v.i(s + 1)).set(n, x), what::DUST => Dust(v.i(s + 1)).set(n, x), what::WORLD => set_of_world(n, x as f64), _ => {} } 0 }; "G.Below" |v, s| i(random_below(v.i(s).max(1)));
         "G.Number" |v, s| i(number_of(v.i(s), &v.t(s + 1))); "G.Name" |v, s| { let x = name_of(v.i(s), v.i(s + 1), false); t(v, &x) }; "G.Stars" |v, s| i(stars_of(v.i(s)).unwrap_or(0)); "G.Rarity" |v, s| i(rarity_of(v.i(s)).unwrap_or(0)); "G.Value" |v, s| i(value_of(v.i(s))); "G.Most" |v, s| i(most_of(v.i(s))); "G.IsSo" |v, s| b(is_so(&v.t(s), v.i(s + 1)));
         "G.Text" |v, s| { let k = v.t(s); let x = about().texts.iter().find(|x| x.0 == k).map(|x| x.1); text_or_none(v, x) }; "G.Picture" |v, s| { let k = v.t(s); let x = within(about().pictures, &k).copied(); text_or_none(v, x) }; "G.PictureWidth" |v, s| i(size_of_picture(&v.t(s)).0); "G.PictureHeight" |v, s| i(size_of_picture(&v.t(s)).1); "G.Mod" |v, s| { let a = about(); t(v, [a.name, a.version, a.title][v.i(s) as usize]) };
@@ -163,7 +172,7 @@ fn find(name: &str) -> Option<Native> {
 /// A call of a method of `Host`. What was thrown is said, each only once, and ends this one call; the program goes on.
 /// Every 100 ticks what the mod was busy with.
 #[cfg(feature = "profile")]
-fn busy(m: &mut Mod, name: &str) { thread_local!(static ENTERED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }); if ENTERED.replace(name == "Enter") { for l in m.vm.most() { tell(&format!("BUSY entering {l}")); } } thread_local!(static N: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }); if name == "Draw" { N.set(N.get() + 1); if N.get() % 100 == 0 { for l in m.vm.most() { tell(&format!("BUSY {l}")); } } } m.vm.rest(); }
+fn busy(m: &mut Mod, name: &str) { if let Some((all, lost, there, tries)) = m.vm.proved.take() { tell(&format!("TIDY {all} known, {lost} lost, {there} there, {tries} tries")); } thread_local!(static ENTERED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }); if ENTERED.replace(name == "Enter") { for l in m.vm.most() { tell(&format!("BUSY entering {l}")); } } thread_local!(static N: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }); if name == "Draw" { N.set(N.get() + 1); if N.get() % 100 == 0 { for l in m.vm.most() { tell(&format!("BUSY {l}")); } } } m.vm.rest(); }
 #[cfg(not(feature = "profile"))]
 fn busy(_: &mut Mod, _: &str) {}
 fn call(m: &mut Mod, name: &str, args: &[u64]) -> u64 { busy(m, name); match m.vm.enter(name, args) { Ok(v) => v, Err(e) => { let w = format!("MISTAKE: {name}: {} ({})", m.vm.said(&e), m.vm.trace); if m.said.len() < 40 && !m.said.contains(&w) { tell(&w); m.said.push(w); } 0 } } }

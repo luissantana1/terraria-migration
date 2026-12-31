@@ -50,3 +50,25 @@ boxes there (2,354 of 189,000).
 
 `trs_host --ticks --crowd/--boss` with a sampler of our own (a preloaded library, one sample a millisecond of computing, names of the mods' functions from `TRS_PERF_MAP=1`), and `tools/capture-port.sh` with `TRS_STAGES=1` and a script
 of `npc` events. Kept in `~/.cache/trs-bench` for comparing later. The `[MOD]` totals count a call within a call twice, so with many shots they can be larger than the tick: the samples are what counts.
+
+## Built 2026-12-31: the two mods that run whole (`made` 19)
+
+| | before | now | without the two mods |
+|---|---|---|---|
+| empty world, a tick | 1.94 | 1.42 | 0.79 |
+| slowest 1 % | 7.0 | 1.7 | 1.2 |
+| 200 creatures, 200 shots | 10.40 | 9.50 | 8.11 |
+| slowest 1 % | 15.5 | 10.6 | 9.7 |
+
+- **The clean-up goes in small pieces** (`Vm::tidy`): a round looks at some objects after each call and sweeps some, in step with how many are made. What is written into an object that was looked at already is looked at
+  again (`changed`; every way to write into an object must go through it). Bursts of 5 to 8 ms are now 1, at most 2. A mod built with `--features tmod_rt/profile` looks at everything once more at the end of each round and says how many were
+  missed (`TIDY … lost`): 0 in all rounds.
+- **Values asked by name** (`G.Named`) are looked for once per name, in Rust, instead of in a list of the interpreted program at each question.
+- **Fewer steps:** `x ??= …` getters, two places at once, a comparison with its jump, counting up (`quicken`); short copies stay in the module; lists of stations are emptied in one step; the layers of the window are made once.
+- **Hooks with nothing to do are still called:** nothing says for sure that a mod's `PreAI` would do nothing. It is cheaper instead (0.44 to 0.30 ms for 200 creatures).
+- What is left of the two (1.4 ms with 200 creatures) is mostly the mods' own work each tick: Cheat Sheet's bar, Recipe Browser's walk over all kinds of tiles.
+
+Checked: translator tests, 50 tests of the game with mods, 24 pictures of both mods' windows by scripted clicks, old against new (the windows are the same; clouds, drops and where a teleport lands are random).
+
+**Found on the way:** the benchmark's crowd makes Calamity's `PermafrostBlast` without the size its boss gives it; the mod's own drawing loop then never ends, and the game stops it after 10 seconds and leaves Calamity's drawing out for the
+rest of that run. It cannot come up in play as far as the code shows. The formula that takes out the longest tick hid it. The two "200 creatures, 200 shots" columns above have it on every side.
