@@ -102,7 +102,7 @@ fn shimmer_transparent(row: &NpcRowIn, detect: bool) -> bool {
     false
 }
 
-const TOWN_LIKE: [i32; 8] = [105, 106, 123, 354, 376, 579, 453, 589];
+pub const TOWN_LIKE: [i32; 8] = [105, 106, 123, 354, 376, 579, 453, 589];
 
 /// `HoverOverNPCs(mouseRectangle)` with `Main.mouseText` as `mouse_text` at its entry (after the item and player stages).
 /// Returns the stage's writes; `mouse_text` only gates them (the stage does not write it: the caller ORs the hover text in).

@@ -43,5 +43,7 @@ behind one card too ("Journey Worlds", off at first; each of the three is on unt
   (title and world, with and without mods) while the option is on.
 - **Journey:** summoning is command 33 (kind of list, creature), approved by the user; refused outside Journey, online, and with the option off (`quality::summon`). All Items added nothing to the link:
   the research frame is sent as if complete (`as_if_given`).
+- **Who is in the summon lists:** `trs_game/src/creatures.rs`, compared with the bestiary of the game by `tests/quality.rs`. Before, the lists were empty wherever the bestiary table
+  (`trs_ui/src/bestiary_entries.tsv`, not in Git) was not made.
 - Found with it: in the duplication menu nothing could be pointed at or taken when its contents came before its layout (the grid had no height); the grid is measured at each update now.
 - By script: `tools/capture/quality-journey.script`, `quality-page.script`.

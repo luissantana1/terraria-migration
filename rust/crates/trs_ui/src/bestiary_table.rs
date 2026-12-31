@@ -525,17 +525,6 @@ pub fn built_in() -> Option<&'static BestiaryTable> {
     TABLE.get_or_init(|| if BLOB.is_empty() { None } else { parse(BLOB).ok() }).as_ref()
 }
 
-impl TableEntry {
-    /// Townspeople, pets, critters: what does no harm.
-    pub fn is_friendly(&self) -> bool {
-        // Ducks, the grebe, the seagull and the Old Man have several rules.
-        matches!(self.rule, Rule::Town | Rule::Critter | Rule::Gold { .. }) || self.net_ids.iter().any(|n| [37, 362, 364, 602, 608].contains(n))
-    }
-    pub fn is_boss(&self) -> bool {
-        self.info.iter().any(|i| i.type_name == "BossBestiaryInfoElement")
-    }
-}
-
 impl BestiaryTable {
     /// The client's entries for one tracker state. `row` is the tracker row of an NPC type (`tracker[net id]`), the default when the
     /// row is missing.

@@ -241,8 +241,8 @@ impl TownClient {
         Vec::new()
     }
 
-    /// `DrawNPCHousesInUI(inventoryTop)`. `mouse_item_air`: `mouseItem.type == 0`.
-    pub fn draw_page(&mut self, batch: &mut UiBatch, assets: &Assets, feed: &HostTownFeed, s: &HudScreen, top: i32, back_colour: [u8; 4], query: &str, mouse_item_air: bool) -> Result<TownOut, UiError> {
+    /// `DrawNPCHousesInUI(inventoryTop)`. `mouse_item_air`: `mouseItem.type == 0`. `lit`: the one with the highlight of the keyboard alone, yellow as a slot.
+    pub fn draw_page(&mut self, batch: &mut UiBatch, assets: &Assets, feed: &HostTownFeed, s: &HudScreen, top: i32, back_colour: [u8; 4], query: &str, mouse_item_air: bool, lit: Option<usize>) -> Result<TownOut, UiError> {
         const SCALE: f32 = 0.85;
         let mut out = TownOut::default();
         let m = [s.mouse[0] as i32, s.mouse[1] as i32];
@@ -251,7 +251,7 @@ impl TownClient {
         // The hit box is `InventoryBack`'s size.
         let cell = assets.get("Images/Inventory_Back").size.map(|v| v as f32 * SCALE);
         let back = assets.get("Images/Inventory_Back11");
-        for i in housing_icons(&feed.npcs, top, [s.width, s.height], SCALE) {
+        for (n, i) in housing_icons(&feed.npcs, top, [s.width, s.height], SCALE).into_iter().enumerate() {
             let [x, y] = i.at;
             let npc = feed.npcs.iter().find(|n| n.slot as i32 == i.slot);
             if m[0] >= x && m[0] as f32 <= x as f32 + cell[0] && m[1] >= y && m[1] as f32 <= y as f32 + cell[1] {
@@ -266,6 +266,7 @@ impl TownClient {
                 }
             }
             let at = [x as f32, y as f32];
+            let (back, back_colour) = if lit == Some(n) { (assets.get("Images/Inventory_Back14"), [255; 4]) } else { (back, back_colour) };
             batch.draw(back.id, back.size, None, Dst::Pos(at), back_colour, 0.0, [0.0; 2], [SCALE; 2], 0, 0.0)?;
             let head = assets.get(&format!("Images/NPC_Head_{}", i.head));
             let [w, h] = head.size.map(|v| v as f32);

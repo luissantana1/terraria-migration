@@ -137,3 +137,9 @@ default = "OemTilde"
 name = "vein_tile"
 title = "Vein Mining: Add or Remove Tile (+ Right Click)"
 default = "OemTilde"
+
+# Always there; on the Controls page it stands under the quick actions (trs_ui::controls_screen).
+[[key]]
+name = "quick_recall"
+title = "Quick Recall"
+default = "V"

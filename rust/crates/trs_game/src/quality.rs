@@ -4,7 +4,7 @@
 
 use crate::game::Game;
 use crate::mods::settings::{self, Key, Setting};
-use crate::state::{achievements_helper, chest, collision, item, item_slot, main, net_message, npc, player, tile, world_gen};
+use crate::state::{achievements_helper, chest, collision, crafting_requests, host_write, item, item_slot, main, net_message, npc, player, player_input_fast_use_item_memory, player_item_space_status, player_selected_item_state, tile, world_gen};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::LazyLock;
@@ -78,6 +78,10 @@ pub struct State {
     vein: RefCell<Vein>,
     /// The right button is still down from the click that changed the list.
     clicked: Cell<bool>,
+    /// An item of the bag is used once (`use_from`): the slot that is in the hand again after it.
+    back: Cell<Option<i32>>,
+    /// So many ticks more the key of the way home waits until the hand is free.
+    home: Cell<i32>,
     /// The largest stack of a mod's kind.
     most: RefCell<HashMap<i32, i32>>,
 }
@@ -259,6 +263,30 @@ fn end_recall(g: &Game, p: &Player) {
     }
 }
 
+/// What takes one home, the best first: what is not used up, then the potions of recall and of return.
+const HOMEWARD: [i32; 6] = [50, 3199, 3124, 5358, 2350, 4870];
+/// The key for it (user, 2026-12-30): one of these in the bag is used once. Who is using something stops that first.
+fn quick_recall(g: &Game, p: &Player) {
+    let home = &g.mods.quality.home;
+    if settings::key(g, p, "quality_of_life:quick_recall").is_ok_and(|k| k == 3) {
+        home.set(90);
+    }
+    if home.get() == 0 {
+        return;
+    }
+    home.set(home.get() - 1);
+    let bag = p.inventory.get();
+    let found = HOMEWARD.iter().find_map(|kind| (0..50).find(|n| bag.at(*n).get().type_.get() == *kind && bag.at(*n).get().stack.get() > 0));
+    let Some(slot) = found.filter(|_| !p.dead.get()) else { return home.set(0) };
+    if free_hand(g, p) {
+        home.set(0);
+        use_once(g, p, slot as i32);
+    } else {
+        // The button counts again when it was let go.
+        p.delay_use_item.set(true);
+    }
+}
+
 // ---- The piggy bank
 
 /// What only shows something. The lucky clover is told by the same code, but it does something.
@@ -331,6 +359,226 @@ pub fn hotbar_swap(g: &Game, p: &Ref<player::Object>, inv: &Arr<Item>, context: 
         net_message::send_data(g, 32, -1, -1, Default::default(), p.chest.get(), slot as f32, 0.0, 0.0, 0, 0, 0);
     }
     true
+}
+
+/// The mode for the keyboard alone (plan 86): the item in a slot of the hotbar goes to the rows under it, one from there to the hotbar. First onto stacks of its kind, what is
+/// left into the first empty slot, else it stays. `false`: no such slot, or nothing in it.
+pub fn other_side(g: &Game, p: &Ref<player::Object>, slot: i32) -> bool {
+    let bag = p.inventory.get();
+    let to = match slot {
+        0..=9 => 10..50,
+        10..=49 => 0..10,
+        _ => return false,
+    };
+    let slot = slot as usize;
+    let a = bag.at(slot).get();
+    if !g.main.player_inventory.get() || item::get_is_air(g, &a) {
+        return false;
+    }
+    // As a click on a slot: not while something is in use or in the hand.
+    if main::local_player_has_pending_inventory_actions(g) || !item::get_is_air(g, &g.main.mouse_item.get()) || p.item_animation.get() != 0 || p.item_time.get() != 0 {
+        return true;
+    }
+    let before = a.stack.get();
+    for n in to.clone() {
+        let b = bag.at(n).get();
+        let room = b.max_stack.get() - b.stack.get();
+        if a.stack.get() > 0 && !item::get_is_air(g, &b) && room > 0 && item::can_stack(g, a.clone(), b.clone()) {
+            let n = room.min(a.stack.get());
+            b.stack.set(b.stack.get() + n);
+            a.stack.set(a.stack.get() - n);
+            // The mark is not lost with the stack that had it.
+            b.favorited.set(b.favorited.get() || a.favorited.get());
+        }
+    }
+    let mut moved = a.stack.get() != before;
+    if a.stack.get() <= 0 {
+        bag.at(slot).set(item::new(g));
+    } else if let Some(n) = to.into_iter().find(|n| item::get_is_air(g, &bag.at(*n).get())) {
+        a.new_and_shiny.set(false);
+        bag.at(slot).set(item::new(g));
+        bag.at(n).set(a);
+        moved = true;
+    }
+    if moved {
+        crate::effects::sound_of_near(g, 7, -1, -1, 1, 1.0, 0.0);
+    }
+    true
+}
+
+/// The same mode: what is in two slots, given with their contexts, changes places, whether the option above is on or not. Of one kind, the stack `there` is filled first.
+/// `false`: both are empty, or they are the same.
+pub fn exchange(g: &Game, p: &Ref<player::Object>, here: (Arr<Item>, i32, usize), there: (Arr<Item>, i32, usize)) -> bool {
+    let (a, b) = (here.0.at(here.2).get(), there.0.at(there.2).get());
+    let (no_a, no_b) = (item::get_is_air(g, &a), item::get_is_air(g, &b));
+    if no_a && no_b || a.same(&b) {
+        return false;
+    }
+    // As a click on a slot: not while something is in use or in the hand, nor where one of them may not lie.
+    let may = |i: &Item, to: &(Arr<Item>, i32, usize)| item::get_is_air(g, i) || item_slot::pick_item_movement_action(g, to.0.clone(), to.1, to.2 as i32, i.clone()) == 0;
+    if main::local_player_has_pending_inventory_actions(g)
+        || !item::get_is_air(g, &g.main.mouse_item.get())
+        || p.item_animation.get() != 0
+        || p.item_time.get() != 0
+        || !may(&a, &there)
+        || !may(&b, &here)
+    {
+        return true;
+    }
+    a.new_and_shiny.set(false);
+    b.new_and_shiny.set(false);
+    let room = b.max_stack.get() - b.stack.get();
+    if !no_a && !no_b && room > 0 && item::can_stack(g, a.clone(), b.clone()) {
+        let n = room.min(a.stack.get());
+        b.stack.set(b.stack.get() + n);
+        a.stack.set(a.stack.get() - n);
+        if a.stack.get() <= 0 {
+            here.0.at(here.2).set(item::new(g));
+        }
+    } else {
+        here.0.at(here.2).set(if no_b { item::new(g) } else { b });
+        there.0.at(there.2).set(if no_a { item::new(g) } else { a });
+    }
+    let bag = |context: i32| (0..=2).contains(&context);
+    for (from, to) in [(&here, &there), (&there, &here)] {
+        let item = to.0.at(to.2).get();
+        if !unsafe { g.item_slot.retain_favorite_on_move_at.r() }.at(to.1 as usize).get() {
+            item.favorited.set(false);
+        }
+        if bag(to.1) && !bag(from.1) && !item::get_is_air(g, &item) {
+            achievements_helper::notify_item_pickup_player_item(g, p.clone(), item);
+        }
+        if to.1 == 3 && g.main.net_mode.get() == 1 {
+            net_message::send_data(g, 32, -1, -1, Default::default(), p.chest.get(), to.2 as f32, 0.0, 0.0, 0, 0, 0);
+        }
+    }
+    crate::effects::sound_of_near(g, 7, -1, -1, 1, 1.0, 0.0);
+    true
+}
+
+/// The hotbar and the row under it change places, each item with the one above or below it (user, 2026-12-30, for the mode of the keyboard alone). The bag may be closed.
+pub fn turn_rows(g: &Game, p: &Ref<player::Object>) -> bool {
+    let bag = p.inventory.get();
+    if (0..20).all(|n| item::get_is_air(g, &bag.at(n).get())) {
+        return false;
+    }
+    // As a click on a slot: not while something is in use or in the hand.
+    if p.dead.get()
+        || main::local_player_has_pending_inventory_actions(g)
+        || !item::get_is_air(g, &g.main.mouse_item.get())
+        || player::get_using_or_reusing_item(g, p)
+        || p.item_time.get() != 0
+        || g.mods.quality.back.get().is_some()
+    {
+        return false;
+    }
+    for n in 0..10 {
+        let (up, down) = (bag.at(n).get(), bag.at(n + 10).get());
+        bag.at(n).set(down);
+        bag.at(n + 10).set(up);
+    }
+    crate::effects::sound_of_near(g, 7, -1, -1, 1, 1.0, 0.0);
+    true
+}
+
+// ---- Making into the bag
+
+/// The recipe is made up to `n` times, and what it gives goes into the bag instead of the hand (user, 2026-12-30, for the mode of the keyboard alone). Each time the game is asked anew
+/// whether it can be made, and there has to be room before anything is used up. The gamepad's quick craft would not do: it refuses all that does not stack. How often it was made.
+pub fn make(g: &Game, p: &Ref<player::Object>, recipe: i32, n: i32, chests: bool) -> i32 {
+    let recipes = g.main.recipe.get();
+    if !g.main.player_inventory.get() || g.main.in_guide_craft_menu.get() || p.dead.get() || recipe < 0 || recipe >= recipes.len() {
+        return 0;
+    }
+    // As a click on it: not while something is in use or in the hand, or flies to the chests.
+    if main::local_player_has_pending_inventory_actions(g) || !item::get_is_air(g, &g.main.mouse_item.get()) || player::get_using_or_reusing_item(g, p) || player::is_stacking_items(g, p) || player::has_locked_inventory(g, p) {
+        return 0;
+    }
+    let recipe = recipes.at(recipe as usize).get();
+    let mut made = 0;
+    while made < n.clamp(1, 10)
+        && host_write::can_craft(g, p.clone(), recipe.clone(), false, chests)
+        && player_item_space_status::get_can_take_item_to_personal_inventory(g, &mut player::item_space_item(g, p, recipe.create_item.get()))
+        && item::get_is_air(g, &g.main.mouse_item.get())
+    {
+        crafting_requests::craft_item(g, recipe.clone(), 1, true);
+        made += 1;
+    }
+    made
+}
+
+// ---- Using from the bag
+
+/// What becomes of an item that is to be used from where it lies.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Use {
+    /// A right click does it: it is worn, or a bag.
+    Click,
+    /// Its use has begun.
+    Started,
+    No,
+}
+/// Used without aiming: potions, food, what calls a boss, crystals, mirrors. No weapons, tools, blocks, animals, nor what is thrown.
+fn needs_no_aim(i: &Item) -> bool {
+    i.use_style.get() != 0
+        && i.damage.get() <= 0
+        && i.create_tile.get() < 0
+        && i.create_wall.get() < 0
+        && i.make_npc.get() <= 0
+        && i.shoot.get() <= 0
+        && (i.consumable.get() || i.buff_type.get() > 0 || recalls_at(i).is_some())
+}
+/// The item in a slot is put on, opened or used once (user, 2026-12-30, for the mode of the keyboard alone). To be used it is for that time the chosen one, as if the hotbar had it, and
+/// the game's own quick use of the gamepad presses the button (`FastUseItemMemory`). Only from the bag: what lies in a chest is never in the hand.
+pub fn use_from(g: &Game, p: &Ref<player::Object>, i: &Item, context: i32, slot: i32) -> Use {
+    if !g.main.player_inventory.get() || item::get_is_air(g, i) || p.dead.get() {
+        return Use::No;
+    }
+    if !free_hand(g, p) {
+        return Use::No;
+    }
+    let opens = context == 0 && g.item_id_sets.openable_bag.get().at(i.type_.get() as usize).get();
+    if opens || i.stack.get() == 1 && (item::can_be_equipped(g, i) || i.dye.get() as i32 > 0) {
+        return Use::Click;
+    }
+    if context != 0 || !(0..50).contains(&slot) || !needs_no_aim(i) {
+        return Use::No;
+    }
+    use_once(g, p, slot);
+    Use::Started
+}
+/// As a click on a slot: not while something is in use or in the hand.
+fn free_hand(g: &Game, p: &Player) -> bool {
+    !main::local_player_has_pending_inventory_actions(g)
+        && item::get_is_air(g, &g.main.mouse_item.get())
+        && !player::get_using_or_reusing_item(g, p)
+        && p.item_time.get() == 0
+        && g.mods.quality.back.get().is_none()
+}
+/// The item in a slot of the bag is used once, and then the hotbar's slot is chosen again (`use_ends`).
+fn use_once(g: &Game, p: &Player, slot: i32) {
+    let item_type = p.inventory.get().at(slot as usize).get().type_.get();
+    let mut state = p.selected_item_state.get();
+    g.mods.quality.back.set(Some(state.selected));
+    // `Update` of this tick chooses it.
+    state.buffered = slot;
+    p.selected_item_state.set(state);
+    p.release_use_item.set(true);
+    g.player_input.fast_use_memory.set(player_input_fast_use_item_memory::Struct { slot, item_type, should_fast_use: true, is_mouse_item: false, player: p.clone() });
+}
+/// The tick after: the game goes back to what was chosen before as soon as the use is over, at once if it did not begin.
+fn use_ends(g: &Game, p: &Player) {
+    let mut state = p.selected_item_state.get();
+    if player_selected_item_state::get_has_buffered_change(g, &mut state) {
+        return;
+    }
+    if let Some(back) = g.mods.quality.back.take().filter(|b| *b != state.selected) {
+        state.overridden = back;
+        p.selected_item_state.set(state);
+    }
+    let mut memory = g.player_input.fast_use_memory.get();
+    memory.should_fast_use = false;
+    g.player_input.fast_use_memory.set(memory);
 }
 
 // ---- Stacks
@@ -551,8 +799,14 @@ pub fn player_tick(g: &Game, p: &Player) {
 #[inline]
 pub fn player_start(g: &Game, p: &Player) {
     let on = on(g);
+    if g.mods.quality.back.get().is_some() && mine(g, p) {
+        use_ends(g, p);
+    }
     if on.recall && mine(g, p) {
         end_recall(g, p);
+    }
+    if mine(g, p) {
+        quick_recall(g, p);
     }
     if on.vein && mine(g, p) {
         vein_tile(g, p);

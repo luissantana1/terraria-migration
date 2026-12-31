@@ -61,6 +61,10 @@ pub struct InputHarness {
     pub tool_mode: i32,
     pub smart_axe: bool,
     pub smart_blocks: bool,
+    /// The keyboard alone (plan 86): its letters are not for the game (`keyboard_aim::game_key`).
+    pub keyboard_only: bool,
+    /// One of them places blocks now (`Aim::places`).
+    pub keyboard_places: bool,
     /// Plan 72, 10a.11: the hotbar key pressed this tick (`Triggers.Current.Hotbar1..10`, the last one wins: Player.cs 25287-25298) and
     /// the wheel's whole notches (`ScrollWheelDelta / -120`, Player.cs 32094-32097; the caller applies the inventory and menu gates).
     last_hotbar: HotbarInput,
@@ -138,6 +142,8 @@ impl InputHarness {
             tool_mode: 1,
             smart_axe: false,
             smart_blocks: false,
+            keyboard_only: false,
+            keyboard_places: false,
             last_hotbar: HotbarInput::default(),
             hotbar_wait: 0,
         }
@@ -193,7 +199,7 @@ impl InputHarness {
     /// Runs one tick on the given state and returns its dump line (also printed). `pads` are the platform's four slots.
     pub fn frame_with(&mut self, snap: PlatformInput, pads: [PlatformGamepad; PAD_COUNT]) -> String {
         self.env.allow_input_processing = snap.focused;
-        let keys: Vec<Keys> = snap.keycodes.iter().map(|&k| keys_from_sdl_keycode(k)).filter(|k| *k != Keys::None).collect();
+        let keys: Vec<Keys> = snap.keycodes.iter().map(|&k| keys_from_sdl_keycode(k)).filter(|k| *k != Keys::None).filter_map(|k| crate::keyboard_aim::game_key(k, self.keyboard_only, self.keyboard_places)).collect();
         self.favourite = snap.focused && keys.contains(&Keys::LeftAlt);
         let mouse = MouseState {
             x: snap.mouse.x,
@@ -334,6 +340,13 @@ impl InputHarness {
         self.favourite
     }
 
+    /// `journey`: the key of the Journey menu still opens it.
+    pub fn keep_for_a_window(&mut self, journey: bool) {
+        self.last_words = crate::keyboard_mode::for_a_window(self.last_words);
+        if !journey {
+            self.last_words.0 &= !terraria_rs::sim::input::IN_CREATIVE_MENU;
+        }
+    }
     pub fn last_words(&self) -> (u32, u32) {
         self.last_words
     }

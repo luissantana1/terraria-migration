@@ -542,6 +542,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let (mut creative_bit_prev, mut creative_toggle_pending) = (false, false);
     // Plan 72, 10a.9 follow-up item 1: the client-kept `Main.playerInventory` (the bestiary button and the inventory gate read it).
     let mut inventory = trs_client::inventory_toggle::InventoryToggle::default();
+    let mut keyboard_mode = trs_client::keyboard_mode::KeyboardMode::default();
+    // The chest its key opens, and the point aimed at while the key counts.
+    let mut chest_use: Option<([f32; 2], std::time::Instant)> = None;
+    // The options of who is spoken to, as they were drawn last (kind and place), and the one a key chose.
+    let mut talk_options: Vec<(i32, [i32; 4])> = Vec::new();
+    let mut talk_pick: Option<i32> = None;
+    // The hotbar slot the bag was closed on.
+    let mut hotbar_pick: Option<i32> = None;
     // Plan 72, 10a.9 follow-up item 4: the mouse text state (layer 33 and the pending pass) and this frame's hover name
     // (`hoverItemName`, `rare`: set by the hover producers, read by layer 33; reset at the start of each draw).
     let mut mouse_text = trs_client::mouse_text_client::MouseTextClient::default();
@@ -602,6 +610,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let menu_on = env_flag("TRS_MENU", false);
     let menu_seed = env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or_else(|| if grab_mode { 1 } else { trs_client::new_world::Moment::now().random });
     let mut menu = trs_client::menu_client::MenuClient::new(menu_seed);
+    menu.start_with = env("TRS_PLAY").and_then(|v| v.split_once('|').map(|(who, place)| [who.to_string(), place.to_string()]));
     // What passes by behind it; its pictures are asked for now, so they are there with the menu.
     let mut menu_scene = bg.as_ref().filter(|_| menu_on).map(|b| trs_client::menu_scene::MenuScene::new(b, menu_seed));
     if let Some(s) = &mut menu_scene {
@@ -833,7 +842,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let capturing = menu.controls.listening.is_some();
         no_text &= !events.iter().any(|e| matches!(e, Event::Key { repeat: false, .. }));
         // A box of the game takes the keys (the bestiary's search, a chest's name, a sign).
-        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.crafting_window.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.is_open() || menu.controls.writes() || mod_show.writes());
+        let box_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.crafting_window.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.is_open() || menu.controls.writes() || mod_show.writes());
+        // The letters on things in the world (the keyboard alone) take the keys too.
+        let other_writing = box_writing || keyboard_mode.picks();
         if let Some(h) = &mut input {
             for e in &events {
                 h.event(e);
@@ -844,6 +855,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let (bind, mode) = menu.controls.listening.as_ref().map_or((None, trs_ui::controls_screen::InputMode::Keyboard), |(b, m)| (Some(b.as_str()), *m));
             h.listen_for(bind, trs_client::controls_client::in_mode(mode));
             h.set_writing_text(chat.drawing_player_chat || other_writing || map_key_shut || map_client.as_ref().is_some_and(|m| m.view.fullscreen));
+            h.keyboard_only = in_world && menu.keyboard_only() && !capturing;
+            h.keyboard_places = keyboard_mode.aim.places();
             h.frame(&platform);
             // `PlayerInput.ListenFor`: this tick's key is the bind's, for the game too.
             if capturing {
@@ -856,6 +869,170 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             trs_client::wheel::set(h.wheel());
+        }
+        // The keyboard alone (plan 86): with the bag open the keys of walking move its highlight, and nothing in the world.
+        let keyboard_open = in_world && inventory.open() && !options.window_open() && !menu.page_over_world() && !map_client.as_ref().is_some_and(|m| m.view.fullscreen) && menu.keyboard_only();
+        if let Some(h) = &mut input {
+            // Before the frame, so that the press counts in it.
+            for e in &events {
+                if let Some((name, pressed, repeat)) = trs_client::controls_client::press_name(e) {
+                    let writing = capturing || chat.drawing_player_chat || box_writing;
+                    keyboard_mode.key(name, pressed, repeat, writing);
+                } else if matches!(e, Event::FocusLost) {
+                    keyboard_mode.let_go();
+                }
+            }
+            if keyboard_mode.frame(keyboard_open, h.last_words().0, std::time::Instant::now()).1 {
+                map_sounds.push(12);
+            }
+            for slot in keyboard_mode.moves() {
+                inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_BAG_SIDE, reserved: 0, ints: [slot, 0, 0] });
+            }
+            for [context, slot] in keyboard_mode.marks() {
+                // 3: a fresh press of the left button.
+                inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_TOGGLE, reserved: 0, ints: [context, slot, 3] });
+            }
+            for order in keyboard_mode.orders() {
+                map_sounds.push(12);
+                inv_route.queue.push(match order {
+                    trs_client::keyboard_mode::Order::Stack => trs_client::senders::quick_stack_record(),
+                    trs_client::keyboard_mode::Order::Sort => trs_client::senders::inv_sort_record(false),
+                });
+            }
+            for [context, slot] in keyboard_mode.trash() {
+                inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_ALT, reserved: 0, ints: [context, slot, 3] });
+            }
+            inv_state.ask_crafting |= keyboard_mode.asks_crafting();
+            if let Some(next) = keyboard_mode.tab() {
+                inv_state.crafting_window.turn(next);
+            }
+            if let Some(page) = keyboard_mode.page() {
+                inv_state.equip_page_selected = page;
+            }
+            for (slot, out) in keyboard_mode.homes() {
+                map_sounds.push(12);
+                let stands = sim.as_ref().and_then(|s| s.snapshot()).and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).map(|(_, r)| [r.x + r.width as f32 / 2.0, r.y + r.height as f32 / 2.0].map(|v| (v / 16.0) as i32));
+                if out {
+                    inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_HOUSE_EVICT, reserved: 0, ints: [slot, 0, 0] });
+                } else if let Some([x, y]) = stands {
+                    inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_HOUSE_ASSIGN, reserved: 0, ints: [x, y, slot] });
+                }
+            }
+            for (n, many) in keyboard_mode.makes() {
+                if let Some(recipe) = inv_state.crafting_ui.seen.get(n).filter(|_| inv_state.crafting_visible) {
+                    let ints = [*recipe as i32, many, inv_state.toggles.craft_from_chests as i32];
+                    inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_MAKE, reserved: 0, ints });
+                }
+            }
+            for [context, slot] in keyboard_mode.uses() {
+                inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_USE_SLOT, reserved: 0, ints: [context, slot, 0] });
+            }
+            for ints in keyboard_mode.deals() {
+                inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_DEAL, reserved: 0, ints });
+            }
+            for ints in keyboard_mode.swaps() {
+                inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_EXCHANGE, reserved: 0, ints });
+            }
+            if keyboard_open {
+                h.keep_for_a_window(!keyboard_mode.quiet());
+            }
+        }
+        // The keyboard alone: the letters on what can be used from here, and the one that was chosen.
+        let keyboard_world = in_world && !inventory.open() && !options.window_open() && !menu.page_over_world() && !map_client.as_ref().is_some_and(|m| m.view.fullscreen) && !chat.drawing_player_chat && !box_writing;
+        if keyboard_mode.turns(keyboard_open || keyboard_world && menu.keyboard_only()) {
+            inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_TURN_ROWS, reserved: 0, ints: [0; 3] });
+        }
+        let mut things = None;
+        if let (true, Some(v), Some(sn)) = (keyboard_world && menu.keyboard_only() && keyboard_mode.asks(), world.as_ref(), sim.as_ref().and_then(|s| s.snapshot())) {
+            things = trs_client::hud_inputs::local_player(&sn.players, &sn.entities).filter(|(p, _)| p.dead == 0).map(|(_, r)| {
+                // Who talks to someone, or reads a sign, chooses among its options only.
+                if (sn.ui.talk_npc != -1 || sn.ui.sign_index != -1) && !talk_options.is_empty() {
+                    return trs_client::keyboard_mode::talk(&talk_options);
+                }
+                let mut all = trs_client::keyboard_mode::furniture(&v.world, [r.x, r.y], [r.width as f32, r.height as f32]);
+                // As the hover of an NPC: nobody talks to who stinks or has the projectile 651 out.
+                if sn.ui.owned_651 == 0 && sn.ui.local_flags & terraria_rs::sim::snapshot::UI_LOCAL_STINKY == 0 {
+                    let rows = trs_client::hover_client::npc_rows(sn, &hover_state, &|_| [0, 0]);
+                    let region = trs_client::hover_client::world_region([r.x, r.y], [r.width, r.height], trs_client::hover_client::TILE_RANGE);
+                    let people = trs_client::keyboard_mode::people(&rows, region, [r.x + r.width as f32 / 2.0, r.y + r.height as f32 / 2.0]);
+                    all.extend(people.into_iter().filter(|t| !matches!(t.what, trs_client::keyboard_mode::What::Npc(n, _) if n == sn.ui.talk_npc)));
+                }
+                all
+            });
+        }
+        keyboard_mode.things(things);
+        if let Some(t) = keyboard_mode.picked() {
+            match t.what {
+                trs_client::keyboard_mode::What::Tile(_) => chest_use = Some((t.at, std::time::Instant::now() + Duration::from_millis(100))),
+                // `NPC_TALK`, `ELDER_SLIME_FREE`: the game asks the rest itself.
+                trs_client::keyboard_mode::What::Npc(n, slime) => inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: if slime { 15 } else { 14 }, reserved: 0, ints: [n, 0, 0] }),
+                trs_client::keyboard_mode::What::Talk(kind) => talk_pick = Some(kind),
+            }
+        }
+        // The square its keys aim with.
+        let stand = sim.as_ref().and_then(|s| s.snapshot()).filter(|_| keyboard_world && menu.keyboard_only()).and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).filter(|(p, _)| p.dead == 0);
+        let looks = sim.as_ref().and_then(|s| s.looks());
+        let (mut reach, pace, shoots) = looks.map_or((trs_client::keyboard_aim::REACH, 0, false), |l| (l.own.reach, l.own.pace, l.own.shoots));
+        let mut targets = looks.map_or_else(Vec::new, |l| l.targets.clone());
+        if let Some(v) = &world {
+            // Not beyond the screen, nor on to an enemy in the dark (`LockOnHelper.RefreshTargets`).
+            let (w, h) = view_size(&platform, &renderer);
+            let edge = [w, h].map(|p| (p as f32 / (32.0 * v.zoom.max(0.01))) as i32 - 1);
+            reach = [0, 1].map(|i| reach[i].min(edge[i]).max(1));
+            if let Some(light) = v.lighting.as_ref() {
+                for t in &mut targets {
+                    let [x, y] = [0, 1].map(|i| ((t.corner[i] + t.size[i] / 2.0) / 16.0) as i32);
+                    let c = light.light(x, y);
+                    t.lit = (c[0] + c[1] + c[2]) / 3.0 >= 0.03;
+                }
+            }
+        }
+        let stand = stand.map(|(p, r)| {
+            use terraria_rs::sim::input::{IN_DOWN, IN_LEFT, IN_RIGHT, IN_UP};
+            let pressed = input.as_ref().map_or(0, |h| h.last_words().0);
+            let keys = pressed | keyboard_mode.aim.held();
+            let on = |bit: u32| i32::from(keys & bit != 0);
+            let bag = sim.as_ref().and_then(|s| s.snapshot()).and_then(trs_client::inventory_layer::phase_table);
+            let size = [r.width as f32, r.height as f32];
+            let hand = bag.and_then(|t| t.inventory.get(p.selected_item.max(0) as usize).map(|s| s.item)).filter(|i| i.stack > 0);
+            let side = keyboard_mode.aim.held_side();
+            let walks = if side != 0 { side } else { on(IN_RIGHT) - on(IN_LEFT) };
+            let mut stand = trs_client::keyboard_aim::Stand {
+                position: [r.x, r.y],
+                size,
+                right: r.direction >= 0,
+                upside_down: p.grav_dir < 0.0,
+                reach,
+                walk: [on(IN_RIGHT) - on(IN_LEFT), on(IN_DOWN) - on(IN_UP)],
+                shoots,
+                pace: (pace > 0).then(|| Duration::from_secs_f32(pace as f32 / 60.0)),
+                smart: smart_cursor.on,
+                keys: pressed,
+                life: p.stat_life,
+                item: hand.map_or(0, |i| i.type_),
+                footing: world.as_ref().is_none_or(|v| trs_client::keyboard_aim::footing(&v.world, [r.x, r.y], size, r.velocity_x, side, p.grav_dir < 0.0)),
+                spots: None,
+            };
+            if let Some(v) = world.as_ref().filter(|_| hand.is_some_and(|i| trs_client::keyboard_aim::builds(i.create_tile))) {
+                stand.spots = Some(trs_client::keyboard_aim::spots(&v.world, &stand, walks));
+            }
+            stand
+        });
+        if !in_world {
+            keyboard_mode.aim = Default::default();
+        } else if !menu.keyboard_only() {
+            keyboard_mode.aim.unlock();
+        }
+        if keyboard_mode.aim.frame(stand, &targets, std::time::Instant::now()) {
+            map_sounds.push(12);
+        }
+        if let Some(on) = keyboard_mode.aim.said() {
+            map_sounds.push(if on { 10 } else { 11 });
+        }
+        // While the four keys use the item, the smart cursor finds the tile; its key is held or pressed for that.
+        let smart_key = keyboard_mode.aim.smart_key(smart_cursor.on, options.settings().smart_cursor_toggle_mode, std::time::Instant::now());
+        if let Some(on) = keyboard_mode.aim.tells() {
+            inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_LOCK_ON, reserved: 0, ints: [on as i32, 0, 0] });
         }
         mod_show.frame();
         // A key of a mod is being set, on its own page or on the Controls page.
@@ -891,7 +1068,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
         }
         if in_world {
-            let writing = capturing || chat.drawing_player_chat || other_writing || options.window_open() || menu.page_over_world();
+            let writing = capturing || chat.drawing_player_chat || other_writing || options.window_open() || menu.page_over_world() || keyboard_mode.choosing();
             client_actions.extend(mod_show.keys(&events, writing));
             client_actions.extend(mod_show.typed(&events));
         }
@@ -903,7 +1080,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 m.map_enabled = options.settings().map_enabled;
                 m.frame = options.settings().minimap_frame_key.clone();
                 for _ in 0..sim.as_ref().map_or(0, |s| s.events().len()) {
-                    map_sounds.extend(m.keys(h.last_words().0));
+                    map_sounds.extend(m.keys(keyboard_mode.for_the_map(h.last_words().0)));
                 }
             }
         }
@@ -1014,8 +1191,36 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         // `ToggleInv`'s last step (the inventory). The host's own NPC talk and NPC chat steps (6-7) are not
                         // in the client: while the host has one open, the press is left as it was (owed to 10a.11).
                         trs_client::escape_rule::EscapeTarget::PassToHost => {
+                            // The keyboard alone: the letters of the rows go first, and what is kept held is let go.
+                            if keyboard_mode.no_choice() || keyboard_mode.aim.stop() {
+                                map_key_shut = true;
+                                continue;
+                            }
+                            // The keyboard alone: what is in the hand goes back first, and the bag stays open.
+                            let table = sim.as_ref().and_then(|s| s.snapshot()).and_then(trs_client::inventory_layer::phase_table);
+                            if let Some(t) = table.filter(|t| keyboard_open && !t.carried.is_air()) {
+                                let bag: Vec<_> = t.inventory.iter().map(|s| s.item).collect();
+                                let chest: Vec<_> = sim.as_ref().and_then(|s| s.snapshot()).map_or(vec![], |s| s.container.rows.iter().map(|r| r.rec).collect());
+                                match keyboard_mode.put_back(&t.carried.item, &bag, &chest, std::time::Instant::now()) {
+                                    Some(slot) => {
+                                        let (context, slot) = keyboard_mode.context(slot);
+                                        inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: 3, reserved: 0, ints: [context, slot, 3] });
+                                    }
+                                    None => map_sounds.push(11),
+                                }
+                                map_key_shut = true;
+                                continue;
+                            }
+                            // The keyboard alone: the crafting window goes before the bag.
+                            if keyboard_open && inv_state.crafting_visible {
+                                inv_state.close_crafting();
+                                map_sounds.push(11);
+                                map_key_shut = true;
+                                continue;
+                            }
                             let host_talk = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.talk_npc_set || d.npc_chat_text_set);
                             if !host_talk {
+                                hotbar_pick = keyboard_mode.hotbar().filter(|_| keyboard_open);
                                 // The press goes to the game too, whose `ToggleInv` has the sound.
                                 inventory.escape_toggle();
                             }
@@ -1100,7 +1305,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     let (selected, hb_locked) = facts.unwrap_or((0, false));
                     let selected = hotbar_sent.filter(|_| s.on_clock()).map_or(selected, |(slot, _)| slot);
                     let f = trs_client::input_send::HotbarFacts { selected, hb_locked, inventory_open: inventory.open(), page_open: mod_show.takes_wheel() || map_client.as_ref().is_some_and(|m| m.view.fullscreen) || options.window_open() || menu.page_over_world() || bestiary.is_open() || emote.is_open() || achievements.is_open() };
-                    trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key)
+                    trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key).filter(|_| !keyboard_mode.takes_numbers())
                 });
                 let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
                 let mut hotbar = hotbar.or(script_hotbar);
@@ -1109,6 +1314,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 if let Some(rec) = over.zip(hotbar).and_then(|(at, key)| trs_client::slot_clicks::hotbar_key(&at, key)) {
                     inv_route.queue.push(rec);
                     hotbar = None;
+                }
+                hotbar = hotbar.or(hotbar_pick.take());
+                if let Some(slot) = hotbar_sent.map(|(slot, _)| slot).or(s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).map(|(p, _)| p.selected_item)).filter(|_| hotbar.is_none()) {
+                    keyboard_mode.chosen(slot);
                 }
                 hotbar_sent = hotbar.map(|slot| (slot, 0)).or(hotbar_sent);
                 if let Some(t) = tick_log.as_mut() {
@@ -1119,9 +1328,22 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 // The map's button is the map's key for a tick: the game shuts the inventory and opens the map.
                 let words = (words.0 | if std::mem::take(&mut map_button_pressed) { terraria_rs::sim::input::IN_MAP_FULL_SCREEN } else { 0 }, words.1 | std::mem::take(&mut loadout_pressed));
-                let mut up = trs_client::input_send::build_input(words, frame_mouse_interface || map_client.as_ref().is_some_and(|m| m.view.fullscreen), block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
+                // The keyboard alone: its key for a chest is the right button on that chest, for a moment.
+                chest_use = chest_use.filter(|u| std::time::Instant::now() < u.1);
+                // Else two keys are the buttons on the tile with its square.
+                let [left, right] = keyboard_mode.aim.buttons(std::time::Instant::now());
+                let smart = if smart_key { terraria_rs::sim::input::IN_SMART } else { 0 };
+                let words = (words.0 | keyboard_mode.aim.held() | smart | if left { terraria_rs::sim::input::IN_USE_ITEM } else { 0 } | if right || chest_use.is_some() { terraria_rs::sim::input::IN_USE_TILE } else { 0 }, words.1);
+                let keys_aim = chest_use.map(|u| u.0).or(keyboard_mode.aim.point());
+                if let (Some(at), Some(v)) = (keys_aim, world.as_ref()) {
+                    let (tl, zoom) = (v.top_left(view), v.zoom.max(0.01));
+                    let upside_down = s.snapshot().and_then(|sn| sn.players.iter().find(|p| p.index == 0)).is_some_and(|p| p.grav_dir < 0.0);
+                    let mouse = trs_client::keyboard_aim::mouse_on(at, tl, zoom, view.1, upside_down);
+                    last_aim = trs_client::host_link::Aim { mouse, world: [0, 1].map(|i| tl[i] + mouse[i] as f32 / zoom) };
+                }
+                let mut up = trs_client::input_send::build_input(words, frame_mouse_interface && keys_aim.is_none() || map_client.as_ref().is_some_and(|m| m.view.fullscreen), block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
                 // The pointer page's last two rows (`Player.SmartCursorSettings`).
-                for (on, bit) in [(options.settings().smart_axe_after_pickaxe, terraria_rs::sim::input::LB_SMART_AXE_AFTER_PICKAXE), (options.settings().smart_blocks_enabled, terraria_rs::sim::input::LB_SMART_BLOCKS)] {
+                for (on, bit) in [(options.settings().smart_axe_after_pickaxe, terraria_rs::sim::input::LB_SMART_AXE_AFTER_PICKAXE), (options.settings().smart_blocks_enabled || keyboard_mode.aim.uses(), terraria_rs::sim::input::LB_SMART_BLOCKS)] {
                     up.light_bits |= if on { bit } else { 0 };
                 }
                 // The scripted pointer: an offset from the local player's centre, as the mouse would be over the world.
@@ -2102,7 +2324,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         stages.lap("boxes");
         let frame_ticks = ui_ticks;
         let hud_pin = hud_input.snapshot();
-        let (hud_left, hud_right, hud_left_release, hud_right_release) = hud.buttons(hud_pin.mouse.buttons[0], hud_pin.mouse.buttons[1]);
+        let (hud_left, hud_right, hud_left_release, hud_right_release) = {
+            // The keyboard alone: two keys are the buttons too.
+            let [left, right] = keyboard_mode.buttons();
+            hud.buttons(hud_pin.mouse.buttons[0] || left, hud_pin.mouse.buttons[1] || right)
+        };
         prev_hud_left = hud_left;
         if let Some(h) = sim.as_ref().and_then(|s| s.hover()) {
             hover_state.apply(h);
@@ -2140,6 +2366,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 (menu.state.pending_display.width, menu.state.pending_display.height) = (w as i32, h as i32);
             }
         }
+        // The keyboard alone: while its keys aim in the world the pointer lies there, for the names and marks there too, and has the picture of a controller's cursor.
+        let real_mouse = [hud_pin.mouse.x, hud_pin.mouse.y];
+        keyboard_mode.aim.mouse(real_mouse, hud_pin.mouse.buttons[0] || hud_pin.mouse.buttons[1]);
+        let [aimed, cursor_at] = [keyboard_mode.aim.point(), keyboard_mode.aim.cursor()].map(|at| {
+            at.zip(world.as_ref()).map(|(at, v)| {
+                let c = Effects::screen(v, (dw, dh)).0;
+                trs_client::keyboard_aim::mouse_on(at, [c.x, c.y], v.zoom.max(0.01), dh, local_grav_dir < 0.0)
+            })
+        });
         // The window's own pixels, for what is drawn with the world's zoom.
         let raw_screen = trs_client::hud_inputs::HudScreen {
             width: dw as i32,
@@ -2153,7 +2388,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             },
             zoom: world.as_ref().map(|v| v.zoom).unwrap_or(1.0),
             ui_scale,
-            mouse: [hud_pin.mouse.x, hud_pin.mouse.y],
+            mouse: aimed.unwrap_or(real_mouse),
             mouse_left: hud_left,
             mouse_left_release: hud_left_release,
             mouse_right: hud_right,
@@ -2161,7 +2396,22 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             cursor_scale: hud.cursor.scale,
         };
         // `PlayerInput.SetZoom_UI`: the interface's own points. The menu's sprites are scaled at the end (`menu_scaled`).
-        let hud_screen = trs_client::hud_inputs::HudScreen { ui_scale: if at_title { 1.0 } else { ui_scale }, ..raw_screen.in_ui() };
+        let mut hud_screen = trs_client::hud_inputs::HudScreen { ui_scale: if at_title { 1.0 } else { ui_scale }, ..raw_screen.in_ui() };
+        // The keyboard alone: the pointer of the interface lies on the highlight and is not drawn, and the text about the item stands beside the bag.
+        let (mut text_screen, mut pointer_screen) = (hud_screen.clone(), hud_screen.clone());
+        if let Some(at) = cursor_at {
+            pointer_screen.mouse = at.map(|v| (v as f32 / ui_scale) as i32);
+        }
+        // `PlayerInput.PostInput`: with the smart cursor it fades while no key gives a direction.
+        let fades = if keyboard_mode.aim.rests() { -0.05 } else { 0.05 } * frame_ticks as f32;
+        let alpha = (hud.gamepad_cursor.alpha + fades).clamp(0.0, 1.0);
+        hud.gamepad_cursor = trs_ui::cursor::GamepadCursor { show: cursor_at.is_some(), alpha, pointer: pointer_screen.mouse.map(|v| v as f32), ..Default::default() };
+        if let Some(at) = keyboard_mode.pointer(real_mouse, hud_pin.mouse.buttons[0] || hud_pin.mouse.buttons[1]) {
+            hud_screen.mouse = at;
+            text_screen.mouse = keyboard_mode.beside(hud_screen.width);
+            pointer_screen.mouse = [-1000; 2];
+        }
+        let (hud_screen, text_screen, pointer_screen) = (hud_screen, text_screen, pointer_screen);
         {
             let zoom = raw_screen.zoom.max(0.01);
             // `camera` is the view's top left (`Effects::screen`, vanilla's `screenPosition`), not its centre.
@@ -2174,7 +2424,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // As the game itself decides it (Player.cs 25055).
                 let o = options.settings();
                 if trs_client::hud_inputs::local_player(&snap.players, &snap.entities).is_some_and(|(p, _)| p.dead == 0) && (!last_mouse_interface || !o.disable_left_shift_trash_can) {
-                    smart_cursor.tick(h.last_words().0, o.smart_cursor_toggle_mode);
+                    // The keyboard alone: its key uses the item too, and that keeps the smart cursor on.
+                    let uses = if keyboard_mode.aim.buttons(Instant::now())[0] { terraria_rs::sim::input::IN_USE_ITEM } else { 0 };
+                    let smart = if smart_key { terraria_rs::sim::input::IN_SMART } else { 0 };
+                    smart_cursor.tick(h.last_words().0 | uses | smart, o.smart_cursor_toggle_mode);
                 }
             }
             hud.smart_cursor = smart_cursor.on;
@@ -2864,6 +3117,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             creative.feed_text(&b_typed, &b_keys);
             inv_state.crafting_window.feed_text(&b_typed, &b_keys);
         }
+        // After the text of this frame, for the key itself is no part of what is searched for.
+        if keyboard_mode.finds() && inv_state.crafting_visible {
+            inv_state.crafting_window.find();
+        }
         // Plan 72, 10a.9f: the English `Lang.menu` and `Lang.inter` tables of the options window, read once the loader has them.
         if !options.has_tables() {
             if let Some(loc) = loader.as_ref().and_then(|l| l.localization.as_ref()) {
@@ -3186,7 +3443,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Ok(w) => {
                                     if w.cursor {
                                         if let Some(snap) = snap_now {
-                                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
+                                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &pointer_screen, snap) {
                                                 trs_client::debug_eprintln!("[client] cursor: {e:?}");
                                             }
                                         }
@@ -3253,7 +3510,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             trs_client::debug_eprintln!("[client] settings of mods: {e:?}");
                         }
                         if let Some(snap) = snap_now {
-                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
+                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &pointer_screen, snap) {
                                 trs_client::debug_eprintln!("[client] cursor: {e:?}");
                             }
                         }
@@ -3276,7 +3533,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             trs_client::debug_eprintln!("[client] controls: {e:?}");
                         }
                         if let Some(snap) = snap_now {
-                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
+                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &pointer_screen, snap) {
                                 trs_client::debug_eprintln!("[client] cursor: {e:?}");
                             }
                         }
@@ -3316,7 +3573,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 "Vanilla: Cursor" => {
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
-                        if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
+                        if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &pointer_screen, snap) {
                             trs_client::debug_eprintln!("[client] cursor: {e:?}");
                         }
                     }
@@ -3453,6 +3710,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         control: asks.0 & terraria_rs::sim::input::REQ_CONTROL_HELD != 0,
                         favourite: asks.1,
                     };
+                    // The keyboard alone: with Shift or Ctrl a click could throw something away. Those come later (plan 86, step 3).
+                    let keys = if keyboard_mode.leads() { trs_client::slot_clicks::Keys { shift: keyboard_mode.acts(), ..Default::default() } } else { keys };
+                    if let Some(top) = keyboard_mode.top() {
+                        inv_state.chest.starting_row = top;
+                    }
+                    // The recipe under the highlight is the chosen one.
+                    if let Some((n, view)) = keyboard_mode.recipe() {
+                        inv_state.crafting_ui.view = view;
+                        if let Some(r) = inv_state.crafting_ui.seen.get(n).copied() {
+                            inv_state.crafting_ui.selected = Some(r);
+                        }
+                    }
                     // The split clocks of a held button (`DoDraw` 63129, `DoUpdate` 63842).
                     for _ in 0..ui_ticks {
                         inv_route.stack_split.draw_step();
@@ -3484,6 +3753,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 && sec.npc_shop == 0
                                 && snap.ui.npc_chat_text.bytes.is_empty()
                                 && matches!(trs_client::chat_frame::talk_npc_type(snap, snap.ui.talk_npc), 107);
+                            // The keyboard alone: its key is a click on the button, with the same price and the same questions.
+                            let reforge_now = keyboard_mode.reforges() && reforge_menu;
                             let bank_coins = sim.as_ref().and_then(|s| s.side()).map(|x| x.bank_coins).unwrap_or([0; 4]);
                             let purse = trs_client::hair_window_layer::hair_facts(snap, bank_coins, guide_menu).purse;
                             let (price_adjustment, discount_available) = sim.as_ref().and_then(|s| s.hair()).map_or((1.0, false), |h| (h.price_adjust, h.discount_available));
@@ -3513,6 +3784,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 classic_grid_control: options.settings().classic_crafting_grid,
                                 shift_in_use: keys.shift,
                                 player_inventory: host_inventory_open,
+                                highlight: keyboard_mode.highlight(std::time::Instant::now(), inv_state.chest.rename.active || inv_state.crafting_window.text_input_wanted(), !t.carried.is_air()),
                                 screen_width: hud_screen.width,
                                 screen_height: hud_screen.height,
                                 // `Main.mH`: the minimap pushes the equipment column (and the housing page) down (`DrawInterface_16_MapOrMinimap`).
@@ -3561,9 +3833,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         npc_shop: sec.npc_shop,
                                         // The savings line's four bank totals: the side block of the tick (plan 72, 10a.6 item 3).
                                         savings_bank: bank_coins,
-                                        mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
-                                        mouse_left: hud_screen.mouse_left,
-                                        mouse_left_release: hud_screen.mouse_left_release,
+                                        mouse: if reforge_now {
+                                            use trs_ui::reforge_panel::{BUTTON_OFFSET, PANEL_X, PANEL_Y};
+                                            [PANEL_X + BUTTON_OFFSET[0], PANEL_Y + BUTTON_OFFSET[1]]
+                                        } else {
+                                            [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32]
+                                        },
+                                        mouse_left: hud_screen.mouse_left || reforge_now,
+                                        mouse_left_release: hud_screen.mouse_left_release || reforge_now,
                                         ..trs_client::reforge_frame::ReforgeFacts::default()
                                     },
                                 ),
@@ -3683,6 +3960,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         .map(|(ctx, slot)| (ctx, slot, sec.rows.get(slot).map_or(Default::default(), |r| r.rec)))
                                         .or(out.equip_hover)
                                         .or(out.slot_hover);
+                                    if let Some((context, slot)) = container_slot.or(out.shop.as_ref().and_then(|s| s.hovered_slot).map(|slot| (15, slot))).or(out.slot_hover.or(out.equip_hover).map(|s| (s.0, s.1))) {
+                                        keyboard_mode.follow(context, slot);
+                                    }
+                                    let shop = out.shop.as_ref().filter(|s| s.drawn).map(|_| (trs_client::keyboard_mode::SHOP, sec.rows.len()));
+                                    keyboard_mode.window(out.chest.as_ref().filter(|c| c.drawn).map(|_| (gate.chest, sec.rows.len())).or(shop), if shop.is_some() { 0 } else { inv_state.chest.starting_row });
+                                    let ui = &inv_state.crafting_ui;
+                                    let chosen = ui.selected.and_then(|r| ui.seen.iter().position(|s| *s == r));
+                                    keyboard_mode.recipes(out.crafting.as_ref().filter(|c| c.drawn && inv_state.crafting_visible).map(|c| c.grid), chosen);
+                                    keyboard_mode.gear(&out.equip_slots, !t.carried.is_air());
+                                    keyboard_mode.bag(|slot| t.inventory.get(slot).is_some_and(|s| trs_client::keyboard_mode::wearable(&s.item)));
+                                    keyboard_mode.forge(reforge_menu.then_some(reforge_item), std::time::Instant::now());
+                                    let heads = out.housing_top.zip(sim.as_ref().and_then(|s| s.town())).map_or(vec![], |(top, f)| trs_client::town_client::housing_icons(&f.npcs, top, [hud_screen.width, hud_screen.height], 0.85));
+                                    keyboard_mode.houses(&heads);
                                     if let (true, Some((context, slot, item))) = (gate.player_inventory, over) {
                                         if let (Some((ctx, _, rec)), Some(loc)) = (out.slot_hover.filter(|s| s.0 != 0 && over == Some(*s)), loader.as_ref().and_then(|l| l.localization.as_ref())) {
                                             let base = |ty: i32| loc.lang.item_name(&loc.manager, ty).value(&loc.manager.globals).unwrap_or_default();
@@ -3708,7 +3998,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         pointed = Some(at);
                                         hud.cursor_override = trs_client::slot_clicks::cursor(&at, keys, &windows, t.inventory.iter().take(50).map(|s| &s.item), sec.rows.iter().map(|r| &r.rec));
                                         let buttons = trs_client::slot_clicks::Buttons {
-                                            left_press: hud_screen.mouse_left && hud_screen.mouse_left_release,
+                                            // The keyboard alone: only from one side to the other, or out of the trash or off the body (7), never into the trash.
+                                            left_press: hud_screen.mouse_left && hud_screen.mouse_left_release && (!keyboard_mode.acts() || matches!(hud.cursor_override, Some(8 | 9)) || matches!(context, 5 | 6 | 8..=12 | 16..=20 | 33) && hud.cursor_override == Some(7)),
                                             right: hud_screen.mouse_right,
                                             right_press: hud_screen.mouse_right && hud_screen.mouse_right_release,
                                         };
@@ -3718,6 +4009,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                             for rec in trs_client::slot_clicks::clicks(&at, keys, &windows, buttons, &mut inv_route.stack_split) {
                                                 inv_state.coin.clicked(slot as usize, context);
                                                 inv_route.queue.push(rec);
+                                                if t.carried.is_air() {
+                                                    keyboard_mode.taken_from(context, slot as usize);
+                                                }
                                             }
                                         }
                                     }
@@ -3800,7 +4094,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         let query = craft_inter.as_ref().and_then(|i| i.get(8)).map_or("", |s| s.as_str());
                                         if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
                                             let air = t.carried.item.type_ == 0 || t.carried.item.stack == 0;
-                                            let drawn = town_client.draw_page(&mut ui_batch, ui_bridge.assets(), f, &hud_screen, top, h.frame.inventory_back, query, air);
+                                            let drawn = town_client.draw_page(&mut ui_batch, ui_bridge.assets(), f, &hud_screen, top, h.frame.inventory_back, query, air, keyboard_mode.house());
+                                            if let (Some(row), Some(fonts)) = (keyboard_mode.house_letters(), ui_bridge.fonts()) {
+                                                let corners: Vec<[f32; 2]> = heads.iter().map(|h| h.at.map(|v| v as f32)).collect();
+                                                let px = ui_bridge.assets().get("Images/MagicPixel");
+                                                let _ = trs_client::inventory_layer::draw_places(&mut ui_batch, px, &fonts, &trs_client::keyboard_mode::GEAR_HINTS, &corners, row);
+                                            }
                                             let _ = ui_batch.end();
                                             match drawn {
                                                 Ok(o) => apply_town_out(o, &mut mouse_hover, &mut frame_mouse_interface, &mut audio, &mut inv_route),
@@ -4114,6 +4413,27 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     true
                 }
                 name if trs_client::world_marks::LAYERS.contains(&name) => {
+                    if ui_bridge.ready() && name == "Vanilla: Entity Markers" {
+                        if let (Some(t), Some(snap)) = (keyboard_mode.aim.locked(), snap_now) {
+                            let time = snap.world.global_time_wrapped_hourly as f32;
+                            if let Err(e) = trs_client::world_marks::draw_lock(&mut ui_batch, ui_bridge.assets(), &raw_screen, local_grav_dir, t.corner, t.size, time) {
+                                trs_client::debug_eprintln!("[client] the marks of the locked enemy: {e:?}");
+                            }
+                        }
+                    }
+                    if let (true, "Vanilla: Entity Markers", Some(fonts)) = (ui_bridge.ready(), name, ui_bridge.fonts()) {
+                        if let Some(line) = keyboard_mode.aim.line() {
+                            if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                                let _ = trs_client::inventory_layer::draw_line(&mut ui_batch, ui_bridge.assets().get("Images/MagicPixel"), &fonts, &line, [hud_screen.width, hud_screen.height]);
+                                let _ = ui_batch.end();
+                            }
+                        }
+                        for (key, thing) in keyboard_mode.hints().iter().filter(|h| !matches!(h.1.what, trs_client::keyboard_mode::What::Talk(_))) {
+                            if let Err(e) = trs_client::world_marks::draw_key(&mut ui_batch, ui_bridge.assets(), &fonts, &raw_screen, local_grav_dir, thing, key) {
+                                trs_client::debug_eprintln!("[client] the letters in the world: {e:?}");
+                            }
+                        }
+                    }
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
                         let hand = trs_client::inventory_layer::phase_table(snap).map(|t| {
                             let held = trs_client::hud_inputs::local_player(&snap.players, &snap.entities).and_then(|(p, _)| t.inventory.get(p.selected_item.max(0) as usize).map(|s| s.item.type_));
@@ -4215,6 +4535,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     true
                 }
                 "Vanilla: NPC / Sign Dialog" => {
+                    talk_options.clear();
+                    let picked = talk_pick.take();
                     if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
                         let talk = snap.ui.talk_npc;
                         let sign = snap.ui.sign_index;
@@ -4296,7 +4618,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                             trs_client::debug_eprintln!("[client] sign caret: {e:?}");
                                         }
                                     }
-                                    if let Some((_, kind)) = out.buttons.as_ref().and_then(|b| b.interact) {
+                                    if let Some(b) = &out.buttons {
+                                        talk_options.extend(choices.iter().zip(&b.rects).map(|(c, r)| (c.kind, *r)));
+                                    }
+                                    // The keyboard alone: the letter of an option stands before it.
+                                    for (key, thing) in keyboard_mode.hints().iter().filter(|h| matches!(h.1.what, trs_client::keyboard_mode::What::Talk(_))) {
+                                        let at = [thing.corner[0] - 11.0, thing.at[1]];
+                                        if let Err(e) = trs_client::inventory_layer::draw_label(&mut ui_batch, ui_bridge.assets().get("Images/MagicPixel"), &fonts, at, key, [255, 231, 69, 255]) {
+                                            trs_client::debug_eprintln!("[client] the letters of the talk: {e:?}");
+                                        }
+                                    }
+                                    let picked = picked.filter(|k| choices.iter().any(|c| c.kind == *k));
+                                    if let Some(kind) = out.buttons.as_ref().and_then(|b| b.interact).map(|i| i.1).or(picked) {
                                         if reads {
                                             let asked = game_text.sign_click(kind, sign, &text_u16);
                                             client_actions.extend(asked.actions);
@@ -4410,7 +4743,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Mouse Text" => {
                     // Layer 33 (`DrawInterface_33_MouseText`): the hover name sets the cache, then the ruler and instrument texts.
                     if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
-                        let facts = trs_client::mouse_text_client::mouse_text_facts(snap, &hud_screen, mouse_hover.clone());
+                        let facts = trs_client::mouse_text_client::mouse_text_facts(snap, &text_screen, mouse_hover.clone());
                         let mut layer = mouse_text.layer_in(&facts);
                         layer.opaque_box = options.settings().opaque_box_behind_tooltips;
                         let own = sim.as_ref().and_then(|s| s.looks()).map_or(Default::default(), |l| l.own);
@@ -4666,9 +4999,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if ui_frame.pending_mouse_text {
             if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
                 if let Some((p, _)) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
-                    let mut facts = trs_client::mouse_text_client::mouse_text_facts(snap, &hud_screen, mouse_hover.clone());
+                    let mut facts = trs_client::mouse_text_client::mouse_text_facts(snap, &text_screen, mouse_hover.clone());
                     facts.map_fullscreen = map_client.as_ref().is_some_and(|m| m.view.fullscreen);
-                    let cursor_env = trs_client::hud::cursor_env(&hud, &hud_screen, Some(&p), snap);
+                    let cursor_env = trs_client::hud::cursor_env(&hud, &pointer_screen, Some(&p), snap);
                     let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                     let input = trs_ui::textdraw::TextInput { pulse, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
                     // The item tooltip (`Main.HoverItem`, round 4 item 4): the lines' inputs from the snapshot's UI section and the strings.

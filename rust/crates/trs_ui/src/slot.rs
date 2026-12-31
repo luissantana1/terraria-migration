@@ -65,6 +65,8 @@ pub struct SlotFrame {
     pub disco: [i32; 3],
     /// `ItemSlot.DrawNewAndShinyHighlightOverride` (a client static, false by default).
     pub new_and_shiny_override: bool,
+    /// The mode for the keyboard alone (plan 86): the context and number of the slot that is filled yellow, as the chosen one of the hotbar.
+    pub lit: Option<(i32, i32)>,
     /// `Main.DoGlowingMouseItemDraw` (the carried item's glow: a hook, 8e1).
     pub do_glowing_mouse_item_draw: bool,
     /// `ownedProjectileCounts[1098] > 0 || ownedProjectileCounts[1123] > 0` (the notification icon of 5667 and 6174).
@@ -488,6 +490,7 @@ fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
         ("Images/Inventory_Back", f.inventory_back)
     } else {
         match glow_background(d) {
+            _ if f.lit == Some((d.context, d.slot)) => ("Images/Inventory_Back14", [255; 4]),
             Some(g) => g,
             None => inventory_background(f, d, gold)?,
         }
@@ -936,6 +939,7 @@ mod coin_draw_tests {
             g_fade: 255,
             disco: [0, 0, 0],
             new_and_shiny_override: false,
+            lit: None,
             do_glowing_mouse_item_draw: false,
             owned_notification_projectiles: false,
             potion_delay: 0,
@@ -1107,6 +1111,7 @@ mod glow_draw_tests {
             g_fade: 255,
             disco: [0; 3],
             new_and_shiny_override: false,
+            lit: None,
             do_glowing_mouse_item_draw: false,
             owned_notification_projectiles: false,
             potion_delay: 0,
@@ -1141,6 +1146,7 @@ mod link_point_draw_tests {
             g_fade: 255,
             disco: [0; 3],
             new_and_shiny_override: false,
+            lit: None,
             do_glowing_mouse_item_draw: false,
             owned_notification_projectiles: false,
             potion_delay: 0,

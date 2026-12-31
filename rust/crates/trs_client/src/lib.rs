@@ -79,6 +79,8 @@ pub mod input_harness;
 pub mod input_send;
 pub mod inventory_layer;
 pub mod inventory_toggle;
+pub mod keyboard_aim;
+pub mod keyboard_mode;
 pub mod item_inputs;
 pub mod items;
 pub mod lights;

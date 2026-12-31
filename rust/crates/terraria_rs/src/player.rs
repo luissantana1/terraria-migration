@@ -151,6 +151,26 @@ pub const PLAYER_LOCAL_CMD_HOUSE_ASSIGN: u16 = 29;
 pub const PLAYER_LOCAL_CMD_CRAFTING_WINDOW: u16 = 32;
 /// Kind 33 `SUMMON` (approved by the user, 2026-12-30): the summon buttons of Journey worlds (`trs_game::quality::summon`): `ints[0]` the net id, `ints[1]` 1 for an enemy.
 pub const PLAYER_LOCAL_CMD_SUMMON: u16 = 33;
+/// Kind 34 `BAG_SIDE` (asked for by the user, 2026-12-30): the item in the slot `ints[0]` of the bag goes from the hotbar to the rows under it, or from there to the
+/// hotbar (`trs_game::quality::other_side`).
+pub const PLAYER_LOCAL_CMD_BAG_SIDE: u16 = 34;
+/// Kind 35 `EXCHANGE` (asked for by the user, 2026-12-30): what is in the slot `ints[1]` of the context `ints[0]` and in another slot, `ints[2]` (its context above the low
+/// 16 bits), change places (`trs_game::quality::exchange`).
+pub const PLAYER_LOCAL_CMD_EXCHANGE: u16 = 35;
+/// Kind 36 `DEAL` (asked for by the user, 2026-12-30): with a shop open, the slot `ints[1]` of the context `ints[0]`: of the shop (15), so many (`ints[2]`, 1 to 10) of
+/// it are bought into the bag; of the bag (0 to 2), its stack is sold.
+pub const PLAYER_LOCAL_CMD_DEAL: u16 = 36;
+/// Kind 37 `USE_SLOT` (asked for by the user, 2026-12-30): the item in the slot `ints[1]` of the context `ints[0]` is put on, opened, or used once from where it lies
+/// (`trs_game::quality::use_from`).
+pub const PLAYER_LOCAL_CMD_USE_SLOT: u16 = 37;
+/// Kind 38 `TURN_ROWS` (asked for by the user, 2026-12-30): the hotbar and the first row of the bag under it change places, with the bag open or closed
+/// (`trs_game::quality::turn_rows`).
+pub const PLAYER_LOCAL_CMD_TURN_ROWS: u16 = 38;
+/// Kind 39 `MAKE` (asked for by the user, 2026-12-30): the recipe `ints[0]` is made up to `ints[1]` times (1 to 10) straight into the bag, `ints[2]` 1 also from what
+/// lies in the chests nearby (`trs_game::quality::make`).
+pub const PLAYER_LOCAL_CMD_MAKE: u16 = 39;
+/// Kind 40 `LOCK_ON` (asked for by the user, 2026-12-30): `ints[0]` 1: the client is told of the enemies it can lock on to with every tick (kind 0x98); 0: no longer.
+pub const PLAYER_LOCAL_CMD_LOCK_ON: u16 = 40;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 

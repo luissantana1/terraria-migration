@@ -8,7 +8,8 @@
 /// (so the generated `UI_SHEETS` list and its source check stay as they are). `Images/Extra_48` is the emote wheel's sheet (the
 /// emote menu's button frames are sized by it; `trs_ui::emote_menu`, `effects.rs` EMOTE_SHEET).
 /// Plan 74, 15-9b: the world creation preview, the seed icons and the world icons too; those screens take the size of a sheet when they are built.
-pub const BRIDGE_EXTRA_SHEETS: [&str; 49] = [
+pub const BRIDGE_EXTRA_SHEETS: [&str; 50] = [
+    "Images/UI/LockOn_Cursor",
     "Images/UI/Bestiary/Button_Search_2",
     "Images/Extra_48",
     "Images/UI/Creative/Journey_Toggle",

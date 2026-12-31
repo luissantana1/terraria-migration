@@ -44,6 +44,8 @@ pub struct Game {
     pub disco_style: Var<i32>,
     /// The research page of the Journey menu is open (`CreativeUI.IsShowingResearchMenu`): the client's window.
     pub research_menu: std::cell::Cell<bool>,
+    /// The keyboard locks on to an enemy: the client is told where they are (`looks::targets`).
+    pub lock_on: std::cell::Cell<bool>,
     /// The player holds a shift or a control key (`Main.keyState`): the client's keyboard.
     pub shift_key: std::cell::Cell<bool>,
     pub control_key: std::cell::Cell<bool>,
@@ -73,7 +75,7 @@ impl Game {
 
     /// An empty world; every static field is zero or null.
     pub fn new(width: i32, height: i32) -> Game {
-        Game { grid: Grid::new(width, height), statics: Statics::default(), disco_style: Default::default(), research_menu: Default::default(), shift_key: Default::default(), control_key: Default::default(), spelunker: Default::default(), sync: Default::default(), net: Default::default(), effects: Default::default(), tell: Default::default(), mods: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
+        Game { grid: Grid::new(width, height), statics: Statics::default(), disco_style: Default::default(), research_menu: Default::default(), lock_on: Default::default(), shift_key: Default::default(), control_key: Default::default(), spelunker: Default::default(), sync: Default::default(), net: Default::default(), effects: Default::default(), tell: Default::default(), mods: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
     }
 
     /// The game without a world: every class has started (plan 75, 15b-2a).

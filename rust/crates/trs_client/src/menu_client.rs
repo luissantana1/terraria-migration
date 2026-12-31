@@ -500,6 +500,8 @@ pub struct MenuClient {
     pub credits: trs_ui::credits_roll::CreditsRoll,
     /// The blocks of names that were drawn already, behind what is on the credits' stage.
     names_behind: usize,
+    /// `TRS_PLAY`: the files of the character and of the world the menu starts by itself, once, when it has the lists.
+    pub start_with: Option<[String; 2]>,
     /// The file of the character that was last chosen (`Main.LocalPlayer`).
     pub last_character: Option<String>,
     want_credits: bool,
@@ -612,6 +614,7 @@ impl MenuClient {
             back: false,
             credits: Default::default(),
             names_behind: 0,
+            start_with: None,
             last_character: None,
             want_credits: false,
             want_advanced: false,
@@ -1012,6 +1015,9 @@ impl MenuClient {
                 }
             }
         }
+        if lists.is_some() && loc.is_some() && self.frames > 2 {
+            self.step_start_with();
+        }
         self.step_new_character();
         self.step_mods(lists.is_some());
         if self.opening.is_some() {
@@ -1113,6 +1119,7 @@ impl MenuClient {
         if self.controls.is_open() {
             // Its sounds of the last draw, and of this update unless it closes.
             let end = self.controls.update_at([mouse.x as f32, mouse.y as f32], mouse.left, false);
+            self.keyboard_only();
             if let Some(s) = self.controls.screen.as_mut() {
                 self.sounds.append(&mut s.ui.tree.sounds);
             }
@@ -1375,6 +1382,20 @@ impl MenuClient {
         self.state.menu_mode = mode::CHARACTER_SELECT;
     }
 
+    /// Both picked as by the clicks on their Play buttons. One that is not there leaves the menu as it is.
+    fn step_start_with(&mut self) {
+        let Some([who, place]) = self.start_with.take() else { return };
+        let is = |id: &str, name: &str| std::path::Path::new(id).file_name().is_some_and(|f| f == name);
+        let character = self.lists.players.iter().find(|p| is(&p.id, &who)).map(|p| p.id.clone());
+        let world = self.lists.worlds.iter().find(|w| is(&w.id, &place)).map(|w| w.id.clone());
+        let (Some(character), Some(world)) = (character, world) else {
+            eprintln!("[client] TRS_PLAY: {who} or {place} is not among the saves");
+            return;
+        };
+        self.apply_select_out(CharSelectOut::Play { id: character });
+        self.apply_world_item(WorldItemOut::Play { id: world, menu_mode: 10, play_world: true });
+    }
+
     /// At each tick: when the new character's file is there, the list is shown with it.
     fn step_new_character(&mut self) {
         let Some(w) = self.new_character.take_if(|w| w.is_done()) else { return };
@@ -1460,6 +1481,7 @@ impl MenuClient {
             controls_client::name_modded(&mut texts);
         }
         self.controls.mod_keys = self.mod_keys(true);
+        self.keyboard_only();
         self.controls.open(assets, [screen[0] as f32, screen[1] as f32], 1.0, texts, true);
     }
 

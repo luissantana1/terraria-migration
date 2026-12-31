@@ -142,6 +142,8 @@ pub struct ModsMenu {
     in_game: bool,
     /// A key was set: the names of all, for the game that runs.
     pub keys_set: Option<Vec<String>>,
+    /// `keyboard_only` has looked at what was kept.
+    keyboard_read: bool,
     other: Lists,
     want: Option<(Page, Shown, From, f32)>,
     page: Option<(CardsScreen, Shown, From)>,
@@ -1045,14 +1047,16 @@ impl MenuClient {
 
     /// `name`: what a creature is called, by net id. Those of the bestiary: no pieces of others are among them, and what mods have.
     pub fn open_summon(&mut self, enemies: bool, name: &dyn Fn(i32) -> String) {
-        let table = trs_ui::bestiary_table::built_in();
-        let mut all: Vec<(i32, String, &'static str)> = table.iter().flat_map(|t| &t.entries).filter(|e| e.is_friendly() != enemies).filter_map(|e| {
-            let id = *e.net_ids.first()?;
-            Some((id, name(id), if e.is_boss() { "Boss" } else if e.rule == trs_ui::bestiary_table::Rule::Town { "Town" } else { "" }))
-        }).collect();
+        use trs_game::creatures::{self, Sort};
+        let said = |sort| match sort {
+            Sort::Town => "Town",
+            Sort::Boss => "Boss",
+            _ => "",
+        };
+        let mut all: Vec<(i32, String, &'static str)> = creatures::all().filter(|c| c.1.is_friendly() != enemies).map(|(id, sort)| (id, name(id), said(sort))).collect();
         if self.plays_with_mods() {
             self.read_mods(false);
-            let of_vanilla = |id: i32| table.is_some_and(|t| t.entries.iter().any(|e| e.is_friendly() && e.net_ids.contains(&id)));
+            let of_vanilla = |id: i32| creatures::sort_of(id).is_some_and(Sort::is_friendly);
             all.extend(self.mods.read.npcs().filter(|(_, n)| (n.arrives.is_some() || of_vanilla(n.like)) != enemies).map(|(id, n)| (id, n.title.clone(), if n.boss { "Boss" } else if n.arrives.is_some() { "Town" } else { "" })));
         }
         all.retain(|a| !a.1.is_empty());
@@ -1148,6 +1152,23 @@ impl MenuClient {
         };
         let now = settings::keys(&self.mods.read, &saved);
         self.mods.read.keys().zip(now).filter(|(k, _)| !off(&k.key)).map(|(k, (_, set))| [k.key.clone(), k.title.clone(), settings::key_title(&set), of(&k.key)]).collect()
+    }
+
+    /// Whether the game is played with the keyboard alone, as it was kept, or as it was just set on the Controls page: then it is kept.
+    pub fn keyboard_only(&mut self) -> bool {
+        use crate::keyboard_mode::OPTION;
+        let ask = !self.mods.keyboard_read;
+        if let Some(mods) = self.settings_folder().filter(|_| ask || self.controls.keyboard_only_changed) {
+            if std::mem::take(&mut self.controls.keyboard_only_changed) {
+                if let Err(e) = settings::save(&mods, OPTION, self.controls.keyboard_only.then(|| "true".to_string())) {
+                    eprintln!("[client] the option for the keyboard alone was not saved: {e}");
+                }
+            } else {
+                self.controls.keyboard_only = settings::saved(&mods).get(OPTION).is_some_and(|v| v == "true");
+            }
+            self.mods.keyboard_read = true;
+        }
+        self.controls.keyboard_only
     }
 
     /// A key was pressed while one was waited for, on the page of the mod or on that of vanilla's controls.
@@ -1846,7 +1867,7 @@ mod tests {
         c.quality_page();
         let (page, shown, from, _) = c.mods.want.as_ref().unwrap();
         let Shown::Settings(_, keys) = shown else { panic!() };
-        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 11));
+        assert_eq!((page.title.as_str(), from, keys.len()), ("Quality of Life", &From::Menu(mode::SETTINGS), 12));
         assert!(page.cards.iter().all(|c| c.state.0 != "On" && c.buttons.len() == [1, 2][["Lasting Potions", "Item Magnet", "Vein Mining", "Journey Worlds"].contains(&c.title.as_str()) as usize]));
         // The one that needs another.
         let bank = "From the Piggy Bank";
@@ -1859,9 +1880,9 @@ mod tests {
         assert_eq!(card(&c, "Lasting Potions").state.0, "On");
         // The keys are among the controls while the option is on.
         let tile = "Vein Mining: Add or Remove Tile (+ Right Click)";
-        assert!(c.mod_keys(true).is_empty());
+        assert_eq!(c.mod_keys(true).iter().map(|k| k[1].as_str()).collect::<Vec<_>>(), ["Quick Recall"]);
         c.set_one(&mods, quality::NAME, "quality_of_life:vein", 0);
-        assert_eq!(c.mod_keys(true).iter().map(|k| (k[1].as_str(), k[3].as_str())).collect::<Vec<_>>(), [("Vein Mining", "Quality of Life"), (tile, "Quality of Life")]);
+        assert_eq!(c.mod_keys(true).iter().map(|k| (k[1].as_str(), k[3].as_str())).collect::<Vec<_>>(), [("Vein Mining", "Quality of Life"), (tile, "Quality of Life"), ("Quick Recall", "Quality of Life")]);
         c.set_one(&mods, quality::NAME, "quality_of_life:vein", 1);
         assert_eq!(c.mods.want.as_ref().unwrap().0.cards.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Most Tiles", "Diagonal", "Tiles", "Vein Mining", tile]);
         assert_eq!(settings::saved(&mods)["quality_of_life:lasting_potions"], "true");
@@ -1872,6 +1893,14 @@ mod tests {
         assert!(c.quality_on("journey_npcs"));
         c.set_one(&mods, quality::NAME, "quality_of_life:journey", 1);
         assert_eq!(c.mods.want.as_ref().unwrap().0.cards.iter().map(|c| (c.title.as_str(), c.state.0.as_str())).collect::<Vec<_>>(), [("All Items", "On"), ("Summon NPCs", "On"), ("Summon Enemies", "On")]);
+        // Who can be summoned: people first.
+        for (enemies, first, there) in [(false, "Town", 22), (true, "", 4)] {
+            c.open_summon(enemies, &|id| format!("name {id}"));
+            assert!(c.mods.creatures.len() > 100 && c.mods.creatures.iter().any(|a| a.0 == there));
+            assert_eq!(c.mods.want.as_ref().unwrap().0.cards[0].state.0, first);
+        }
+        c.mods.in_game = false;
+        c.quality_page();
         // The list of tiles.
         c.list_page("quality_of_life:vein_list");
         assert_eq!(c.mods.want.as_ref().unwrap().0.title, "Tiles: 30 blocks");
@@ -1882,11 +1911,18 @@ mod tests {
         // Its keys are on the page of vanilla's controls, and are set there.
         let keys = |c: &mut MenuClient| c.mod_keys(true).into_iter().map(|k| [k[0].clone(), k[2].clone(), k[3].clone()]).collect::<Vec<_>>();
         let row = |key: &str, set: &str| [key, set, "Quality of Life"].map(String::from);
-        assert_eq!(keys(&mut c), [row("quality_of_life:vein_mine", "~"), row("quality_of_life:vein_tile", "~")]);
+        assert_eq!(keys(&mut c), [row("quality_of_life:vein_mine", "~"), row("quality_of_life:vein_tile", "~"), row("quality_of_life:quick_recall", "V")]);
+        // The mode for the keyboard alone: off at first, kept as soon as it is set.
+        assert!(!c.keyboard_only());
+        (c.controls.keyboard_only, c.controls.keyboard_only_changed) = (true, true);
+        assert!(c.keyboard_only());
+        assert_eq!(settings::saved(&mods)[crate::keyboard_mode::OPTION], "true");
+        (c.controls.keyboard_only, c.mods.keyboard_read) = (false, false);
+        assert!(c.keyboard_only(), "read again");
         c.controls.mod_listening = Some("quality_of_life:vein_tile".into());
         c.heard_key("K");
         assert_eq!(settings::saved(&mods)["quality_of_life:vein_tile"], "K");
-        assert_eq!(c.mods.keys_set, Some(vec!["OemTilde".to_string(), "K".to_string()]));
+        assert_eq!(c.mods.keys_set, Some(["OemTilde", "K", "V"].map(String::from).to_vec()));
         assert_eq!(keys(&mut c)[1], row("quality_of_life:vein_tile", "K"));
         std::fs::remove_dir_all(d).unwrap();
     }

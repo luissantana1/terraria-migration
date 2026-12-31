@@ -57,6 +57,11 @@ pub struct Own {
     /// The item shown at the pointer for the one in hand (a biome's torch), and what a wand would use up (0: nothing).
     pub held_shown: i32,
     pub wand_uses: i32,
+    /// How many tiles the aim of the keyboard may go away with the item in hand, to the side and up or down.
+    pub reach: [i32; 2],
+    /// How many ticks one of what he builds with takes (0: nothing to build with), and whether the item shoots.
+    pub pace: i32,
+    pub shoots: bool,
 }
 
 /// What stands on furniture and hangs on anchors near the player (V-5).
@@ -102,6 +107,8 @@ pub struct Looks {
     pub furniture: Furniture,
     /// The effects that began in this tick (V-6): what they are, and with what. From 210 on, calls about the fish at a bobber.
     pub particles: Vec<(i32, trs_present::particles::Settings)>,
+    /// The enemies that can be locked on to, while that is asked for. Whether they can be seen is not known here.
+    pub targets: Vec<crate::keyboard_aim::Target>,
 }
 
 impl Looks {
@@ -195,6 +202,9 @@ pub fn decode(b: &[u8]) -> Result<Looks, String> {
         curse: r.u8()?,
         sun_scorch: r.u16()?,
         carried: r.u16()?,
+        reach: [r.u8()? as i32, r.u8()? as i32],
+        pace: r.u8()? as i32,
+        shoots: r.u8()? != 0,
     };
     let f = &mut l.furniture;
     for _ in 0..r.u16()? {
@@ -213,6 +223,12 @@ pub fn decode(b: &[u8]) -> Result<Looks, String> {
         let mut v = || Ok::<_, String>(trs_present::dust::Vec2::new(r.f32()?, r.f32()?));
         let (position, movement) = (v()?, v()?);
         l.particles.push((kind, trs_present::particles::Settings { position, movement, info: r.i32()?, player }));
+    }
+    for _ in 0..r.u16()? {
+        let npc = r.u16()? as i32;
+        let mut two = || Ok::<_, String>([r.f32()?, r.f32()?]);
+        let (corner, size, aim) = (two()?, two()?, two()?);
+        l.targets.push(crate::keyboard_aim::Target { npc, corner, size, aim, free: r.u8()? != 0, lit: true });
     }
     if !r.0.is_empty() {
         return Err("a frame of kind 0x98 with more than it says".into());
@@ -245,7 +261,7 @@ mod tests {
         b.push(0b1001);
         [50f32, 60.0, 0.5].iter().for_each(|v| b.extend(v.to_le_bytes()));
         [4388i32, 9].iter().for_each(|v| b.extend(v.to_le_bytes()));
-        b.extend([2, 44, 1, 8, 4]);
+        b.extend([2, 44, 1, 8, 4, 6, 5, 10, 1]);
         b.extend([1, 0, 20, 0, 30, 0, 75, 0]);
         b.extend(1.5f32.to_le_bytes());
         b.push(-12i8 as u8);
@@ -259,9 +275,13 @@ mod tests {
         b.extend([1, 0, 61, 2]);
         [1f32, 2.0, 3.0, 4.0].iter().for_each(|v| b.extend(v.to_le_bytes()));
         b.extend(77i32.to_le_bytes());
+        b.extend([1, 0, 12, 0]);
+        [16f32, 32.0, 18.0, 40.0, 25.0, 50.0].iter().for_each(|v| b.extend(v.to_le_bytes()));
+        b.push(1);
         let l = decode(&b).unwrap();
         assert_eq!((l.wof, l.wof_area, l.invasion_type, l.slime_rain, l.lanterns, l.sandstorm), (7, [100, 900], 4, true, false, true));
         assert_eq!((l.particles[0].0, l.particles[0].1.movement.y, l.particles[0].1.info, l.particles[0].1.player), (61, 4.0, 77, 2));
+        assert_eq!(l.targets, [crate::keyboard_aim::Target { npc: 12, corner: [16.0, 32.0], size: [18.0, 40.0], aim: [25.0, 50.0], free: true, lit: true }]);
         assert_eq!(l.severity, 0.75);
         assert_eq!(l.items[&9], ItemLooks { shimmered: true, on_conveyor: false, shimmer_time: 0.5, since_spawned: 33 });
         assert_eq!((l.projectiles[&261], l.layer(261), l.layer(3)), ((3, 0x04030201), 3, 0));
@@ -271,7 +291,7 @@ mod tests {
         assert_eq!((l.players[&0].beard, l.players[&0].shadow_pos[2], l.players[&0].shadow_frames[30]), (3, [9.0, 10.0], 30));
         assert!(l.sight.treasure && l.sight.fire_walk && !l.sight.danger && l.dials_ready == [false, true]);
         assert_eq!((l.lava_opacity, l.defense), (0.4, 7));
-        assert_eq!(l.own, Own { ruler_line: true, way_free: true, shadow_pos2: [50.0, 60.0], music_dist: 0.5, held_shown: 4388, wand_uses: 9, curse: 2, sun_scorch: 300, carried: 1032, ..Own::default() });
+        assert_eq!(l.own, Own { ruler_line: true, way_free: true, shadow_pos2: [50.0, 60.0], music_dist: 0.5, held_shown: 4388, wand_uses: 9, curse: 2, sun_scorch: 300, carried: 1032, reach: [6, 5], pace: 10, shoots: true, ..Own::default() });
         let f = &l.furniture;
         assert_eq!(f.items[&(20, 30)], trs_world::draw::Contents { item: 75, scale: 1.5, rare: -12, color: [1, 2, 3, 4], alpha: 5, glow_mask: -1 });
         assert_eq!((f.points[0], f.kites[&8]), (TrailPoint { x: 6.0, y: 7.0, rot: 0.5, dir: -1 }, ([10.0, 20.0], 0.25)));
