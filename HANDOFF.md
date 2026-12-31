@@ -87,7 +87,7 @@ for it: round boxes, letters, items and clips of a mod, typing, the wheel, hints
 - what the user finds while playing (this has been most of the work lately);
 - what Calamity still lacks: Moon Lord and some flying and worm enemies in Revengeance, shaders, the mod's own windows and life bars, music and scenes, changed tooltips,
   the jungle temple, Giant Hive tree, astral meteor and hardmode ores, tile entities in buildings, happiness (`mod-translator/README.md`, "What it knows, and what not");
-- baked mods (`plans/83-baked-mods.md`, only planned); mods that run on the server only (14h, optional);
+- baked mods (`plans/83-baked-mods.md`, planned anew 2026-12-31, waits for the user's answers); mods that run on the server only (14h, optional);
 - the Windows package is of 2026-12-27 and has none of the later changes (`tools/build-windows.sh`).
 
 **One repository, public.** The mod translator lies in `mod-translator/`, with its own `CLAUDE.md` (until 2026-12-29 a private repository of its own beside this one; texts and

@@ -58,7 +58,7 @@ A mod that is built on a library named in `Translation.InKit` (`src/Glue.cs`; no
 
 ## Baking a mod into the game
 
-The same `code/` is also built as a plain Rust library (`rlib`) and reaches the game only through `trs_mod`. The game cannot take such a library in yet: that is `../plans/83-baked-mods.md`, parts B-1 to B-3. The mod's folder does not have to be translated again for it.
+The same `code/` is also built as a plain Rust library (`rlib`) and reaches the game only through `trs_mod`. The game cannot take such a library in yet: how it will is in `../plans/83-baked-mods.md` (written anew 2026-12-31: a native library a mod, beside `mod.wasm`). The mod's folder does not have to be translated again for it.
 
 ## What it knows, and what not
 
