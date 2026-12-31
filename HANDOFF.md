@@ -10,7 +10,10 @@ half done.
 came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
-**The last thing done:** **plan 88** (2026-12-30, asked for by the user; not yet played): mods aim as in vanilla, look along a line last, and boss fights can be measured (`--boss`). The boss fights showed two
+**The last thing done:** **plan 89** (2026-12-30, asked for by the user): measured where the time goes in fights with the most enemies; nothing changed. Most to gain: Cheat Sheet and Recipe Browser (2.3 of 10.4 ms with
+closed windows, and the spikes). What to build waits for the user.
+
+**Before it:** **plan 88** (2026-12-30, asked for by the user; not yet played): mods aim as in vanilla, look along a line last, and boss fights can be measured (`--boss`). The boss fights showed two
 faults of the translator, fixed: long names of pictures switched off Calamity's drawing, and what a maker writes into a new shot was lost (the Devourer of Gods' second phase, stealth strikes). `made` is 18: **mods must be
 translated again.**
 
