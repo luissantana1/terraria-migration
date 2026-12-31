@@ -72,3 +72,21 @@ Checked: translator tests, 50 tests of the game with mods, 24 pictures of both m
 
 **Found on the way:** the benchmark's crowd makes Calamity's `PermafrostBlast` without the size its boss gives it; the mod's own drawing loop then never ends, and the game stops it after 10 seconds and leaves Calamity's drawing out for the
 rest of that run. It cannot come up in play as far as the code shows. The formula that takes out the longest tick hid it. The two "200 creatures, 200 shots" columns above have it on every side.
+
+## In the window, checked for stutters (2026-12-31)
+
+Real 60 Hz clock, screen limited to 60 frames a second, about 190 Calamity enemies.
+
+| Run | Frames/s | Slowest 1 % | Frames over 20 / 25 ms | Frames without a new tick |
+|---|---|---|---|---|
+| 35 s, before (`made` 18) | 59.9 | 45.1/s | 12 / 1 | 6 |
+| 35 s, after (`made` 19) | 59.9 | 47.6/s | 5 / 1 | 0 |
+| 5 minutes, after | 60.0 | 50.4/s | 47 / 0 | 19 |
+
+The one frame over 25 ms in the short runs is the script's own screenshot. In the five minutes the window's memory stood still at 2,646 MB and the game's at 941 MB, and no function of a mod failed.
+Point Shop before and after: 10 pictures by scripted clicks, at most one pixel differs.
+
+**Found, not fixed: the growing number of pictures.** It rose from 1,352 to about 10,660 in some three minutes and stopped there, with 9,065 more names that have no file.
+`npcs.rs` (`prepare`, and the draw before the body) takes `ai[1]` of anything whose `type_` is 1, 59, 147, 184 or 537 for the item a slime holds. A mod's creature that is like
+one of these has that `type_` too, and Calamity counts time in `ai[1]`: each value asks for `Images/Item_<ai[1]>`, and that item is drawn inside the creature. By the same reading `ported` leaves such a creature out
+while `ai[1]` is one of `TYPE1_ALPHA_CASES`. Both should ask first whether the creature is a mod's. From the code; not yet seen in a picture.
