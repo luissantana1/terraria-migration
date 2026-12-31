@@ -49,6 +49,46 @@ fn kind(g: &Game, x: i32, y: i32) -> i32 {
     if t.s_tile_header.get() & 32 != 0 { t.type_.get() as i32 } else { -1 }
 }
 
+/// The key of the list and a right click: the tile goes in, and with the next click out.
+#[test]
+fn vein_tile() {
+    deep("vein-tile", |g, set| {
+        let p = g.main.player.get().at(0).get();
+        let file = PathBuf::from(g.save_path().0.as_deref().unwrap()).join("Mods/settings.txt");
+        let t = g.grid.at(200, 310);
+        (t.s_tile_header.set(t.s_tile_header.get() | 32), t.type_.set(1));
+        let bit = 1u64 << (settings::now(g).iter().position(|k| k.0 == "quality_of_life:vein_tile").unwrap());
+        let listed = || settings::list(g, "quality_of_life:vein_list").unwrap().contains(&1);
+        // One tick; whether the click is still there for the game afterwards.
+        let tick = |key: bool, right: bool, x: i32| {
+            settings::pressed(g, if key { bit } else { 0 });
+            trs_game::input::press(g, &p, if right { &["MouseRight"] } else { &[] });
+            g.main.screen_position.set(Vector2::new_f32_f32(x as f32 * 16.0 - 100.0, 310.0 * 16.0 - 100.0));
+            (g.main.mouse_x.set(108), g.main.mouse_y.set(108));
+            mods::player_start(g, p.clone());
+            settings::tick(g);
+            g.main.mouse_right.get()
+        };
+        assert!(tick(true, true, 200) && !listed(), "Vein Mining is off");
+        tick(false, false, 200);
+        set("vein", "true");
+        assert!(tick(false, true, 200) && !listed(), "without the key");
+        tick(false, false, 200);
+        assert!(!tick(true, true, 200) && listed());
+        assert!(std::fs::read_to_string(&file).unwrap().contains(",DesertFossil,Stone"));
+        // Held on, it is still the same click, also when the key is up already.
+        assert!(!tick(true, true, 200) && !tick(false, true, 200) && listed());
+        tick(true, false, 200);
+        assert!(!tick(true, true, 200) && !listed(), "the second click");
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("vein_list"), "it is as at first");
+        // Air.
+        tick(true, false, 201);
+        let before = settings::list(g, "quality_of_life:vein_list").unwrap();
+        tick(true, true, 201);
+        assert_eq!(settings::list(g, "quality_of_life:vein_list").unwrap(), before);
+    });
+}
+
 /// In the real game the window with the settings is another program, which only writes the file.
 #[test]
 fn set_by_another_program() {
@@ -149,6 +189,262 @@ fn hotbar_swap() {
         assert_eq!(is(&bag, 7), (4, 1));
         run(g, &p, 31, [4, 3, 7]);
         assert_eq!((is(&bag, 7), is(&bank, 3)), ((9, 9999), (4, 1)));
+    });
+}
+
+#[test]
+fn between_the_hotbar_and_the_bag() {
+    use trs_game::commands::run;
+    deep("side", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        g.main.player_inventory.set(true);
+        let bag = p.inventory.get();
+        let is = |n: usize| (bag.at(n).get().type_.get(), bag.at(n).get().stack.get());
+        give(g, &bag.at(2).get(), 9, 50);
+        give(g, &bag.at(10).get(), 4, 1);
+        give(g, &bag.at(30).get(), 9, 9990);
+        bag.at(2).get().favorited.set(true);
+        // Onto its kind, the rest into the first empty slot, with its mark.
+        assert!(run(g, &p, 34, [2, 0, 0]));
+        assert_eq!((is(2), is(11), is(30)), ((0, 0), (9, 41), (9, 9999)));
+        assert!(bag.at(11).get().favorited.get());
+        assert!(run(g, &p, 34, [11, 0, 0]));
+        assert_eq!((is(0), is(11)), ((9, 41), (0, 0)));
+        // Not with something in the hand, not without room, and never coins, ammunition or nothing.
+        give(g, &g.main.mouse_item.get(), 3, 1);
+        run(g, &p, 34, [0, 0, 0]);
+        assert_eq!(is(0), (9, 41));
+        g.main.mouse_item.set(item::new(g));
+        (1..10).for_each(|n| give(g, &bag.at(n).get(), 4, 1));
+        run(g, &p, 34, [10, 0, 0]);
+        assert_eq!(is(10), (4, 1));
+        assert!(!run(g, &p, 34, [50, 0, 0]) && !run(g, &p, 34, [-1, 0, 0]) && !run(g, &p, 34, [20, 0, 0]));
+    });
+}
+
+#[test]
+fn two_slots_change_places() {
+    use trs_game::commands::run;
+    deep("exchange", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        g.main.player_inventory.set(true);
+        let (bag, bank) = (p.inventory.get(), p.bank.get().item.get());
+        let is = |a: &trs_worldgen::rt::Arr<Item>, n: usize| (a.at(n).get().type_.get(), a.at(n).get().stack.get());
+        give(g, &bag.at(2).get(), 9, 50);
+        give(g, &bag.at(21).get(), 4, 1);
+        bag.at(2).get().favorited.set(true);
+        // Two items, and back; nothing with nothing, a slot with itself, a shop.
+        assert!(run(g, &p, 35, [0, 21, 2]));
+        assert_eq!((is(&bag, 2), is(&bag, 21)), ((4, 1), (9, 50)));
+        assert!(run(g, &p, 35, [0, 21, 2]));
+        assert!(!run(g, &p, 35, [0, 20, 5]) && !run(g, &p, 35, [0, 2, 2]) && !run(g, &p, 35, [15, 0, 2]));
+        assert!(run(g, &p, 35, [0, 20, 2]));
+        assert_eq!((is(&bag, 2), is(&bag, 20), bag.at(20).get().favorited.get()), ((0, 0), (9, 50), true));
+        // Within the hotbar too. No wood among the ammunition; into the piggy bank only while it is open.
+        give(g, &bag.at(4).get(), 9, 7);
+        assert!(run(g, &p, 35, [0, 6, 4]));
+        run(g, &p, 35, [2, 54, 6]);
+        run(g, &p, 35, [4, 3, 6]);
+        assert_eq!((is(&bag, 6), is(&bag, 54), is(&bank, 3)), ((9, 7), (0, 0), (0, 0)));
+        p.chest.set(-2);
+        assert!(run(g, &p, 35, [4, 3, 6]));
+        assert_eq!((is(&bag, 6), is(&bank, 3)), ((0, 0), (9, 7)));
+        // Neither of them in the hotbar: the bag and the bank, and of one kind the other one is filled.
+        assert!(run(g, &p, 35, [0, 21, 4 << 16 | 3]));
+        assert_eq!((is(&bag, 21), is(&bank, 3)), ((9, 7), (4, 1)));
+        assert!(run(g, &p, 35, [0, 21, 20]));
+        assert_eq!((is(&bag, 21), is(&bag, 20)), ((0, 0), (9, 57)));
+        assert!(!run(g, &p, 35, [0, 21, 4 << 16 | 200]) && !run(g, &p, 35, [0, 21, -1]));
+    });
+}
+
+#[test]
+fn a_favourite_is_marked() {
+    use trs_game::commands::run;
+    deep("favourite", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        g.main.player_inventory.set(true);
+        let bag = p.inventory.get();
+        give(g, &bag.at(12).get(), 9, 50);
+        for want in [true, false] {
+            assert!(run(g, &p, 2, [0, 12, 3]));
+            assert_eq!((bag.at(12).get().favorited.get(), bag.at(12).get().stack.get()), (want, 50));
+        }
+        assert!(!run(g, &p, 2, [0, 13, 3]) && !bag.at(13).get().favorited.get());
+    });
+}
+
+#[test]
+fn into_the_trash() {
+    use trs_game::commands::run;
+    deep("trash", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        g.main.player_inventory.set(true);
+        let bag = p.inventory.get();
+        let trash = || (p.trash_item.get().type_.get(), p.trash_item.get().stack.get());
+        give(g, &bag.at(12).get(), 9, 50);
+        bag.at(12).get().favorited.set(true);
+        assert!(!run(g, &p, 5, [0, 12, 3]));
+        assert_eq!((bag.at(12).get().stack.get(), trash().0), (50, 0), "a favourite stays");
+        bag.at(12).get().favorited.set(false);
+        assert!(run(g, &p, 5, [0, 12, 3]));
+        assert_eq!((bag.at(12).get().type_.get(), trash()), (0, (9, 50)));
+        // An empty slot does not take the place of what lies there.
+        assert!(!run(g, &p, 5, [0, 12, 3]));
+        assert_eq!(trash(), (9, 50));
+        // A click with Shift takes it back.
+        assert!(run(g, &p, 30, [6, 0, 1 | 1 << 4]));
+        assert_eq!(((0..50).map(|n| bag.at(n).get()).filter(|i| i.type_.get() == 9).map(|i| i.stack.get()).sum::<i32>(), trash().0), (50, 0));
+    });
+}
+
+#[test]
+fn a_recipe_is_made_into_the_bag() {
+    use trs_game::commands::run;
+    deep("make", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        g.main.player_inventory.set(true);
+        let bag = p.inventory.get();
+        (0..58).for_each(|n| give(g, &bag.at(n).get(), 0, 0));
+        let count = |kind: i32| (0..58).map(|n| bag.at(n).get()).filter(|i| i.type_.get() == kind).map(|i| i.stack.get()).sum::<i32>();
+        // Torches: a gel and a wood give three, without a station. The wooden sword does not stack and needs a work bench.
+        let of = |kind: i32| (0..g.recipe.num_recipes.get()).find(|n| g.main.recipe.get().at(*n as usize).get().create_item.get().type_.get() == kind).unwrap();
+        let torch = of(8);
+        give(g, &bag.at(10).get(), 9, 14);
+        give(g, &bag.at(11).get(), 23, 12);
+        assert!(run(g, &p, 39, [torch, 1, 0]));
+        assert_eq!((count(8), count(9), count(23), g.main.mouse_item.get().type_.get()), (3, 13, 11, 0));
+        assert!(run(g, &p, 39, [torch, 10, 0]));
+        assert_eq!((count(8), count(9), count(23)), (33, 3, 1));
+        assert!(run(g, &p, 39, [torch, 10, 0]), "as many as there is gel for");
+        assert_eq!((count(8), count(9), count(23)), (36, 2, 0));
+        assert!(!run(g, &p, 39, [torch, 1, 0]));
+        let sword = of(24);
+        give(g, &bag.at(10).get(), 9, 30);
+        assert!(!run(g, &p, 39, [sword, 1, 0]), "no work bench");
+        p.adj_tile.get().at(18).set(true);
+        assert!(run(g, &p, 39, [sword, 1, 0]));
+        assert_eq!((count(24), g.main.mouse_item.get().type_.get()), (1, 0));
+        // No room: nothing is used up.
+        for n in 0..58 {
+            if bag.at(n).get().type_.get() == 0 {
+                give(g, &bag.at(n).get(), 4, 1);
+            }
+        }
+        let wood = count(9);
+        assert!(!run(g, &p, 39, [sword, 1, 0]));
+        assert_eq!(count(9), wood);
+    });
+}
+
+#[test]
+fn the_hotbar_and_the_row_under_it_turn() {
+    use trs_game::commands::run;
+    deep("rows", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        // The bag is closed.
+        g.main.player_inventory.set(false);
+        let bag = p.inventory.get();
+        (0..20).for_each(|n| give(g, &bag.at(n).get(), 0, 0));
+        assert!(!run(g, &p, 38, [0; 3]), "nothing there");
+        give(g, &bag.at(0).get(), 9, 5);
+        bag.at(0).get().favorited.set(true);
+        give(g, &bag.at(10).get(), 3, 7);
+        give(g, &bag.at(19).get(), 2, 8);
+        give(g, &bag.at(20).get(), 4, 1);
+        let kinds = || [0, 9, 10, 19, 20].map(|n| bag.at(n).get().type_.get());
+        assert!(run(g, &p, 38, [0; 3]));
+        assert_eq!((kinds(), bag.at(10).get().favorited.get()), ([3, 2, 9, 0, 4], true));
+        assert!(run(g, &p, 38, [0; 3]));
+        assert_eq!(kinds(), [9, 0, 3, 2, 4]);
+        // Not in the middle of a use.
+        p.item_animation.set(5);
+        assert!(!run(g, &p, 38, [0; 3]));
+    });
+}
+
+#[test]
+fn an_item_is_used_from_the_bag() {
+    use trs_game::commands::run;
+    use trs_game::state::player_selected_item_state;
+    deep("use", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        g.main.player_inventory.set(true);
+        let bag = p.inventory.get();
+        // Wood, a sword, a bomb and nothing: not used, nothing chosen.
+        for (slot, kind) in [(12, 9), (13, 4), (14, 166)] {
+            give(g, &bag.at(slot).get(), kind, 1);
+        }
+        for slot in 12..16 {
+            assert!(!run(g, &p, 37, [0, slot, 0]), "slot {slot}");
+        }
+        let state = || p.selected_item_state.get();
+        assert_eq!((state().selected, state().buffered), (0, -1));
+        // An ironskin potion is the chosen one for one use, and then the hotbar's slot again.
+        give(g, &bag.at(20).get(), 292, 5);
+        assert!(run(g, &p, 37, [0, 20, 0]));
+        assert!(!run(g, &p, 37, [0, 20, 0]), "one after the other");
+        let update = || {
+            let mut s = state();
+            player_selected_item_state::update(g, &mut s);
+            p.selected_item_state.set(s);
+        };
+        trs_game::quality::player_start(g, &p);
+        update();
+        assert_eq!((state().selected, g.player_input.fast_use_memory.get().should_fast_use), (20, true));
+        trs_game::quality::player_start(g, &p);
+        update();
+        assert_eq!((state().selected, g.player_input.fast_use_memory.get().should_fast_use), (0, false));
+        // A helmet is put on.
+        give(g, &bag.at(21).get(), 89, 1);
+        assert!(run(g, &p, 37, [0, 21, 0]));
+        assert_eq!(p.armor.get().at(0).get().type_.get(), 89);
+    });
+}
+
+#[test]
+fn one_key_buys_and_sells() {
+    use trs_game::commands::run;
+    use trs_game::state::{chest, shopping_settings};
+    deep("deal", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        g.main.player_inventory.set(true);
+        let bag = p.inventory.get();
+        let count = |kind: i32| (0..58).map(|n| bag.at(n).get()).filter(|i| i.type_.get() == kind).map(|i| i.stack.get()).sum::<i32>();
+        give(g, &bag.at(50).get(), 73, 50);
+        give(g, &bag.at(20).get(), 9, 50);
+        // Without a shop nothing.
+        assert!(!run(g, &p, 36, [0, 20, 1]));
+        g.main.npc_shop.set(1);
+        p.current_shopping_settings.set(shopping_settings::get_not_in_shop(g));
+        let shop = g.shop.get().at(1).get();
+        chest::setup_shop(g, &shop, 1);
+        let kind = shop.item.get().at(0).get().type_.get();
+        assert!(run(g, &p, 36, [15, 0, 1]));
+        assert_eq!((count(kind), g.main.mouse_item.get().type_.get()), (1, 0));
+        // Shift held in the game changes nothing.
+        g.shift_key.set(true);
+        assert!(run(g, &p, 36, [15, 2, 10]) && g.shift_key.get());
+        g.shift_key.set(false);
+        assert_eq!(count(shop.item.get().at(2).get().type_.get()), 10);
+        // A favourite and the coins stay, the rest of the bag is sold.
+        bag.at(20).get().favorited.set(true);
+        run(g, &p, 36, [0, 20, 1]);
+        assert_eq!(count(9), 50);
+        bag.at(20).get().favorited.set(false);
+        assert!(run(g, &p, 36, [0, 20, 1]));
+        assert_eq!(count(9), 0);
+        let gold = count(73);
+        run(g, &p, 36, [1, 50, 1]);
+        assert_eq!(count(73), gold);
+        // Not without money, not with something in the hand.
+        (0..58).for_each(|n| bag.at(n).set(item::new(g)));
+        run(g, &p, 36, [15, 0, 1]);
+        assert_eq!(count(kind), 0);
+        give(g, &bag.at(20).get(), 9, 50);
+        give(g, &g.main.mouse_item.get(), 3, 1);
+        run(g, &p, 36, [0, 20, 1]);
+        assert_eq!(count(9), 50);
     });
 }
 
@@ -265,6 +561,35 @@ fn recall() {
         (p.item_time.set(vanilla.0 / 2), p.item_animation.set(vanilla.0 / 2));
         mods::player_start(g, p.clone());
         assert_eq!((p.item_time.get(), p.item_animation.get()), (0, 0));
+    });
+}
+
+#[test]
+fn a_key_for_the_way_home() {
+    deep("home", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        let bag = p.inventory.get();
+        let bit = 1u64 << settings::now(g).iter().position(|k| k.0 == "quality_of_life:quick_recall").unwrap();
+        // It is pressed, and the tick after that it is not new any more.
+        let press = || {
+            settings::pressed(g, 0);
+            settings::pressed(g, bit);
+            trs_game::quality::player_start(g, &p);
+            settings::tick(g);
+        };
+        let state = || p.selected_item_state.get();
+        press();
+        assert_eq!((state().buffered, p.delay_use_item.get()), (-1, false), "nothing that takes him home");
+        // The potion waits until the sword has struck; the mirror comes before it.
+        give(g, &bag.at(0).get(), 4, 1);
+        give(g, &bag.at(20).get(), 2350, 3);
+        (p.item_time.set(5), p.item_animation.set(5));
+        press();
+        assert_eq!((state().buffered, p.delay_use_item.get()), (-1, true));
+        (p.item_time.set(0), p.item_animation.set(0));
+        give(g, &bag.at(30).get(), 50, 1);
+        trs_game::quality::player_start(g, &p);
+        assert_eq!((state().selected, state().buffered, g.player_input.fast_use_memory.get().should_fast_use), (0, 30, true));
     });
 }
 
@@ -411,5 +736,37 @@ fn journey() {
         set("journey_items", "true");
         set("journey", "false");
         assert!(!take() && !summon(1, 1) && !summon(17, 0));
+    });
+}
+
+/// The summon lists have what the game's bestiary has.
+#[test]
+fn creatures() {
+    use trs_game::creatures::Sort::{self, *};
+    use trs_game::state::{boss_bestiary_info_element, i_bestiary_ui_collection_info_provider as rule, npc_net_id_bestiary_info_element as id_element};
+    deep("creatures", |g, _| {
+        let mut all: Vec<(i32, Sort)> = vec![];
+        for e in g.main.bestiary_db.get().entries.get().to_vec() {
+            let info: Vec<_> = e.info.get().to_vec();
+            let ids: Vec<i32> = info.iter().filter(|i| id_element::is(i)).map(|i| i.npc_net_id_bestiary_info_element_net_id.get()).collect();
+            assert_eq!(ids.len(), 1);
+            // Ducks, the grebe, the seagull and the Old Man have several rules.
+            let sort = match e.ui_info_provider.get().kind.get() {
+                rule::KIND_TOWN_NPCUI_COLLECTION_INFO_PROVIDER => Town,
+                rule::KIND_CRITTER_UI_COLLECTION_INFO_PROVIDER | rule::KIND_GOLD_CRITTER_UI_COLLECTION_INFO_PROVIDER => Friendly,
+                _ if [37, 362, 364, 602, 608].contains(&ids[0]) => Friendly,
+                _ if info.iter().any(boss_bestiary_info_element::is) => Boss,
+                _ => Enemy,
+            };
+            all.push((ids[0], sort));
+        }
+        let mut ours: Vec<_> = trs_game::creatures::all().collect();
+        (all.sort_by_key(|a| a.0), ours.sort_by_key(|a| a.0));
+        if all != ours {
+            for sort in [Town, Friendly, Enemy, Boss] {
+                println!("ROW {sort:?} {:?}", all.iter().filter(|a| a.1 == sort).map(|a| a.0).collect::<Vec<_>>());
+            }
+            panic!("the rows of creatures.rs are not those of the bestiary");
+        }
     });
 }

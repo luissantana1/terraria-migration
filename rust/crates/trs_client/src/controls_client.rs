@@ -157,9 +157,12 @@ pub struct ControlsClient {
     pub screen: Option<ControlsScreen>,
     /// `PlayerInput.ListeningTrigger`: the bind the next key sets, and the mode it is set in.
     pub listening: Option<(String, InputMode)>,
-    /// The keys of mods (`MenuClient::mod_keys`), and the one that waits for a key. They are saved with the settings of the mods, not in the profile.
+    /// The keys of mods and of Quality of Life (`MenuClient::mod_keys`), and the one that waits for a key. They are saved with the settings of the mods, not in the profile.
     pub mod_keys: Vec<[String; 4]>,
     pub mod_listening: Option<String>,
+    /// The mode for the keyboard alone (`keyboard_mode`): a row of its own on the page, kept as the keys of mods are. The second: it was changed there and is not saved yet.
+    pub keyboard_only: bool,
+    pub keyboard_only_changed: bool,
     /// The screen's clock: one vanilla tick (1000/60 ms) per update (the real frame clock is owed).
     clock_ms: f64,
     /// Plan 72, 10a.12 close-out 2d: vanilla's profile file (`Main.InputProfiles`), when a profiles folder was attached.
@@ -264,6 +267,8 @@ impl ControlsClient {
             listening: None,
             mod_keys: vec![],
             mod_listening: None,
+            keyboard_only: false,
+            keyboard_only_changed: false,
             clock_ms: 0.0,
             file: None,
             edited: true,
@@ -377,7 +382,10 @@ impl ControlsClient {
             thumbstick_invert: [p.left_thumbstick_invert_x, p.left_thumbstick_invert_y, p.right_thumbstick_invert_x, p.right_thumbstick_invert_y],
             listening_trigger: self.listening.as_ref().map(|(b, _)| b.clone()).or_else(|| self.mod_listening.clone()),
             bindings: ControlsBindings { by_mode },
-            mods: self.mod_keys.clone(),
+            mods: {
+                use crate::keyboard_mode::{OPTION, TITLE};
+                std::iter::once([OPTION, TITLE, if self.keyboard_only { "On" } else { "Off" }, TITLE].map(String::from)).chain(self.mod_keys.iter().cloned()).collect()
+            },
             sliders: trs_ui::controls_items::SliderValues {
                 triggers_deadzone: p.triggers_deadzone,
                 interface_deadzone_x: p.interface_deadzone_x,
@@ -517,7 +525,10 @@ impl ControlsClient {
                     effect = ControlsEffect::Closed;
                 }
                 ControlsOut::BeginRebind { bind_name, input_mode } => {
-                    if let Some(b) = bind_name {
+                    if bind_name.as_deref() == Some(crate::keyboard_mode::OPTION) {
+                        (self.keyboard_only, self.keyboard_only_changed) = (!self.keyboard_only, true);
+                        self.refresh_values();
+                    } else if let Some(b) = bind_name {
                         // `mod:key`: no bind of the game is called so.
                         (self.listening, self.mod_listening) = if b.contains(':') { (None, Some(b)) } else { (Some((b, input_mode)), None) };
                         self.refresh_values();

@@ -158,6 +158,24 @@ impl CraftingWindow {
         self.entry = Some(TextEntry { target: EntryTarget::BestiarySearch, title: String::new(), text, max_units: SEARCH_MAX });
     }
 
+    /// The keyboard alone: something new is searched for, without a click on the box.
+    pub fn find(&mut self) {
+        self.set_search("");
+        self.write();
+        self.show_search();
+    }
+
+    /// The keyboard alone: the next category or the one before. Between the last and the first stands none, with all recipes.
+    pub fn turn(&mut self, next: bool) {
+        let Some(f) = self.filters.as_mut() else { return };
+        let n = f.available.len();
+        let now = f.active.first().map_or(0, |i| i + 1);
+        let to = (now + if next { 1 } else { n }) % (n + 1);
+        f.active.clear();
+        f.active.extend(to.checked_sub(1));
+        self.changed = true;
+    }
+
     fn build(&mut self, assets: &Assets, place: Place) {
         let filters = self.filters.get_or_insert_with(|| window_filter_set(assets.get(ICONS).size));
         let lay = crafting_layout::build(&LayoutInput { screen: place.screen, ui_scale: place.ui_scale, description_size: place.description_size, filter_count: filters.available.len(), items: 0, view: 0.0, guide: place.guide });
@@ -330,6 +348,13 @@ mod tests {
         w.feed_text("", &[crate::text_entry::KEY_ESCAPE]);
         assert!(!w.text_input_wanted() && w.search == "TOR", "Escape ends the typing and keeps the words");
         w.set_search("");
+        w.turn(true);
+        assert_eq!(w.filters.as_ref().unwrap().active, [0]);
+        w.turn(false);
+        assert!(w.filters.as_ref().unwrap().active.is_empty(), "all of them");
+        w.turn(false);
+        assert_eq!(w.filters.as_ref().unwrap().active, [w.filters.as_ref().unwrap().available.len() - 1]);
+        w.turn(true);
         w.filters.as_mut().unwrap().click(0);
         assert!(!w.fits(1) && w.fits(2), "weapons");
         w.open();

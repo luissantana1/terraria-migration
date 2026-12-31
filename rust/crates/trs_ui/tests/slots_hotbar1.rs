@@ -147,6 +147,7 @@ fn check_state(fixture_text: &str, canon: &str, assets_text: &str, state: &str) 
             [d[0], d[1], d[2]]
         },
         new_and_shiny_override: false,
+        lit: None,
         do_glowing_mouse_item_draw: num::<i32>(&c, "doGlowingMouseItemDraw") != 0,
         owned_notification_projectiles: false,
         potion_delay: c["potionDelay"].split('/').next().unwrap().parse().unwrap(),

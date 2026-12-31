@@ -210,9 +210,21 @@ pub struct CraftingPanelInput<'a> {
     pub slot_points: Option<CraftSlotPoints>,
 }
 
+/// Where the grid's cells lie, for who walks on them without the mouse: the corner of the first at the view `view`, how many there are and how many in a row, and the top and the
+/// bottom of the list, beyond which nothing shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GridPlace {
+    pub first: [f32; 2],
+    pub wide: usize,
+    pub count: usize,
+    pub list: [f32; 2],
+    pub view: f32,
+}
+
 /// What one draw reports back.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CraftingPanelOut {
+    pub grid: GridPlace,
     /// The window drew (`NewCraftingUI.Visible`).
     pub drawn: bool,
     /// `Main.LocalPlayer.mouseInterface = true` (the mouse is on the window).
@@ -351,6 +363,8 @@ pub fn crafting_panel(
     }
     state.view = lay.view;
     state.bar = [lay.view_size, lay.content_height];
+    let (first, list) = (lay.cell_rect(0), lay.list_rect.to_rectangle());
+    out.grid = GridPlace { first: [first.x as f32, first.y as f32], wide: lay.items_per_line.max(1) as usize, count: n, list: [list.y as f32, (list.y + list.height) as f32], view: lay.view };
     out.detail = [lay.inner_origin[0] + DETAIL_OFFSET[0], lay.inner_origin[1] + DETAIL_OFFSET[1]];
 
     let desc = input.inter.get(25).map(String::as_str).unwrap_or("");
@@ -655,6 +669,7 @@ mod tests {
             g_fade: 255,
             disco: [0; 3],
             new_and_shiny_override: false,
+            lit: None,
             do_glowing_mouse_item_draw: false,
             owned_notification_projectiles: false,
             potion_delay: 0,
@@ -724,6 +739,7 @@ mod tests {
             g_fade: 255,
             disco: [0; 3],
             new_and_shiny_override: false,
+            lit: None,
             do_glowing_mouse_item_draw: false,
             owned_notification_projectiles: false,
             potion_delay: 0,

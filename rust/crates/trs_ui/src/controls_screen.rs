@@ -307,6 +307,9 @@ pub const BINDINGS_MAP: [&str; 7] = ["MapZoomIn", "MapZoomOut", "MapAlphaUp", "M
 pub const BINDINGS_RADIAL: [&str; 5] = ["sp1", "sp2", "RadialHotbar", "RadialQuickbar", "sp12"];
 pub const BINDINGS_GAMEPAD_ADVANCED: [&str; 13] = ["sp3", "sp4", "sp5", "sp6", "sp7", "sp8", "sp14", "sp15", "sp16", "sp17", "sp18", "sp19", "sp13"];
 
+/// Not vanilla's: this key of Quality of Life stands under the quick actions of the keyboard (user), not in the group of its own.
+pub const QUICK_RECALL: &str = "quality_of_life:quick_recall";
+
 /// Colours used by the screen.
 pub(crate) const BLACK: Rgba = [0, 0, 0, 255];
 pub(crate) const SILVER: Rgba = [192, 192, 192, 255];
@@ -592,8 +595,12 @@ impl ControlsScreen {
         let advanced: Vec<&str> = BINDINGS_GAMEPAD_ADVANCED.to_vec();
         let g = |s: &mut Self, i: i32, b: &[&str], m: InputMode| s.create_binding_group(i, b, m);
         let m = InputMode::Keyboard;
-        self.binds_keyboard = vec![g(self, 0, &keyboard, m), g(self, 1, &map, m), g(self, 2, &hotbar, m)];
-        let mods = self.values.mods.clone();
+        let (quick, mods): (Vec<_>, Vec<_>) = self.values.mods.iter().cloned().partition(|k| k[0] == QUICK_RECALL);
+        let mut own = keyboard.clone();
+        if let Some(n) = own.iter().position(|b| *b == "QuickBuff").filter(|_| !quick.is_empty()) {
+            own.insert(n + 1, QUICK_RECALL);
+        }
+        self.binds_keyboard = vec![g(self, 0, &own, m), g(self, 1, &map, m), g(self, 2, &hotbar, m)];
         let of = |k: &[String; 4]| k[0].split(':').next().map(String::from);
         for (n, keys) in mods.chunk_by(|a, b| of(a) == of(b)).enumerate() {
             let group = g(self, 5 + n as i32, &keys.iter().map(|k| k[0].as_str()).collect::<Vec<_>>(), m);

@@ -324,6 +324,11 @@ fn read(g: &Game, joined: bool) {
     s.values.replace(new);
     crate::quality::changed(g);
 }
+/// What a kind of tile is called in the lists.
+pub fn tile_title(g: &Game, kind: i32) -> String {
+    let of_a_mod = of_mods(&g.mods.loaded, What::Tile).into_iter().find(|m| m.0 == kind).map(|m| m.2);
+    of_a_mod.unwrap_or_else(|| spaced(&vanilla_name(What::Tile, kind)))
+}
 /// The numbers in a setting that is a list.
 pub fn list(g: &Game, key: &str) -> Result<Vec<i32>, String> {
     g.mods.settings.lists.borrow().get(key).map(|l| l.1.clone()).ok_or(format!("there is no setting {key} that is a list"))
@@ -351,7 +356,7 @@ pub fn set_list(g: &Game, key: &str, all: &[i32]) -> Result<(), String> {
         return Ok(());
     }
     let saves = g.save_path();
-    if let Some(mods) = super::manage::mods_of(Path::new(saves.0.as_deref().unwrap_or_default())) {
+    if let Some(mods) = folder(saves.0.as_deref().unwrap_or_default()) {
         if let Err(e) = save(&mods, key, (names != *first).then(|| names.join(","))) {
             eprintln!("[MODS] the setting {key} was not saved: {e}");
         }

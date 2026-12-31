@@ -4294,6 +4294,11 @@ fn chest_button_label(lang: &ChestLang, id: usize, editing: bool) -> String {
     lang.inter.get(idx).cloned().unwrap_or_default()
 }
 
+/// How wide a chest button's text is while the pointer is on it.
+pub fn chest_button_width(fonts: &TextFonts, lang: &ChestLang, id: usize) -> f32 {
+    measure(fonts, FontId::MouseText, &chest_button_label(lang, id, false).encode_utf16().collect::<Vec<_>>())[0]
+}
+
 /// The text of the name line (`DrawName` 102-180 for the text): the rename text while editing, else a bank's name, else the chest's
 /// name, else the tile's default name.
 fn chest_name_text(state: &ChestUiState, input: &ChestPanelInput) -> Vec<u16> {
@@ -4967,6 +4972,7 @@ pub(crate) mod chest_panel_tests {
             g_fade: 255,
             disco: [0, 0, 0],
             new_and_shiny_override: false,
+            lit: None,
             do_glowing_mouse_item_draw: false,
             owned_notification_projectiles: false,
             potion_delay: 0,

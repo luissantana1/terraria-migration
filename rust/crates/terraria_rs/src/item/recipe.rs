@@ -193,6 +193,8 @@ pub(crate) fn quick_lookups(e: &RecipeEntry, groups: &[RecipeGroupDef]) -> Vec<L
 pub struct RecipeBook {
     pub entries: Vec<RecipeEntry>,
     pub lookups: Vec<Vec<Lookup>>,
+    /// The items of each group (`RecipeGroup.ValidItems`), by its number.
+    groups: Vec<&'static [i32]>,
     /// `ItemID.Sets.IsCrafted`, `IsCraftedCrimson`, `IsCraftedCorruption`: item type -> last recipe index (set entries only).
     pub crafted: HashMap<i32, usize>,
     pub crafted_crimson: HashMap<i32, usize>,
@@ -226,6 +228,12 @@ impl RecipeBook {
             return Err(RecipeError::Shape(entries.len()));
         }
         Ok(Self::of(entries, groups, reverse_added))
+    }
+
+    /// `Recipe.CollectGuideRecipes`: the recipes that use the item, by itself or through a group (`RequiredItemEntry.Matches`), in the book's order.
+    pub fn that_use(&self, item: i32) -> Vec<usize> {
+        let matches = |l: &Lookup| if l.key >= FAKE_ITEM_ID_OFFSET { self.groups[(l.key - FAKE_ITEM_ID_OFFSET) as usize].contains(&item) } else { l.key == item };
+        (0..self.entries.len()).filter(|&r| self.lookups[r].iter().any(matches)).collect()
     }
 
     fn of(entries: Vec<RecipeEntry>, groups: &[RecipeGroupDef], reverse_added: usize) -> Self {
@@ -272,6 +280,7 @@ impl RecipeBook {
         RecipeBook {
             entries,
             lookups,
+            groups: groups.iter().map(|g| g.items).collect(),
             crafted,
             crafted_crimson,
             crafted_corruption,
@@ -294,6 +303,18 @@ mod tests {
             .iter()
             .position(|g| g.name == name)
             .expect("group registered") as i32
+    }
+
+    #[test]
+    fn the_guide_finds_recipes_by_the_item_and_by_its_group() {
+        let book = RecipeBook::build().unwrap();
+        // The chain (85): all recipes with it and no other, whatever the player has.
+        let chain = book.that_use(85);
+        assert!(!chain.is_empty() && chain.iter().all(|&r| book.entries[r].ingredients.iter().any(|i| i.0 == 85)));
+        // Ebonwood (619) stands for wood (9) in the torch's recipe, which names wood alone.
+        let torch = book.entries.iter().position(|e| e.result.0 == 8 && e.ingredients.iter().any(|i| i.0 == 9)).unwrap();
+        assert!(book.that_use(619).contains(&torch) && book.that_use(9).contains(&torch) && !chain.contains(&torch));
+        assert!(book.that_use(0).is_empty());
     }
 
     #[test]

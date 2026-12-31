@@ -105,6 +105,8 @@ pub struct HudState {
     /// `SmartCursorIsUsed` and `Player.hasRainbowCursor`, for the pointer's picture.
     pub smart_cursor: bool,
     pub rainbow_cursor: bool,
+    /// The cursor of a controller, which the keyboard alone has in the world too (plan 86).
+    pub gamepad_cursor: trs_ui::cursor::GamepadCursor,
     /// `Main.cursorOverride`, when the slot under the mouse asks for another pointer (`slot_clicks::cursor`).
     pub cursor_override: Option<i32>,
 }
@@ -117,7 +119,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { cursor_override: None, bar_text: None, buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None, smart_cursor: false, rainbow_cursor: false }
+        HudState { cursor_override: None, bar_text: None, buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None, smart_cursor: false, rainbow_cursor: false, gamepad_cursor: Default::default() }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -219,7 +221,7 @@ pub fn cursor_env(state: &HudState, screen: &HudScreen, p: Option<&terraria_rs::
         ghost,
         spectating,
         mouse_interface: false,
-        gamepad: GamepadCursor::default(),
+        gamepad: state.gamepad_cursor,
     }
 }
 
@@ -357,6 +359,7 @@ pub fn no_slot_frame() -> SlotFrame {
         g_fade: 0,
         disco: [0; 3],
         new_and_shiny_override: false,
+        lit: None,
         do_glowing_mouse_item_draw: false,
         owned_notification_projectiles: false,
         potion_delay: 0,

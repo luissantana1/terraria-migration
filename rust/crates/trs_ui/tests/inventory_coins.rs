@@ -31,6 +31,7 @@ fn frame() -> SlotFrame {
         g_fade: 0,
         disco: [255, 0, 0],
         new_and_shiny_override: false,
+        lit: None,
         do_glowing_mouse_item_draw: false,
         owned_notification_projectiles: false,
         potion_delay: 0,

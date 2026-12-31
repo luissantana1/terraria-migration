@@ -143,12 +143,16 @@ pub struct InventoryState {
     /// The window's panel, search box and categories, and `GridToggleMouseOverCrafting` and the chest toggle's.
     pub crafting_window: crate::crafting_window::CraftingWindow,
     pub toggle_over: [bool; 2],
+    /// The keyboard alone: its key for the crafting window was pressed (`draw_inventory` opens or closes it).
+    pub ask_crafting: bool,
     /// The station whose recipes alone are shown (`NewCraftingUI._filter`, `CraftingUI._lastFilter`), and what the window is called then.
     pub station: Option<(crate::station::Station, String)>,
     /// `NewCraftingUI._openedWithoutFilter`.
     opened_without_station: bool,
     /// `Main.InGuideCraftMenu` of the last frame: the crafting window goes with it.
     in_guide: bool,
+    /// The type of the item in his slot then (0: none; `None`: not in his menu). Another one empties the window's grid.
+    guide_item: Option<i32>,
     /// `player.chest` of the last frame ([`InventoryState::follow_chest`]).
     last_chest: Option<i32>,
 }
@@ -347,6 +351,158 @@ pub fn grid_hover_slot(mouse: [i32; 2], ignore: bool) -> Option<usize> {
     None
 }
 
+/// The mode for the keyboard alone: a bright frame around a button of the chest (a slot is filled instead, `SlotFrame::lit`), the shade over the other side, and the word beside the title while there is one.
+fn draw_highlight(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, h: &crate::keyboard_mode::Highlight, button: Option<f32>, worn: &[trs_ui::equip::EquipSlotPos], tab: [f32; 2]) -> Result<(), trs_render::ui::UiError> {
+    const DARK: [u8; 4] = [20, 16, 0, 255];
+    const BRIGHT: [u8; 4] = [255, 231, 69, 255];
+    let px = assets.get("Images/MagicPixel");
+    use crate::keyboard_mode::{place, Darker};
+    let mut shade = |[x, y]: [f32; 2], side: f32| batch.draw_at(px.id, px.size, Some([0, 0, 1, 1]), [x, y], [0, 0, 0, 120], 0.0, [0.0; 2], [side, side], 0, 0.0);
+    match h.darker {
+        Some(Darker::Bag) => (0..58).map(place).try_for_each(|(at, side)| shade(at, side))?,
+        Some(Darker::Chest(n)) => (0..n as i32).try_for_each(|n| shade(trs_ui::inworld::chest_slot_origin(n % 10, n / 10, 258).map(|v| v as f32), 52.0 * trs_ui::inworld::CHEST_SCALE))?,
+        None => {}
+    }
+    let ([x, y], size) = if h.cell { (h.at, [h.side; 2]) } else { ([h.at[0] - 5.0, h.at[1]], [button.unwrap_or(0.0) + 10.0, h.side]) };
+    // `out` pixels around the slot, `thick` wide, inwards.
+    let mut frame = |out: f32, thick: f32, colour| -> Result<(), trs_render::ui::UiError> {
+        let (a, b, [wide, high]) = (x - out, y - out, size.map(|v| v + 2.0 * out));
+        for (at, size) in [([a, b], [wide, thick]), ([a, b + high - thick], [wide, thick]), ([a, b], [thick, high]), ([a + wide - thick, b], [thick, high])] {
+            batch.draw_at(px.id, px.size, Some([0, 0, 1, 1]), at, colour, 0.0, [0.0; 2], size, 0, 0.0)?;
+        }
+        Ok(())
+    };
+    if button.is_some() || h.cell {
+        frame(3.0, 5.0, DARK)?;
+        frame(2.0, 3.0, BRIGHT)?;
+    }
+    if let Some(l) = h.labels {
+        draw_labels(batch, px, fonts, l, worn, tab)?;
+    }
+    let word: Vec<u16> = h.word.encode_utf16().collect();
+    trs_ui::textdraw::draw_string(batch, fonts, trs_ui::textdraw::FontId::MouseText, &word, [400.0, TITLE_POS[1]], BRIGHT, [0.0, 0.0], [1.0, 1.0])
+}
+
+/// The one or two letters of each place, in its corner. `row`: the first of two was chosen, and only those that go on show.
+pub fn draw_places(batch: &mut UiBatch, px: trs_ui::draw::Tex, fonts: &TextFonts, names: &[&str], corners: &[[f32; 2]], row: Option<usize>) -> Result<(), trs_render::ui::UiError> {
+    for (n, [x, y]) in corners.iter().enumerate() {
+        let (first, second) = crate::keyboard_mode::grid_hint(n, corners.len(), names.len());
+        if row.is_some_and(|r| r != first) {
+            continue;
+        }
+        let [x, y] = [x + 9.0, y + 10.0];
+        draw_label(batch, px, fonts, [x, y], names[first], if row.is_none() { [255, 231, 69, 255] } else { [120, 120, 120, 255] })?;
+        if let Some(second) = second {
+            draw_label(batch, px, fonts, [x + 18.0, y], names[second], [255, 231, 69, 255])?;
+        }
+    }
+    Ok(())
+}
+
+/// The letters of the rows and the numbers of the columns, beside the slots (the hotbar has its numbers already). What is waited for is bright.
+fn draw_labels(batch: &mut UiBatch, px: trs_ui::draw::Tex, fonts: &TextFonts, l: crate::keyboard_mode::Labels, worn: &[trs_ui::equip::EquipSlotPos], tab: [f32; 2]) -> Result<(), trs_render::ui::UiError> {
+    use crate::keyboard_mode::{place, ROWS};
+    use trs_ui::inworld::{chest_slot_origin, CHEST_SCALE};
+    const CHEST_TOP: i32 = 258;
+    use crate::keyboard_mode::{grid_cells, CELL, GEAR_HINTS, HINTS, HOUSE, WEAR};
+    if l.grid.is_none() {
+        draw_label(batch, px, fonts, tab, WEAR, [255, 231, 69, 255])?;
+        // The icon of the houses is 48 further left.
+        draw_label(batch, px, fonts, [tab[0] - 48.0, tab[1]], HOUSE, [255, 231, 69, 255])?;
+    }
+    if l.houses {
+        return Ok(());
+    }
+    // On the recipes and on what is worn: each that shows has its one or two letters in the corner. After the first of two only those that go on.
+    if l.grid.is_some() || l.gear {
+        let names: &[&str] = if l.gear { &GEAR_HINTS } else { &HINTS };
+        let corners: Vec<[f32; 2]> = match l.grid {
+            Some(g) => {
+                let ((from, count), wide) = (grid_cells(&g), g.wide.max(1));
+                (from..from + count).map(|n| [g.first[0] + (n % wide) as f32 * CELL, g.first[1] + (n / wide) as f32 * CELL]).collect()
+            }
+            None => worn.iter().map(|w| w.position.map(|v| v as f32)).collect(),
+        };
+        return draw_places(batch, px, fonts, names, &corners, l.row);
+    }
+    // The middle of each, its text, and whether it is bright.
+    let mut all: Vec<([f32; 2], String, bool)> = Vec::new();
+    let letter = |row: usize| (ROWS[row].to_string(), l.row.is_none_or(|r| r == row));
+    for row in 1..5 {
+        // In the corner of the first slot: at its left are the switches of the building tools.
+        let ([x, y], _) = place(row * 10);
+        let (text, on) = letter(row);
+        all.push(([x + 9.0, y + 10.0], text, on));
+    }
+    let side = 52.0 * CHEST_SCALE;
+    for row in 0..l.chest.div_ceil(10) {
+        let [x, y] = chest_slot_origin(0, row as i32, CHEST_TOP).map(|v| v as f32);
+        let (text, on) = letter(5 + row);
+        all.push(([x + 9.0, y + 10.0], text, on));
+    }
+    for column in 0..l.chest.min(10) {
+        let [x, y] = chest_slot_origin(column as i32, (l.chest.div_ceil(10)) as i32, CHEST_TOP).map(|v| v as f32);
+        // Under the last column is the trash: its number stands at the left of it.
+        let x = if column == 9 { x - 11.0 } else { x + side / 2.0 };
+        all.push(([x, y + 11.0], ((column + 1) % 10).to_string(), l.row.is_some_and(|r| (5..9).contains(&r))));
+    }
+    // The coins and the ammunition: the letter over the title of the column, the numbers at the right.
+    for (row, slot) in [(9, 50), (10, 54)] {
+        let ([x, _], side) = place(slot);
+        let (text, on) = letter(row);
+        all.push(([x + side / 2.0, 72.0], text, on));
+    }
+    for n in 0..4 {
+        let ([x, y], side) = place(54 + n);
+        all.push(([x + side + 11.0, y + side / 2.0], (n + 1).to_string(), l.row.is_some_and(|r| (9..11).contains(&r))));
+    }
+    all.into_iter().try_for_each(|(at, text, on)| draw_label(batch, px, fonts, at, &text, if on { [255, 231, 69, 255] } else { [120, 120, 120, 255] }))
+}
+
+/// The keys that do something now, in the middle of the bottom of the screen; on a narrow one in more than one row.
+pub fn draw_line(batch: &mut UiBatch, px: trs_ui::draw::Tex, fonts: &TextFonts, line: &crate::keyboard_mode::Line, [width, height]: [i32; 2]) -> Result<(), trs_render::ui::UiError> {
+    use trs_ui::textdraw::{draw_string, measure, FontId};
+    const SCALE: f32 = 0.8;
+    const HIGH: f32 = 22.0;
+    let part = |s: &str| {
+        let units: Vec<u16> = s.encode_utf16().collect();
+        let wide = measure(fonts, FontId::MouseText, &units)[0] * SCALE;
+        (units, wide)
+    };
+    let mut rows: Vec<(Vec<_>, f32)> = vec![(Vec::new(), 0.0)];
+    for (key, what) in line.iter().filter(|l| !l.0.is_empty()) {
+        let (key, what) = (part(key), part(what));
+        // 5 between a key and its text, 16 to the next key.
+        let wide = key.1 + what.1 + 21.0;
+        if rows.last().is_some_and(|r| !r.0.is_empty() && r.1 + wide > width as f32 - 20.0) {
+            rows.push((Vec::new(), 0.0));
+        }
+        if let Some(row) = rows.last_mut() {
+            row.0.push((key, what));
+            row.1 += wide;
+        }
+    }
+    rows.retain(|r| !r.0.is_empty());
+    let top = height as f32 - 2.0 - HIGH * rows.len() as f32;
+    for (n, (keys, wide)) in rows.into_iter().enumerate() {
+        let (mut x, y) = (((width as f32 - wide) / 2.0).trunc() + 8.0, top + n as f32 * HIGH);
+        batch.draw_at(px.id, px.size, Some([0, 0, 1, 1]), [x - 8.0, y], [20, 16, 0, 200], 0.0, [0.0; 2], [wide, HIGH], 0, 0.0)?;
+        for ((key, key_wide), (what, what_wide)) in keys {
+            draw_string(batch, fonts, FontId::MouseText, &key, [x, y + 2.0], [255, 231, 69, 255], [0.0; 2], [SCALE; 2])?;
+            draw_string(batch, fonts, FontId::MouseText, &what, [x + key_wide + 5.0, y + 2.0], [255; 4], [0.0; 2], [SCALE; 2])?;
+            x += key_wide + what_wide + 21.0;
+        }
+    }
+    Ok(())
+}
+
+/// A key in its dark box, around the point `at`.
+pub fn draw_label(batch: &mut UiBatch, px: trs_ui::draw::Tex, fonts: &TextFonts, [x, y]: [f32; 2], text: &str, colour: [u8; 4]) -> Result<(), trs_render::ui::UiError> {
+    batch.draw_at(px.id, px.size, Some([0, 0, 1, 1]), [x - 9.0, y - 10.0], [20, 16, 0, 230], 0.0, [0.0; 2], [18.0, 20.0], 0, 0.0)?;
+    let units: Vec<u16> = text.encode_utf16().collect();
+    trs_ui::textdraw::draw_string(batch, fonts, trs_ui::textdraw::FontId::MouseText, &units, [x - 5.0, y - 9.0], colour, [0.0; 2], [0.8; 2])
+}
+
 /// The hover text of an equipment slot (`ItemSlot.MouseHover`, ItemSlot.cs 3176-3268) with the empty-slot names (`Lang.inter`): the
 /// item's name (with ` (stack)`), or the slot's fixed name ("Helmet", "Accessory", "Dye", ...). `prior` is null (a fresh frame).
 pub fn equip_slot_hover(context: i32, slot: usize, it: &ItemRecord, base_name: &dyn Fn(i32) -> String, inter: &[String]) -> Option<(String, i32)> {
@@ -405,6 +561,8 @@ pub fn armour_column_shift(screen_height: i32, extra_slots: i32) -> i32 {
 pub struct InventoryGate {
     /// `Main.playerInventory` (a caller value until 10a.11).
     pub player_inventory: bool,
+    /// The mode for the keyboard alone (`keyboard_mode`): the highlight, and the word over the bag.
+    pub highlight: Option<crate::keyboard_mode::Highlight>,
     pub screen_width: i32,
     pub screen_height: i32,
     /// `mH` (the map's push; 0 while the map is not drawn).
@@ -542,6 +700,8 @@ pub struct InventoryOut {
     pub pip_hover: Option<(usize, Option<usize>)>,
     /// The equipment slot under the mouse on the equipment page: `(context, slot, the item in it)` (`ItemSlot.MouseHover`, plan 72 round 4).
     pub equip_hover: Option<(i32, usize, ItemRecord)>,
+    /// The slots of that page as they were drawn; none on the page of the houses.
+    pub equip_slots: Vec<trs_ui::equip::EquipSlotPos>,
     /// Any other slot under the mouse (trash, grid, coins, ammunition, reforge, guide): `(context, slot, the item in it)`.
     pub slot_hover: Option<(i32, usize, ItemRecord)>,
     /// A click on the eye of an accessory, of the pet, the light or the cart: the numbers of command kind 7.
@@ -843,6 +1003,7 @@ pub fn draw_inventory(
                 release = false;
             }
         }
+        out.equip_slots = slots;
     }
     if state.equip_page == 0 {
         let top = 174 + lay.map_push;
@@ -987,12 +1148,14 @@ pub fn draw_inventory(
                 let units: Vec<u16> = c.inter.get(24).map(String::as_str).unwrap_or("").encode_utf16().collect();
                 trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, air_at, [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
             } else {
-                // The name line (`Lang.inter[21]` and `guideItem.Name`) is owed: the item name source is not on the facts (10a.7).
+                let name_at = if window.is_some() { air_at } else { [gx + 50.0, gy - 2.0] };
+                let units: Vec<u16> = format!("{} {}", c.inter.get(21).map_or("", String::as_str), c.guide.1).encode_utf16().collect();
+                trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, name_at, [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
                 let focus = state.crafting_pips.focus;
                 let n = t.inventory.len().min(INVENTORY_SLOTS);
                 let entry = recipe_frame(c, &t.inventory[..n]).ok().and_then(|rf| if let Some((_, shown)) = window { shown } else { rf.available.get(focus).copied() }).and_then(|i| c.book.entries.get(i));
                 // The station's name is the map legend's (trs_lang::map_legend, generated from the runtime; a placeholder without it).
-                let line = entry.map(|e| crate::crafting_frame::recipe_requirements_text(c.inter, e, true, trs_lang::map_legend::built_in(), c.crimson));
+                let line = entry.map(|e| crate::crafting_frame::recipe_requirements_text(c.inter, e, window.is_none(), trs_lang::map_legend::built_in(), c.crimson));
                 if let Some(text) = line {
                     let units: Vec<u16> = text.encode_utf16().collect();
                     trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, needs_at, [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
@@ -1038,7 +1201,11 @@ pub fn draw_inventory(
         let n = t.inventory.len().min(INVENTORY_SLOTS);
         match recipe_frame(c, &t.inventory[..n]) {
             Ok(mut rf) => {
-                if let Some((s, _)) = &state.station {
+                // `NewCraftingUI.GetNumRecipes`: the window is empty until the Guide has an item. With one the station does not count.
+                if g.in_guide_craft_menu && g.crafting_visible && c.guide.0 <= 0 {
+                    rf.available.clear();
+                }
+                if let (Some((s, _)), true) = (&state.station, c.guide.0 <= 0) {
                     rf.available.retain(|&r| c.book.entries.get(r).is_some_and(|e| s.accepts(e)));
                 }
                 rec_frame = Some(rf)
@@ -1436,6 +1603,24 @@ pub fn draw_inventory(
             out.drawn.push(STEPS[19].0);
         }
     }
+    if let Some(h) = &g.highlight {
+        let button = h.button.zip(cont).map(|(id, c)| trs_ui::inworld::chest_button_width(fonts, c.lang, id));
+        // In the corner of the icon of the equipment's page (`draw_page_icons`: 80 from the right, 32 over the slots).
+        draw_highlight(batch, assets, fonts, h, button, &out.equip_slots, [(g.screen_width - 80) as f32 + 4.0, y_pos as f32 + 4.0]).map_err(ui)?;
+        // Those of the two buttons beside the bag, in their order: around them there is no room for one each.
+        let colour = if h.labels.is_some() { [255, 231, 69, 255] } else { [255; 4] };
+        for (n, key) in crate::keyboard_mode::BAG_KEYS.iter().enumerate().filter(|_| h.bag_keys && g.chest == -1 && g.npc_shop == 0) {
+            draw_label(batch, assets.get("Images/MagicPixel"), fonts, [577.0 + n as f32 * 21.0, 259.0], key, colour).map_err(ui)?;
+        }
+        draw_line(batch, assets.get("Images/MagicPixel"), fonts, &h.line, [g.screen_width, g.screen_height]).map_err(ui)?;
+        // The letters of the chest's options, right of the text at its largest and of the frame around it.
+        for (n, key) in crate::keyboard_mode::OPTIONS.iter().enumerate().take(h.options) {
+            let Some(c) = cont else { break };
+            let x = 506.0 + trs_ui::inworld::chest_button_width(fonts, c.lang, n) + 20.0;
+            let colour = if h.labels.is_some() { [255, 231, 69, 255] } else { [255; 4] };
+            draw_label(batch, assets.get("Images/MagicPixel"), fonts, [x, (g.inv_bottom + 40 + n as i32 * 26) as f32], key, colour).map_err(ui)?;
+        }
+    }
 
     // The sort button (42771-42796): its gate (chest -1, npcShop 0) is inside `inventory_sort_button`.
     let sort_in = InventorySortInput {
@@ -1483,6 +1668,9 @@ pub fn draw_inventory(
     state.crafting_hide = out.craft_hide;
     // The window's `visible` (`NewCraftingUI.Visible`, decision 7): the pip toggles open and close it in the click (`Open`/`Close`,
     // CraftingUI.cs); the next frame's gate reads the new value, as vanilla's next draw does.
+    if std::mem::take(&mut state.ask_crafting) {
+        out.pips_events.push(PipsEvent::ToggleNewCrafting);
+    }
     out.sounds.extend(apply_visible_events(state, &out.pips_events));
     Ok(out)
 }
@@ -1505,8 +1693,14 @@ pub fn draw_layer(
     cr: Option<&CraftFacts>,
     ui_scale: f32,
 ) -> Result<InventoryOut, SlotDrawError> {
+    let f = &SlotFrame { lit: g.highlight.and_then(|h| h.slot), ..*f };
     if std::mem::replace(&mut state.in_guide, g.in_guide_craft_menu) && !g.in_guide_craft_menu {
         state.close_crafting();
+    }
+    // `NewCraftingUI._resetForGuideItem`.
+    let guide = g.in_guide_craft_menu.then(|| cr.map_or(0, |c| c.guide.0));
+    if std::mem::replace(&mut state.guide_item, guide) != guide {
+        state.crafting_ui.reset();
     }
     if !g.player_inventory {
         // `Player.ToggleInv`: the window goes with the inventory, and so does the grid (`DrawInterface_Resources_Buffs`), which would hide a shop.
@@ -1730,6 +1924,7 @@ mod tests {
     fn gate_for_tests() -> InventoryGate {
         InventoryGate {
             player_inventory: false,
+            highlight: None,
             screen_width: 800,
             screen_height: 600,
             mh: 0,

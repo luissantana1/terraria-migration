@@ -37,6 +37,8 @@ pub struct CraftFacts<'a> {
     pub zones: (bool, bool, bool),
     /// `WorldGen.crimson` (the world's evil; the altar's legend name, `Recipe.GetRequiredTileStyle`).
     pub crimson: bool,
+    /// `guideItem`: its type (0: there is none) and its name.
+    pub guide: (i32, &'a str),
 }
 
 /// `Lang.GetMapObjectName` of a crafting station that stands in the world; `style` is its `GetTileBaseOption`.
@@ -106,9 +108,12 @@ pub struct RecipeFrame {
 }
 
 /// `Recipe.UpdateRecipeList` for the frame: the owner's items (the first slots of `inventory`), then the nearby containers, then the
-/// environment. `Err` is the first container row the counts refuse (`craft_owned_and_available`).
+/// environment. With an item in the Guide's slot the list is what uses that item, whatever the player has. `Err` is the first container row the counts refuse (`craft_owned_and_available`).
 pub fn recipe_frame(cf: &CraftFacts, inventory: &[SlotInput]) -> Result<RecipeFrame, usize> {
-    let (owned, available) = craft_owned_and_available(cf.book, inventory, cf.nearby, cf.stations, cf.zones)?;
+    let (owned, mut available) = craft_owned_and_available(cf.book, inventory, cf.nearby, cf.stations, cf.zones)?;
+    if cf.guide.0 > 0 {
+        available = cf.book.that_use(cf.guide.0);
+    }
     let env = craft_environment(cf.stations, cf.zones.0, cf.zones.1, cf.zones.2);
     Ok(RecipeFrame { owned, available, env })
 }

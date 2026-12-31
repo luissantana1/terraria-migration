@@ -152,6 +152,7 @@ impl Loader {
         }
         let timings = match std::env::var("TRS_SPLASH").as_deref() {
             Ok("quick") => QUICK,
+            Ok("off") => SKIP,
             _ if skip => SKIP,
             _ => NORMAL,
         };

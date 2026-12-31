@@ -358,7 +358,11 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
     let sf = &f.slot;
     // The background (ItemSlot.cs 2091-2226 for these contexts): the new-and-shiny override, else the switch.
     let back = sf.inventory_back;
-    let (name, color2): (&str, [u8; 4]) = if !air(&item.item) && item.item.new_and_shiny != 0 && (sf.new_and_shiny_override || crate::slot::new_and_shiny_highlight(context, item.item.type_)) {
+    // The mode for the keyboard alone: its slot is yellow, as in the bag, whatever is in the hand.
+    let lit = sf.lit == Some((context, slot as i32));
+    let (name, color2): (&str, [u8; 4]) = if lit {
+        ("Images/Inventory_Back14", [255; 4])
+    } else if !air(&item.item) && item.item.new_and_shiny != 0 && (sf.new_and_shiny_override || crate::slot::new_and_shiny_highlight(context, item.item.type_)) {
         let n = (sf.mouse_text_colour as f32 / 255.0) * 0.2 + 0.8;
         ("Images/Inventory_Back15", multiply_rgba(back, color_f(n, n, n, 1.0)))
     } else {
@@ -371,11 +375,11 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
     };
     let value = assets.get(name);
     let s = scale;
-    let bg = color_mul(color2, dim);
+    let bg = color_mul(color2, if lit { 1.0 } else { dim });
     batch.draw(value.id, value.size, None, Dst::Pos(position), bg, 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
     // The highlight (ItemSlot.cs 2360-2380): the slot colour (`TryGetSlotColor` on Inventory_Back13, else the fixed colour of the
     // background), with the background's alpha, doubled, drawn as Inventory_Back22 at the slot.
-    if highlight {
+    if highlight && !lit {
         let a = bg[3];
         let c4 = if name == "Images/Inventory_Back3" {
             [50, 106, 46, a]

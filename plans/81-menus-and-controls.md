@@ -212,3 +212,5 @@ Not seen: the Guide's and reforging windows closing, the item flying into a ches
   a second click or walking out of reach closes it.
 - Without the generated `map_legend.tsv` the stations' names come from the game's texts (`map_legend::name_stations`), no longer "(station)".
 - The pylons' signs on the large map are bright within 60 tiles of a pylon; they were always grey.
+- **The Guide's crafting** (found by the user): with an item in his slot the list shows what uses that item (`RecipeBook::that_use`, `CollectGuideRecipes`), no longer what the player can
+  make; the line "Showing recipes that use ..." is there, in the list and in the window; the window is empty without an item and starts anew with another one.

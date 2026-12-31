@@ -92,11 +92,12 @@ fn order_and_reasons() {
     std::fs::remove_dir_all(d).unwrap();
 }
 
-/// The window hears nothing of mods, only the key of the port's own options (`trs_game::quality`).
-fn only_our_key(g: &trs_game::game::Game) -> bool {
+/// The window hears nothing of mods, only the keys of the port's own options (`trs_game::quality`).
+fn only_our_keys(g: &trs_game::game::Game) -> bool {
     use terraria_rs::item::modded::{decode, Mods};
     let all = decode(&trs_game::mods::apply::frame(g).unwrap()).unwrap();
-    all == Mods { keys: vec![("quality_of_life:vein_mine".into(), "OemTilde".into())], ..Default::default() }
+    let keys = [("vein_mine", "OemTilde"), ("vein_tile", "OemTilde"), ("quick_recall", "V")].map(|(k, key)| (format!("quality_of_life:{k}"), key.into())).to_vec();
+    all == Mods { keys, ..Default::default() }
 }
 
 #[test]
@@ -106,7 +107,7 @@ fn a_mod_without_content_changes_no_number() {
     deep(move || {
         let g = game(&d);
         assert_eq!((g.mods.loaded.mods.len(), g.item_id.count.get() as i32), (1, FIRST));
-        assert!(only_our_key(&g));
+        assert!(only_our_keys(&g));
         std::fs::remove_dir_all(d).unwrap();
     });
 }
@@ -422,7 +423,7 @@ fn a_mod_changes_vanilla_without_code() {
         assert!(!g.creative_item_sacrifices_catalog.instance.get().sacrifice_count_needed_by_item_id.get().contains_key(&lamp));
 
         // What the window is told; its recipes are the game's.
-        assert!(only_our_key(&v));
+        assert!(only_our_keys(&v));
         let all = terraria_rs::item::modded::decode(&trs_game::mods::apply::frame(&g).unwrap()).unwrap();
         assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (12, 1, g.recipe.num_recipes.get()));
         assert_eq!((all.tiles.len(), all.walls.len(), all.stations.clone(), all.tiles[1].like, !all.tiles[1].image.is_empty()), (2, 1, vec![755], 16, true));

@@ -14,7 +14,7 @@ Asked for by the user on 2026-12-30: a page under the settings with options to s
 | Hotbar Swap (user, 2026-12-30, after the ten) | In the open inventory, a chest or a personal storage, the key of a hotbar slot swaps that slot with the item under the pointer | Of one kind, the hotbar's stack is filled first. Over an empty slot, in shops and on what is worn the key chooses the slot as in vanilla. Nothing moves while an item is in use or in the hand, or while something is written |
 | Item Magnet | Items come from 25 tiles farther (5 to 100) | |
 | Faster Trees and Herbs | Saplings and herbs grow at their first chance instead of one of 5 to 50 | Ripening stays with the time and weather of the herb |
-| Vein Mining | With the key held (~ at first), the whole vein follows | Most tiles, diagonal, and the list of tiles can be changed. Our own code, not the mod's |
+| Vein Mining | With the key held (~ at first), the whole vein follows | Most tiles, diagonal, and the list of tiles can be changed. With the key of Add or Remove Tile held (~ at first too) a right click on a tile puts it into the list or takes it out, and the chat says so; the click does nothing else then. Our own code, not the mod's |
 | All Items (Journey, user, 2026-12-30) | The duplication menu has every item, researched or not | Shown and taken as if given; nothing is written into the research, so switching it off brings the real state back. Online the server's counts |
 | Summon NPCs, Summon Enemies (Journey, the same) | A button each at the end of the Journey menu opens a searchable list; Summon brings one | Only in single player. A townsperson who is there already comes to the player, a new one has no home yet. Bosses come as from their items, others 20 tiles away at most on a free place. The world stands still while the list is open |
 
@@ -38,10 +38,12 @@ behind one card too ("Journey Worlds", off at first; each of the three is on unt
   (`trs_server`, Host & Play too) still reads them only when it starts.
 - Tests: `trs_game/tests/quality.rs`, each option off and on.
 - In the real game by script: `tools/capture/quality.script` (vein mining without and with the key, potions, recall; with the options on beforehand) and `quality-live.script` (the magnet
-  switched on in the world, then a gold bar 15 tiles away). Not looked at there: fast housing, tombstones, bank items, stacks, growth, and all of it online.
-- **Settings of an option:** `quality::part_of` says which setting belongs to which option; `open_option` in `menu_client/mods.rs` shows them. The key of Vein Mining is among the controls
+  switched on in the world, then a gold bar 15 tiles away). `vein-tile.script`: the key for the list, and the Controls menu. Not looked at there: fast housing, tombstones, bank items, stacks, growth, and all of it online.
+- **Settings of an option:** `quality::part_of` says which setting belongs to which option; `open_option` in `menu_client/mods.rs` shows them. The two keys of Vein Mining are among the controls
   (title and world, with and without mods) while the option is on.
 - **Journey:** summoning is command 33 (kind of list, creature), approved by the user; refused outside Journey, online, and with the option off (`quality::summon`). All Items added nothing to the link:
   the research frame is sent as if complete (`as_if_given`).
+- **Who is in the summon lists:** `trs_game/src/creatures.rs`, compared with the bestiary of the game by `tests/quality.rs`. Before, the lists were empty wherever the bestiary table
+  (`trs_ui/src/bestiary_entries.tsv`, not in Git) was not made.
 - Found with it: in the duplication menu nothing could be pointed at or taken when its contents came before its layout (the grid had no height); the grid is measured at each update now.
 - By script: `tools/capture/quality-journey.script`, `quality-page.script`.

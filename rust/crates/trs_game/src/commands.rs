@@ -134,6 +134,14 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
             if slot < 0 || slot >= inv.len() || !usable(g, p, context, slot) {
                 return false;
             }
+            // Nothing is no favourite (`alternate`).
+            if kind == 2 && item::get_is_air(g, &inv.at(slot as usize).get()) {
+                return false;
+            }
+            // Nor does nothing go into the trash, where it would take the place of what lies there, or a favourite.
+            if kind == 5 && { let i = inv.at(slot as usize).get(); item::get_is_air(g, &i) || i.favorited.get() } {
+                return false;
+            }
             let mouse = [&m.mouse_left, &m.mouse_left_release, &m.mouse_right, &m.mouse_right_release];
             let was = mouse.map(|v| v.get());
             let on = if kind == 10 { true } else { c & 1 != 0 };
@@ -379,6 +387,63 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
         26 => player::quick_stack_all_chests(g, p),
         // The summon buttons of Journey worlds: a net id, and 1 for an enemy (`quality::summon`).
         33 => return crate::quality::summon(g, p, a, b == 1),
+        // The mode for the keyboard alone: between the hotbar and the rest of the bag.
+        34 => return crate::quality::other_side(g, p, a),
+        38 => return crate::quality::turn_rows(g, p),
+        // The same mode: a recipe is made into the bag.
+        39 => return crate::quality::make(g, p, a, b, c == 1) > 0,
+        // The same mode: it locks on to an enemy, or no longer.
+        40 => g.lock_on.set(a == 1),
+        // The same mode: an item is used from where it lies.
+        37 => {
+            let Some(inv) = slots(g, p, a).filter(|inv| matches!(a, 0 | 3 | 4 | 32) && (0..inv.len()).contains(&b)) else { return false };
+            let item = inv.at(b as usize).get();
+            return match crate::quality::use_from(g, p, &item, a, b) {
+                // A fresh right click puts it on or opens it.
+                crate::quality::Use::Click => run(g, p, 4, [a, b, 3]),
+                crate::quality::Use::Started => true,
+                crate::quality::Use::No => false,
+            };
+        }
+        // The same mode, with a shop open: a slot of the shop is bought into the bag, one of the bag is sold.
+        36 => {
+            if !m.player_inventory.get() || m.npc_shop.get() <= 0 || !matches!(a, 0..=2 | 15) {
+                return false;
+            }
+            let Some(inv) = slots(g, p, a).filter(|inv| (0..inv.len()).contains(&b)) else { return false };
+            let item = inv.at(b as usize).get();
+            if item::get_is_air(g, &item) {
+                return false;
+            }
+            // As a click on a slot: not while something is in use or in the hand.
+            let busy = main::local_player_has_pending_inventory_actions(g) || !item::get_is_air(g, &m.mouse_item.get()) || p.item_animation.get() != 0 || p.item_time.get() != 0;
+            // Shift is a key of the client's here; the game would buy ten times as many with it.
+            let shift = g.shift_key.replace(false);
+            if a == 15 {
+                if !busy && player_item_space_status::get_can_take_item_to_personal_inventory(g, &mut player::item_space_item(g, p, item)) {
+                    run(g, p, 10, [b, 0, (c.clamp(1, 10) - 1) << 8 | 1]);
+                    let bought = m.mouse_item.get();
+                    if !item::get_is_air(g, &bought) {
+                        // What finds no place stays in the hand.
+                        m.mouse_item.set(player::get_item(g, p, bought, g.get_item_settings.quick_transfer_from_slot.get()));
+                    }
+                }
+            } else if !busy && !item.favorited.get() && !(71..=74).contains(&item.type_.get()) {
+                m.cursor_override.set(10);
+                item_slot::override_left_click(g, inv.clone(), a, b);
+                m.cursor_override.set(-1);
+            }
+            g.shift_key.set(shift);
+        }
+        // The same mode: two slots of the bag or of what is open change places.
+        35 => {
+            let at = |context: i32, slot: i32| {
+                let inv = slots(g, p, context).filter(|inv| matches!(context, 0..=4 | 32) && (0..inv.len()).contains(&slot))?;
+                Some((inv, context, slot as usize))
+            };
+            let (Some(here), Some(there)) = (at(a, b), at(c >> 16, c & 0xffff)) else { return false };
+            return m.player_inventory.get() && crate::quality::exchange(g, p, here, there);
+        }
         32 if !m.player_inventory.get() => return false,
         32 if a == 1 => ingame_ui_windows::close_all(g, true),
         32 => room_for_crafting(g, p),

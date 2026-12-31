@@ -253,6 +253,7 @@ pub fn hotbar_frame(snap: &Snapshot, screen: &HudScreen, facts: &HotbarFacts) ->
             g_fade: p.held_g_fade,
             disco: p.held_disco,
             new_and_shiny_override: false,
+            lit: None,
             do_glowing_mouse_item_draw: false,
             owned_notification_projectiles: sc.owned_1098 > 0 || sc.owned_1123 > 0,
             potion_delay: sc.potion_delay,

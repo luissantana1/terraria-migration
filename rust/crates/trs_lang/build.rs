@@ -6,7 +6,8 @@ use std::{env, fs, path::Path};
 fn main() {
     let src = Path::new("src/map_legend.tsv");
     let out = Path::new(&env::var("OUT_DIR").expect("OUT_DIR")).join("map_legend.tsv");
-    println!("cargo:rerun-if-changed=src/map_legend.tsv");
+    // A file that is missing counts as changed at every build, and all that needs this crate would be made again: then its folder is watched.
+    println!("cargo:rerun-if-changed={}", if src.exists() { "src/map_legend.tsv" } else { "src" });
     println!("cargo:rerun-if-changed=build.rs");
     match fs::read(src) {
         Ok(bytes) => fs::write(&out, bytes).expect("write the map legend"),

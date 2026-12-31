@@ -214,6 +214,7 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
             g_fade: c.g_fade,
             disco: c.disco,
             new_and_shiny_override: false,
+            lit: None,
             do_glowing_mouse_item_draw: c.do_glow,
             owned_notification_projectiles: false,
             potion_delay: c.potion_delay,

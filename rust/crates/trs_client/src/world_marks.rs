@@ -23,6 +23,63 @@ pub fn world_screen(s: &HudScreen, grav_dir: f32) -> (Screen, Affine2) {
     (Screen { width: scaled(s.width), height: scaled(s.height), position: s.camera, mouse: s.mouse.map(scaled), grav_dir }, ui_matrix(zoom))
 }
 
+const DARK: [u8; 4] = [20, 16, 0, 255];
+const BRIGHT: [u8; 4] = [255, 231, 69, 255];
+
+/// A yellow line with a dark edge around what lies there.
+fn frame(batch: &mut UiBatch, px: trs_ui::draw::Tex, at: [f32; 2], size: [f32; 2]) -> Result<(), UiError> {
+    for (out, thick, colour) in [(3.0, 3.0, DARK), (2.0, 1.0, BRIGHT)] {
+        let ([a, b], [w, h]) = (at.map(|v| v - out), size.map(|v| v + 2.0 * out));
+        for (at, size) in [([a, b], [w, thick]), ([a, b + h - thick], [w, thick]), ([a, b], [thick, h]), ([a + w - thick, b], [thick, h])] {
+            batch.draw_at(px.id, px.size, Some([0, 0, 1, 1]), at, colour, 0.0, [0.0; 2], size, 0, 0.0)?;
+        }
+    }
+    Ok(())
+}
+
+/// The keyboard alone (plan 86): the marks that turn around the enemy that is locked on to (`LockOnHelper.Draw`, those of the aimed target).
+pub fn draw_lock(batch: &mut UiBatch, assets: &Assets, screen: &HudScreen, grav_dir: f32, corner: [f32; 2], size: [f32; 2], time: f32) -> Result<(), UiError> {
+    use std::f32::consts::{PI, TAU};
+    let (s, matrix) = world_screen(screen, grav_dir);
+    let tex = assets.get("Images/UI/LockOn_Cursor");
+    let wide = size[0].max(size[1]) + 20.0;
+    let scale = [0.58, 1.0].map(|v: f32| v * (wide / 70.0).min(1.0));
+    // `Main.OurFavoriteColor`, which pulses; the lower half of the picture is its darker part.
+    let pulse = 0.94 + (time * TAU).sin() * 0.06;
+    let colour = |by: f32| [255.0 * by, 231.0 * by, 69.0 * by, 220.0].map(|v| (v * pulse) as u8);
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(matrix))?;
+    for n in 0..3 {
+        let turn = TAU / 3.0 * n as f32 + time * TAU * 0.25;
+        let far = (wide / 2.0).floor();
+        let mut at = [corner[0] + size[0] / 2.0 - far * turn.sin() - s.position[0], corner[1] + size[1] / 2.0 + far * turn.cos() - s.position[1]];
+        let mut rot = turn + PI;
+        if grav_dir < 0.0 {
+            (at[1], rot) = (s.height as f32 - at[1], -turn);
+        }
+        for (top, by) in [(0, 1.0), (16, 0.75)] {
+            batch.draw_at(tex.id, tex.size, Some([0, top, tex.size[0] as i32, 12]), at, colour(by), rot, [tex.size[0] as f32 / 2.0, 6.0], scale, 0, 0.0)?;
+        }
+    }
+    batch.end()
+}
+
+/// The keyboard alone (plan 86): the frame around what a key uses in the world, and the key on it.
+pub fn draw_key(batch: &mut UiBatch, assets: &Assets, fonts: &trs_ui::textdraw::TextFonts, screen: &HudScreen, grav_dir: f32, thing: &crate::keyboard_mode::Thing, key: &str) -> Result<(), UiError> {
+    let (s, matrix) = world_screen(screen, grav_dir);
+    let size = thing.size;
+    let mut at = [0, 1].map(|i| thing.corner[i] - s.position[i]);
+    // The chest's own picture lies 2 pixels lower than its tiles.
+    at[1] = if grav_dir < 0.0 { s.height as f32 - at[1] - size[1] - 2.0 } else { at[1] + 2.0 };
+    let px = assets.get("Images/MagicPixel");
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(matrix))?;
+    frame(batch, px, at, size)?;
+    let text: Vec<u16> = key.encode_utf16().collect();
+    let [x, y] = [0, 1].map(|i| at[i] + size[i] / 2.0);
+    batch.draw_at(px.id, px.size, Some([0, 0, 1, 1]), [x - 9.0, y - 10.0], [DARK[0], DARK[1], DARK[2], 230], 0.0, [0.0; 2], [18.0, 20.0], 0, 0.0)?;
+    trs_ui::textdraw::draw_string(batch, fonts, trs_ui::textdraw::FontId::MouseText, &text, [x - 5.0, y - 9.0], BRIGHT, [0.0; 2], [0.8; 2])?;
+    batch.end()
+}
+
 /// What a frame gives the marks.
 pub struct Now<'a> {
     pub snap: &'a Snapshot,

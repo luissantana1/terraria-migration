@@ -293,7 +293,7 @@ impl ControlsScreen {
 mod tests {
     use super::*;
     use crate::character_list_item::test_support::test_assets;
-    use crate::controls_screen::{ControlsInput, ControlsTexts, ControlsValues, ItemClass, PlaceholderItems};
+    use crate::controls_screen::{ControlsInput, ControlsTexts, ControlsValues, ItemClass, PlaceholderItems, QUICK_RECALL};
     use crate::draw::Assets;
     use crate::list;
 
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn the_search_finds_by_name_key_and_mod_and_gives_back_the_whole_list() {
-        let mods = [["vm:mine", "Vein Mine", "OemTilde", "Vein Miner"], ["vm:list", "Whitelist Mode", "L", "Vein Miner"], ["x:go", "Go", "G", "Other"]];
+        let mods = [["vm:mine", "Vein Mine", "OemTilde", "Vein Miner"], ["vm:list", "Whitelist Mode", "L", "Vein Miner"], ["x:go", "Go", "G", "Other"], [QUICK_RECALL, "Quick Recall", "V", "Quality of Life"]];
         let mut v = ControlsValues { mods: mods.iter().map(|m| m.map(String::from)).collect(), ..ControlsValues::default() };
         v.bindings.set(InputMode::Keyboard, "Jump", &["Space"]);
         let mut assets = assets();
@@ -412,6 +412,9 @@ mod tests {
         };
         let whole = look(&s);
         assert_eq!(whole.len(), 5);
+        // The key of the way home stands under the quick actions.
+        let quick = whole[0].1.iter().position(|r| r.contains(&"QuickBuff".to_string())).unwrap();
+        assert_eq!(whole[0].1[quick + 1], vec![QUICK_RECALL.to_string()]);
         s.search_for("vein miner");
         let l = look(&s);
         assert_eq!((l.len(), &l[0].1), (1, &vec![vec!["vm:mine".to_string()], vec!["vm:list".to_string()]]));

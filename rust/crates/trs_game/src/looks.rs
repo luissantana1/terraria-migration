@@ -2,7 +2,7 @@
 //! Nothing the player does depends on it.
 
 use crate::game::Game;
-use crate::state::{dangerous_dungeon_curse as curse, flexible_tile_wand, framing, item, lantern_night, player, sandstorm, smart_cursor_helper, tile, world_item};
+use crate::state::{collision, dangerous_dungeon_curse as curse, flexible_tile_wand, framing, item, lantern_night, npc, player, sandstorm, smart_cursor_helper, tile, world_gen, world_item};
 use trs_worldgen::rt::Ref;
 use trs_worldgen::vals::Vector2;
 
@@ -73,6 +73,74 @@ fn own(g: &Game, p: &Ref<player::Object>, b: &mut Vec<u8>) {
     let only_dont_starve = m.dont_starve_world.get() && !others.iter().any(|w| w.get());
     let carried = [p.vortex_monolith_shader.get(), p.nebula_monolith_shader.get(), p.stardust_monolith_shader.get(), p.solar_monolith_shader.get(), p.moon_lord_monolith_shader.get(), p.blood_moon_monolith_shader.get(), p.dont_starve_shader.get(), p.noir_shader.get()];
     b.extend([bits(&carried), bits(&[p.crt_monolith_shader.get(), p.retro_monolith_shader.get(), p.shimmer_monolith_shader.get(), g.main.dont_starve_world.get(), only_dont_starve])]);
+    // How many tiles the aim of the keyboard may go away with the item in hand, as with a controller (`PlayerInput.GamePadInput`); a tool that shoots only as far as it digs.
+    let (sets, kind) = (&g.item_id_sets, held.type_.get() as usize);
+    let tool = held.pick.get() > 0 || held.axe.get() > 0 || held.hammer.get() > 0;
+    let builds = held.create_tile.get() >= 0 || held.create_wall.get() > 0 || held.tile_wand.get() > 0;
+    let mut more = held.tile_boost.get() + sets.gamepad_extra_range.get().at(kind).get();
+    if builds {
+        more += p.block_range.get();
+    } else if held.shoot.get() > 0 && !tool {
+        more += if p.yoyo_string.get() && sets.yoyo.get().at(kind).get() { 5 } else { 10 };
+    }
+    more += if sets.gamepad_whole_screen_use_range.get().at(kind).get() { 30 } else { 0 };
+    b.extend([g.player.tile_range_x.get(), g.player.tile_range_y.get()].map(|v| (v + more).clamp(0, 255) as u8));
+    // How long one of what he builds with takes (0: nothing to build with), and whether the item shoots.
+    b.extend([if builds { held.use_time.get().clamp(0, 255) as u8 } else { 0 }, (held.shoot.get() > 0) as u8]);
+}
+
+/// The enemies the keyboard can lock on to, while it asks for them (`Game::lock_on`): vanilla's lock-on of the controller (`LockOnHelper.RefreshTargets`, `ValidTarget`,
+/// `PredictedPosition`). The client chooses among them, and leaves out those in the dark.
+fn targets(g: &Game, p: &Ref<player::Object>) -> Vec<Vec<u8>> {
+    if !g.lock_on.get() || p.dead.get() {
+        return vec![];
+    }
+    let (sets, kind) = (&g.item_id_sets, player::get_held_item(g, p).type_.get() as usize);
+    let (never, through) = (sets.never_locks_on.get().at(kind).get(), sets.lock_on_ignores_collision.get().at(kind).get());
+    let from = [p.position.get().x + p.width.get() as f32 / 2.0, p.position.get().y + p.height.get() as f32 / 2.0];
+    let free = |to: [f32; 2]| {
+        let [a, b] = [from, to].map(|v| Vector2::new_f32_f32(v[0], v[1]));
+        collision::can_hit_vector2_i32_i32_vector2_i32_i32(g, a, 0, 0, b, 0, 0) || collision::can_hit_line(g, a, 0, 0, b, 0, 0)
+    };
+    let all = g.main.npc.get();
+    let rows = (0..all.len().min(200) as usize).filter_map(|i| {
+        let n = all.at(i).get();
+        if n.is_null() || !n.active.get() || n.dont_take_damage.get() || n.friendly.get() || n.life.get() < 1 || n.immortal.get() || npc::get_is_like_a_town_npc(g, &n) {
+            return None;
+        }
+        // A mimic that has not woken up yet.
+        if n.ai_style.get() == 25 && n.ai.get().at(0).get() == 0.0 {
+            return None;
+        }
+        let (corner, size) = ([n.position.get().x, n.position.get().y], [n.width.get() as f32, n.height.get() as f32]);
+        let middle = [corner[0] + size[0] / 2.0, corner[1] + size[1] / 2.0];
+        // What the screen can show (`Main.MaxWorldViewSize`).
+        if (middle[0] - from[0]).abs() > 960.0 + size[0] / 2.0 || (middle[1] - from[1]).abs() > 600.0 + size[1] / 2.0 {
+            return None;
+        }
+        let ahead = (middle[0] - from[0]).hypot(middle[1] - from[1]) / 2000.0 * 45.0;
+        let mut aim = [middle[0] + n.velocity.get().x * ahead, middle[1] + n.velocity.get().y * ahead];
+        for _ in 0..sets.lock_on_aim_above.get().at(kind).get() {
+            let (x, y) = ((aim[0] as i32) >> 4, ((aim[1] as i32) >> 4) - 4);
+            if aim[1] <= 100.0 || !world_gen::in_world_i32_i32_i32(g, x, y, 10) || world_gen::solid_tile_i32_i32_bool(g, x, y, false) {
+                break;
+            }
+            aim[1] -= 16.0;
+        }
+        if let Some(falls) = sets.lock_on_aim_compensation.get().at(kind).get() {
+            aim[1] -= (n.height.get() / 2) as f32;
+            let way = [aim[0] - from[0], aim[1] - from[1]];
+            let long = way[0].hypot(way[1]);
+            let [x, y] = if long > 0.0 { way.map(|v| v / long) } else { [0.0; 2] };
+            let by = (long / 700.0).powi(2) * 700.0 * falls;
+            aim = [aim[0] - x * by, aim[1] + (y - 1.0) * by];
+        }
+        let mut r = (i as u16).to_le_bytes().to_vec();
+        [corner[0], corner[1], size[0], size[1], aim[0], aim[1]].iter().for_each(|v| r.extend(v.to_le_bytes()));
+        r.push((!never && (through || free(aim) || free(middle))) as u8);
+        Some(r)
+    });
+    rows.collect()
 }
 
 pub fn frame(g: &Game, particles: &[Particles]) -> Vec<u8> {
@@ -176,5 +244,6 @@ pub fn frame(g: &Game, particles: &[Particles]) -> Vec<u8> {
         r
     });
     list(&mut b, rows.collect());
+    list(&mut b, targets(g, &local));
     b
 }
