@@ -963,6 +963,11 @@ fn item_value(g: &Game, slot: i32, field: i32, new: Option<f64>) -> Result<f64, 
             n::SPEED_X | n::SPEED_Y => return Ok(part(&w.velocity, field == n::SPEED_Y)),
             n::WIDTH => return Ok(w.width.get().out()),
             n::HEIGHT => return Ok(w.height.get().out()),
+            // One that lies in the world goes when it is said not to be there any more.
+            n::ACTIVE if new == Some(0.0) => {
+                world_item::turn_to_air(g, w);
+                return Ok(0.0);
+            }
             _ => {}
         }
     }

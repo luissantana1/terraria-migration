@@ -188,8 +188,8 @@ pub fn enter(name: &str, args: &[i32]) -> i32 {
 thread_local! { static INSIDE: std::cell::Cell<*mut Vm> = const { std::cell::Cell::new(std::ptr::null_mut()) }; }
 /// Something of the game that may come back to the program before it is done.
 fn inside<T>(v: &mut Vm, f: impl FnOnce() -> T) -> T { let was = INSIDE.replace(v as *mut Vm); let r = f(); INSIDE.set(was); r }
-pub fn start(program: &[u8], about: &'static About) {
-    if MOD.with_borrow(|m| m.is_some()) { return } ABOUT.set(Some(about)); let mut m = Mod { vm: Vm::read(program, find), configs: vec![], said: vec![] };
+pub fn start(program: &[u8], about: &'static About, real: &'static [Option<Real>]) {
+    if MOD.with_borrow(|m| m.is_some()) { return } ABOUT.set(Some(about)); let mut m = Mod { vm: Vm::read(program, find, real), configs: vec![], said: vec![] };
     for n in 0..m.vm.makes.len() {
         let kind = m.vm.makes[n].kind.clone(); let (of, name) = kind.split_once(':').unwrap_or((&kind, "")); let o = match m.vm.make(n) { Ok(o) => o, Err(e) => panic!("{kind}: {} ({})", m.vm.said(&e), m.vm.trace) }; if of == "ModConfig" { m.configs.push((o, m.vm.makes[n].ty, vec![])); }
         let (of, name) = (m.vm.text_of(of), m.vm.text_of(name)); call(&mut m, "Add", &[o, of, name]);

@@ -9,6 +9,11 @@ pub struct Stages {
     /// In the order they first came: name, the sum of this frame, every frame's sum, in ms.
     parts: Vec<(&'static str, f64, Vec<f64>)>,
     world: bool,
+    frames: u32,
+    /// Up to which sprite of this frame each part goes, for the graphics card's clock.
+    pub marks: Vec<(usize, &'static str)>,
+    /// Of each part: how many sprites, and how many times the window they cover; and the largest pictures in it.
+    covers: std::collections::BTreeMap<&'static str, (f64, f64, u32, std::collections::HashMap<String, f64>)>,
 }
 
 impl Stages {
@@ -28,6 +33,36 @@ impl Stages {
             *now = 0.0;
         }
         self.world = false;
+        self.marks.clear();
+    }
+    /// The sprites up to here are this part of the frame.
+    pub fn drawn(&mut self, what: &'static str, sprites: usize) {
+        if self.on {
+            self.marks.push((sprites, what));
+        }
+    }
+    /// How much of the window each part covers, once every 30 frames.
+    pub fn covers(&mut self, sprites: &[trs_render::Sprite], view: (f32, f32)) {
+        self.frames += 1;
+        if !self.on || self.frames % 30 != 0 {
+            return;
+        }
+        let mut from = 0;
+        for (to, what) in &self.marks {
+            let c = self.covers.entry(what).or_default();
+            c.2 += 1;
+            for s in &sprites[from..(*to).max(from)] {
+                let [x, y, w, h] = s.dst;
+                let seen = |at: f32, size: f32, most: f32| ((at + size.abs()).min(most) - at.max(0.0)).max(0.0);
+                let part = if s.rot == 0.0 { seen(x, w, view.0) * seen(y, h, view.1) } else { (w * h).abs() } as f64 / (view.0 * view.1) as f64;
+                c.0 += 1.0;
+                c.1 += part;
+                if part > 0.02 {
+                    *c.3.entry(format!("{:?} {}x{} pass {:?}", s.texture, w as i32, h as i32, s.shader)).or_default() += part;
+                }
+            }
+            from = (*to).max(from);
+        }
     }
     pub fn world(&mut self) {
         self.world = true;
@@ -48,6 +83,12 @@ impl Stages {
     pub fn report(&self) {
         for (what, _, all) in &self.parts {
             line(what, all);
+        }
+        for (what, (n, area, frames, large)) in &self.covers {
+            let f = *frames as f64;
+            let mut l: Vec<_> = large.iter().collect();
+            l.sort_by(|a, b| b.1.total_cmp(a.1));
+            println!("[COVER] {what:24} {:7.0} sprites, {:6.2} times the window; {}", n / f, area / f, l.iter().take(6).map(|(k, v)| format!("{k}: {:.2}", *v / f)).collect::<Vec<_>>().join(", "));
         }
     }
 }

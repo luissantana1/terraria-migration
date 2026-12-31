@@ -353,6 +353,9 @@ enum Target {
     Offscreen(Offscreen),
 }
 
+/// Readings of the card's clock in one frame: the start, the end, and one after each part.
+const CLOCKS: u32 = 48;
+
 struct Frame {
     pool: vk::CommandPool,
     cmd: vk::CommandBuffer,
@@ -361,6 +364,8 @@ struct Frame {
     /// The graphics card's clock at the start and the end of the frame (`TRS_STAGES=1`; null otherwise).
     clock: vk::QueryPool,
     clocked: bool,
+    /// What came to its end at each further reading of that clock (`card_parts`).
+    clock_names: std::cell::RefCell<Vec<&'static str>>,
     instances: Buffer,
     /// Texture uploads for this frame, up to the budget.
     staging: Buffer,
@@ -390,6 +395,7 @@ impl Frame {
             fence: vk::Fence::null(),
             clock: vk::QueryPool::null(),
             clocked: false,
+            clock_names: Default::default(),
             instances: Buffer { raw: vk::Buffer::null(), alloc: None },
             staging: Buffer { raw: vk::Buffer::null(), alloc: None },
             dyes: Buffer { raw: vk::Buffer::null(), alloc: None },
@@ -412,7 +418,7 @@ impl Frame {
             }
             .map_err(|e| fail(format!("fence: {e}")))?;
             if std::env::var("TRS_STAGES").is_ok_and(|v| v == "1") && ctx.timestamp_ms > 0.0 {
-                this.clock = unsafe { dev.create_query_pool(&vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::TIMESTAMP).query_count(2), None) }
+                this.clock = unsafe { dev.create_query_pool(&vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::TIMESTAMP).query_count(CLOCKS), None) }
                     .map_err(|e| fail(format!("clock: {e}")))?;
             }
             Ok(())
@@ -837,6 +843,9 @@ pub struct VulkanRenderer {
     frames: Vec<Frame>,
     frame: usize,
     card_ms: Vec<f64>,
+    /// `card_parts`, and for the frame that is made now where each part of the sprites ends (`set_marks`).
+    card_parts: Vec<(&'static str, Vec<f64>)>,
+    marks: Vec<(usize, &'static str)>,
     pipeline: SpritePipeline,
     atlas: Atlas,
     quad: Buffer,
@@ -997,7 +1006,7 @@ impl VulkanRenderer {
         };
         stats.width = extent.width;
         stats.height = extent.height;
-        Self { ctx, light: None, target, frames, frame: 0, card_ms: Vec::new(), pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), view_flip: false, view_flip_sprites: usize::MAX, screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
+        Self { ctx, light: None, target, frames, frame: 0, card_ms: Vec::new(), card_parts: Vec::new(), marks: Vec::new(), pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), view_flip: false, view_flip_sprites: usize::MAX, screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
     }
 
     pub fn device_name(&self) -> &str {
@@ -1039,6 +1048,16 @@ impl VulkanRenderer {
         Ok(())
     }
 
+    /// The card's clock now, if it is asked for: `what` has been drawn.
+    fn clock_after(&self, cmd: vk::CommandBuffer, what: &'static str) {
+        let f = &self.frames[self.frame];
+        let mut names = f.clock_names.borrow_mut();
+        if f.clock != vk::QueryPool::null() && names.len() as u32 + 2 < CLOCKS {
+            unsafe { self.ctx.device.cmd_write_timestamp(cmd, vk::PipelineStageFlags::BOTTOM_OF_PIPE, f.clock, 2 + names.len() as u32) };
+            names.push(what);
+        }
+    }
+
     /// The sprite runs of instances `lo..hi` (and the misc draws when `with_misc`) into the open rendering of `extent`.
     /// A frame with screen filters draws the world part into the capture and the HUD part (after the sprite `view_flip_sprites`)
     /// over the filtered result, as vanilla draws its interface after `Filters.Scene.Apply`.
@@ -1071,6 +1090,9 @@ impl VulkanRenderer {
                 misc_order.sort_by_key(|i| self.misc_draws[*i].after_sprites.min(n_sprites));
                 let position = |m: &misc::Prepared| self.inst_at[m.after_sprites.min(n_sprites)];
                 let mut next = 0usize;
+                // Where a part of the frame ends, for the card's clock: runs are split there too.
+                let mark_at = |k: usize| self.marks.get(k).map_or(u32::MAX, |m| self.inst_at[m.0.min(n_sprites)]);
+                let mut mark = if lo == 0 { 0 } else { self.marks.partition_point(|m| self.inst_at[m.0.min(n_sprites)] <= lo) };
                 let draw_misc = |m: &misc::Prepared| {
                     dev.cmd_set_scissor(cmd, 0, &[area]);
                     let g = self.misc.as_ref().expect("misc draws exist only with the misc resources");
@@ -1105,6 +1127,11 @@ impl VulkanRenderer {
                             next += 1;
                         }
                         let cut = if next < misc_order.len() && position(&self.misc_draws[misc_order[next]]) < end { position(&self.misc_draws[misc_order[next]]) } else { end };
+                        while mark_at(mark) <= start {
+                            self.clock_after(cmd, self.marks[mark].1);
+                            mark += 1;
+                        }
+                        let cut = cut.min(mark_at(mark));
                         dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, pipelines[blend_index(run.blend)]);
                         let layout = if run.pass.is_dye() { self.pipeline.dye_layout } else { self.pipeline.layout };
                         dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 0, &[self.atlas.set(run.page)], &[]);
@@ -1128,6 +1155,10 @@ impl VulkanRenderer {
                     draw_misc(&self.misc_draws[misc_order[next]]);
                     next += 1;
                 }
+                while mark_at(mark) <= hi {
+                    self.clock_after(cmd, self.marks[mark].1);
+                    mark += 1;
+                }
             }
         }
     }
@@ -1150,7 +1181,7 @@ impl VulkanRenderer {
                 .map_err(|e| fail(format!("begin frame: {e}")))?;
             let clock = self.frames[self.frame].clock;
             if clock != vk::QueryPool::null() {
-                self.ctx.device.cmd_reset_query_pool(cmd, clock, 0, 2);
+                self.ctx.device.cmd_reset_query_pool(cmd, clock, 0, CLOCKS);
                 // After the wait for the window's image, which is at this stage: waiting for the screen is not work.
                 self.ctx.device.cmd_write_timestamp(cmd, vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT, clock, 0);
             }
@@ -1159,6 +1190,7 @@ impl VulkanRenderer {
             if let Some(m) = &mut self.misc {
                 m.record_streams(&self.ctx, cmd, self.frame);
             }
+            self.clock_after(cmd, "pictures brought to the card");
         }
         let dev = &self.ctx.device;
         unsafe {
@@ -1225,7 +1257,7 @@ impl VulkanRenderer {
             final_barrier(target);
             if !self.screen_draws.is_empty() {
                 let g = self.screen.as_ref().expect("screen draws exist only with the screen resources");
-                g.record(&self.ctx, cmd, &self.screen_draws, (real.image, real.view), real.extent, scene.clear_color);
+                g.record(&self.ctx, cmd, &self.screen_draws, (real.image, real.view), real.extent, scene.clear_color, &|what| self.clock_after(cmd, what));
                 if split < n_inst {
                     // The HUD over the filtered frame (the last filter pass left the target in the attachment layout).
                     let wait = vk::MemoryBarrier::default().src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE).dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_READ | vk::AccessFlags::COLOR_ATTACHMENT_WRITE);
@@ -1264,9 +1296,19 @@ impl VulkanRenderer {
         let fence = self.frames[fi].fence;
         unsafe { self.ctx.device.wait_for_fences(&[fence], true, u64::MAX) }.map_err(|e| fail(format!("wait frame: {e}")))?;
         if std::mem::take(&mut self.frames[fi].clocked) {
-            let mut at = [0u64; 2];
+            let names = self.frames[fi].clock_names.take();
+            let mut at = vec![0u64; 2 + names.len()];
             if unsafe { self.ctx.device.get_query_pool_results(self.frames[fi].clock, 0, &mut at, vk::QueryResultFlags::TYPE_64) }.is_ok() {
                 self.card_ms.push(at[1].saturating_sub(at[0]) as f64 * self.ctx.timestamp_ms);
+                let mut last = at[0];
+                for (what, now) in names.into_iter().zip(&at[2..]) {
+                    let ms = now.saturating_sub(last) as f64 * self.ctx.timestamp_ms;
+                    last = last.max(*now);
+                    match self.card_parts.iter_mut().find(|p| p.0 == what) {
+                        Some(p) => p.1.push(ms),
+                        None => self.card_parts.push((what, vec![ms])),
+                    }
+                }
             }
         }
 
@@ -1615,6 +1657,16 @@ impl VulkanRenderer {
     /// How long the graphics card took for each frame so far, in ms (`TRS_STAGES=1`; empty otherwise).
     pub fn card_ms(&self) -> &[f64] {
         &self.card_ms
+    }
+
+    /// The same for each part of a frame, in the order they are drawn: what `set_marks` named, and each full-screen filter.
+    pub fn card_parts(&self) -> &[(&'static str, Vec<f64>)] {
+        &self.card_parts
+    }
+    /// For the next frame: after how many sprites each part of it ends. Only read by the card's clock.
+    pub fn set_marks(&mut self, marks: &[(usize, &'static str)]) {
+        self.marks.clear();
+        self.marks.extend_from_slice(marks);
     }
 
     /// Where a texture's first (unpadded) texel sits in the atlas: (page, x, y) in atlas pixels. The device samples at

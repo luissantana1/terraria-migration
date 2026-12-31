@@ -110,3 +110,48 @@ One run each for the last two rows, three for the others. The code of mods is co
 
 **Checks:** the tuned program repeats 261,580 ticks of vanilla, all the same (fights, shots, moving, items, NPCs); the end of the fight and the ground sent are the same. Eight pictures of a cave differ from the normal
 build's by 1 or 2 of 255 in some dozens of 2 million pixels, as do two runs of the same normal program.
+
+# After the list (2026-12-31, asked for by the user)
+
+## B: the window mods as Rust
+
+Mods that run whole (Cheat Sheet, Recipe Browser, Point Shop) were run step by step by `rt/src/whole.rs`. Now `src/Real.cs` writes each method of `program.bin` as a Rust function (`real.rs` beside `lib.rs`), which does the
+same steps on the same objects; `rt/src/whole/real.rs` has what they ask for. A method's places and what lies on its stack are plain variables; only what a `ref` can lead to stays on the program's stack. The jumps are
+turned into loops and named blocks by dominators; a loop begun in its middle (`yield`) goes by a number in a `match`; `try`, `catch` and `finally` work too. What begins a class (runs once), `catch ... when` and very long
+methods stay with the step-by-step way, and both call each other.
+
+| 200 creatures and 200 shots, all windows closed | before | now |
+|---|---|---|
+| Cheat Sheet, ms a tick | 0.91 | 0.36 |
+| Recipe Browser | 0.46 | 0.18 |
+| The whole tick | 7.76 | 7.18 |
+| Entering a world, the two mods together, once | 445 ms | 165 ms |
+
+(The rows of the mods hold the entering too, spread over 1,200 ticks.) The modules grow from 1.1 to 4.0 MB and 1.4 to 5.5 MB; translating takes about half a minute each. `made` is 21.
+
+**Checks:** `both_ways_of_a_program_do_the_same` (`trs_game/tests/mods_window.rs`; `TRS_PAIR_A`, `TRS_PAIR_B`, the second translated with the feature `interpreted` of `tmod_rt` or by an older translator) presses keys, clicks,
+types and turns the wheel at random places, and compares all that is drawn, what the player has and where he is after each step: Cheat Sheet eight sequences with about 14,600 steps and Recipe Browser one with 3,000, all the
+same. In these an older mistake showed, fixed in the port: Cheat Sheet's "Clear dropped items" switched off its windows until the next start, as a mod could not take away an item that lies in the world.
+Left: in an empty test world without an underworld Cheat Sheet's "Hell" runs out of memory (both ways do); Recipe Browser says two mistakes when nothing but it is installed (both ways too).
+
+## C: where the graphics card's time goes (measured only)
+
+`TRS_STAGES=1` now also says how long the card takes for each part of a frame, and how many times the window each part covers. The fight in the window, 1920 x 1080, Intel Iris Xe:
+
+| part | ms | covers the window |
+|---|---|---|
+| Sky and background | 2.6 | 4.4 times |
+| Filter for moving water (`FilterWaterDistortion`) | 1.5 | once, reads several pictures |
+| Walls and tiles | 0.8 | 0.6 |
+| Filter for graveyards (`FilterGraveyard`) | 0.6 | once |
+| Creatures | 0.4 | 0.55 |
+| Water, rain, dust | 0.2 | 0.5 |
+| Interface | 0.2 | 0.2 |
+| Shots, players, new pictures | 0.15 | 0.5 |
+| **Whole** | 5.5 to 6.4 | |
+
+- The card runs at 300 of its 1,250 MHz meanwhile: it is bored, and takes its time. At full speed the same frame should take roughly a quarter. It does not hold up the game here; less work means less heat and battery, and
+  room for slower computers and larger screens.
+- **The water filter also runs when no water is in view**, where it changes nothing (a test says so). Leaving it out then would save 1.5 ms of 5.5; without any filter the detour over a second picture goes too.
+- The sky is painted in full layers over each other (the gradient, walls of clouds, mountains, trees), and the ground then covers much of it. Leaving out what lies behind solid ground could save up to 1 to 2 ms where
+  little sky is seen, but needs care with light and see-through edges.

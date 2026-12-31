@@ -5,6 +5,7 @@
 //! the place of its first variable; a place on the stack is a small number. Objects nobody knows any more go away between two calls from the game.
 
 use std::collections::HashMap;
+pub mod real;
 
 pub mod op {
     macro_rules! ops { ($($n:ident)*) => { ops!(@ 0; $($n)*); }; (@ $v:expr; $n:ident $($r:ident)*) => { pub const $n: u8 = $v; ops!(@ $v + 1; $($r)*); }; (@ $v:expr;) => {}; }
@@ -29,6 +30,8 @@ const NEW: u8 = 0; const WAITS: u8 = 1; const SEEN: u8 = 2;
 enum Phase { Rests, Looks, Sweeps }
 const ROUND: usize = 20_000;
 pub type Native = fn(&mut Vm, usize) -> u64;
+/// A method that is there as Rust (`real.rs`): what it is given lies at the place, and what it gives back lies there afterwards.
+pub type Real = fn(&mut Vm, usize);
 /// A mod class the game makes one of: what it is, and how.
 pub struct Make { pub ty: u32, ctor: u32, pub kind: String }
 pub struct Setting { pub ty: u32, pub slot: usize, pub kind: u32, pub name: String }
@@ -88,7 +91,7 @@ pub struct Vm {
     pub shapes: HashMap<u32, Shape>,
     pub types: Vec<Type>, pub methods: Vec<Method>, lazy: Vec<u32>, texts: Vec<u64>, natives: Vec<(String, Option<Native>)>, sends: Vec<HashMap<u32, u32>>, casts: Vec<Vec<u64>>, missing: Vec<String>,
     pub makes: Vec<Make>, pub settings: Vec<Setting>, enters: HashMap<String, u32>, known: Vec<((usize, usize), Option<u32>)>, begun: Vec<bool>, stack: Vec<u64>, sp: usize, objs: Vec<Obj>, free: Vec<u32>, kept: Vec<u32>, fresh: usize, deep: usize,
-    phase: Phase, open: Vec<u32>, weak: Vec<u32>, came: usize, tries: usize, at: usize,
+    real: &'static [Option<Real>], phase: Phase, open: Vec<u32>, weak: Vec<u32>, came: usize, tries: usize, at: usize,
     /// How many are known, how many of them were missed, how many there are, how often the end was tried.
     #[cfg(feature = "profile")]
     pub proved: Option<(usize, usize, usize, usize)>,
@@ -110,7 +113,9 @@ fn f4(v: u64) -> f32 { f32::from_bits(v as u32) }
 fn f8(v: u64) -> f64 { f64::from_bits(v) }
 
 impl Vm {
-    pub fn read(all: &[u8], find: fn(&str) -> Option<Native>) -> Vm {
+    pub fn read(all: &[u8], find: fn(&str) -> Option<Native>, real: &'static [Option<Real>]) -> Vm {
+        // `interpreted`: all of it step by step, to compare the two.
+        let real = if cfg!(feature = "interpreted") { &[] } else { real };
         let mut r = Read(all); assert_eq!(r.n(), 0x57535254, "this is no program");
         let natives = r.all(|r| { let n = r.text(); let f = find(&n); (n, f) }); let texts = r.all(|r| r.text());
         let types = r.all(|r| Type { name: r.text(), size: r.n() as usize, flags: r.n(), init: r.n(), refs: r.all(|r| r.n()), names: r.all(|r| { let v = r.n() as i32 as i64; (v, r.text()) }) });
@@ -129,7 +134,7 @@ impl Vm {
             all: 0,
             #[cfg(feature = "profile")]
             asked: HashMap::new(),
-            ctors, shapes, types, methods, lazy, texts: vec![], natives, sends, casts, missing, makes, settings, enters, known: vec![], begun, stack: vec![0; STACK], sp: 1, objs: vec![], free: vec![], kept: vec![], fresh: 0, deep: 0, phase: Phase::Rests, open: vec![], weak: vec![], came: 0, tries: 0, at: 0,
+            ctors, shapes, types, methods, lazy, texts: vec![], natives, sends, casts, missing, makes, settings, enters, known: vec![], begun, stack: vec![0; STACK], sp: 1, objs: vec![], free: vec![], kept: vec![], fresh: 0, deep: 0, real, phase: Phase::Rests, open: vec![], weak: vec![], came: 0, tries: 0, at: 0,
             #[cfg(feature = "profile")]
             proved: None,
             text_type, mistake, static_refs, of_types: HashMap::new(), trace: String::new(), caught: String::new(), waits: 0 };
@@ -271,8 +276,9 @@ impl Vm {
     fn begin(&mut self, t: usize) -> Went<()> { if self.begun[t] { return Ok(()) } self.begun[t] = true; let c = self.types[t].init; if c > 0 { self.call(c - 1, &[])?; } Ok(()) }
 
     fn run(&mut self, m: usize) -> Went<()> {
-        if self.deep > 60 { return Err(self.throw("it calls itself without end")) }
-        self.deep += 1; let r = self.go(m); self.deep -= 1; r
+        if self.deep > 500 { return Err(self.throw("it calls itself without end")) }
+        self.deep += 1;
+        let r = if let Some(Some(f)) = self.real.get(m) { let at = self.sp - self.methods[m].args; f(self, at); self.pending().map_or(Ok(()), Err) } else { self.go(m) }; self.deep -= 1; r
     }
     /// The arguments are on the stack; what comes back takes their place.
     fn go(&mut self, first: usize) -> Went<()> {
@@ -284,7 +290,7 @@ impl Vm {
         macro_rules! enter { ($m:expr) => {{ m = $m; let t = &self.methods[m]; code = t.code.as_ptr(); base = sp - t.args; floor = base + t.args + t.locals; let most = floor + t.most + 8; if most > STACK || frames.len() > 4000 { return Err(self.throw("it calls itself without end")) } none(&mut self.stack[base + t.args..floor]); sp = floor; pc = 0; }}; }
         // The top of the stack is `sp` here; `self.sp` is told before anything else runs.
         let st = self.stack.as_mut_ptr(); enter!(m);
-        loop {
+        'steps: loop {
             // One step; a mistake in it is looked for a `catch` below.
             #[cfg(feature = "profile")]
             if self.steps(m) { let mut w = self.methods[m].name.clone(); for f in frames.iter().rev() { w.push_str(" < "); w.push_str(&self.methods[f.m].name); } return Err(self.throw(&format!("it takes too long: {w}"))) }
@@ -295,7 +301,9 @@ impl Vm {
                 macro_rules! push { ($v:expr) => {{ let v_ = $v; unsafe { *st.add(sp) = v_ }; sp += 1; }}; }
                 // Safe: jumps lead within the method, and each ends with a `RET`, a jump or a `THROW` (`Whole.cs`); the methods never change.
                 macro_rules! word { () => {{ let w = unsafe { *code.add(pc) }; pc += 1; w }}; }
-                macro_rules! call { ($n:expr) => {{ let n_ = $n; frames.push(Frame { m, pc, base, floor, open: std::mem::take(&mut open) }); enter!(n_); }}; }
+                macro_rules! call { ($n:expr) => {{ let n_ = $n;
+                    if let Some(Some(f)) = self.real.get(n_) { let (args, back) = (self.methods[n_].args, self.methods[n_].back); self.sp = sp; sp -= args; f(self, sp); sp += back; if let Some(t) = self.pending() { break 'step Err(t) } continue 'steps }
+                    frames.push(Frame { m, pc, base, floor, open: std::mem::take(&mut open) }); enter!(n_); }}; }
                 let w = word!(); let a = (w >> 8) as usize;
                 match w as u8 {
                     op::NOP => {}
@@ -309,35 +317,11 @@ impl Vm {
                     op::STR => push!(self.texts[a]),
                     op::DUP => { few(&mut self.stack, sp - a, sp, sp); sp += a; }
                     op::POP => sp -= a,
-                    op::BIN => {
-                        let (y, x) = (pop!(), pop!()); let (i, j) = (x as i32, y as i32); let (l, k) = (x as i64, y as i64); if (a / 4 == 3 || a / 4 == 4 || a / 4 == 10 || a / 4 == 11) && (a % 4 == 0 && j == 0 || a % 4 == 1 && k == 0) { fail!("divided by zero") }
-                        const T: usize = 4;
-                        push!(match a {
-                            0 => i.wrapping_add(j) as u32 as u64, 1 => l.wrapping_add(k) as u64, 2 => (f4(x) + f4(y)).to_bits() as u64, 3 => (f8(x) + f8(y)).to_bits(),
-                            4 => i.wrapping_sub(j) as u32 as u64, 5 => l.wrapping_sub(k) as u64, 6 => (f4(x) - f4(y)).to_bits() as u64, 7 => (f8(x) - f8(y)).to_bits(),
-                            8 => i.wrapping_mul(j) as u32 as u64, 9 => l.wrapping_mul(k) as u64, 10 => (f4(x) * f4(y)).to_bits() as u64, 11 => (f8(x) * f8(y)).to_bits(),
-                            12 => i.wrapping_div(j) as u32 as u64, 13 => l.wrapping_div(k) as u64, 14 => (f4(x) / f4(y)).to_bits() as u64, 15 => (f8(x) / f8(y)).to_bits(),
-                            16 => i.wrapping_rem(j) as u32 as u64, 17 => l.wrapping_rem(k) as u64, 18 => (f4(x) % f4(y)).to_bits() as u64, 19 => (f8(x) % f8(y)).to_bits(),
-                            _ => { let (long, i, j) = (a % T == 1, x as u32, y as u32); match a / T { 5 => x & y, 6 => x | y, 7 => x ^ y, 8 => if long { x.wrapping_shl(y as u32) } else { i.wrapping_shl(j) as u64 }, 9 => if long { (x as i64).wrapping_shr(y as u32) as u64 } else { (i as i32).wrapping_shr(j) as u32 as u64 }, 10 => if long { x / y } else { (i / j) as u64 }, 11 => if long { x % y } else { (i % j) as u64 }, _ => if long { x.wrapping_shr(y as u32) } else { i.wrapping_shr(j) as u64 } } }
-                        })
-                    }
-                    op::CMP | op::CMPB => {
-                        let (y, x) = (pop!(), pop!()); let o = match a % 4 { 0 => Some((x as i32).cmp(&(y as i32))), 1 => Some((x as i64).cmp(&(y as i64))), 2 => f4(x).partial_cmp(&f4(y)), _ => f8(x).partial_cmp(&f8(y)) }; use std::cmp::Ordering::*;
-                        let so = match a / 4 { 0 => o == Some(Equal), 1 => o == Some(Greater), 2 => o == Some(Less), 3 => if a % 4 < 2 { if a % 4 == 0 { x as u32 > y as u32 } else { x > y } } else { o.is_none() || o == Some(Greater) }, _ => if a % 4 < 2 { if a % 4 == 0 { (x as u32) < y as u32 } else { x < y } } else { o.is_none() || o == Some(Less) } };
-                        if w as u8 == op::CMP { push!(so as u64) } else { let j = word!(); if so == (j as u8 == op::BRT) { pc = (j >> 8) as usize } }
-                    }
-                    op::NEG => { let x = pop!(); push!(match a { 0 => (x as i32).wrapping_neg() as u32 as u64, 1 => (x as i64).wrapping_neg() as u64, 2 => (-f4(x)).to_bits() as u64, _ => (-f8(x)).to_bits() }) }
-                    op::NOT => { let x = pop!(); push!(if a == 0 { !(x as u32) as u64 } else { !x }) }
-                    op::CONV => {
-                        let x = pop!(); let to = a % 16;
-                        push!(if a / 16 < 2 {
-                            let v = if a / 16 == 0 { if matches!(to, 7 | 10) { x as u32 as i64 } else { x as i32 as i64 } } else { x as i64 };
-                            match to { 0 => v as i8 as i32 as u32 as u64, 1 => v as u8 as u64, 2 => v as i16 as i32 as u32 as u64, 3 => v as u16 as u64, 4 | 5 => v as u32 as u64, 6 | 7 => v as u64, 8 => (v as f32).to_bits() as u64, 9 => (v as f64).to_bits(), _ => (if a / 16 == 0 { v as f64 } else { v as u64 as f64 }).to_bits() }
-                        } else {
-                            let v = if a / 16 == 2 { f4(x) as f64 } else { f8(x) };
-                            match to { 0 => v as i64 as i8 as i32 as u32 as u64, 1 => v as i64 as u8 as u64, 2 => v as i64 as i16 as i32 as u32 as u64, 3 => v as i64 as u16 as u64, 4 => v as i32 as u32 as u64, 5 => v as u32 as u64, 6 => v as i64 as u64, 7 => v as u64, 8 => (if a / 16 == 2 { f4(x) } else { v as f32 }).to_bits() as u64, _ => v.to_bits() }
-                        })
-                    }
+                    op::BIN => { let (y, x) = (pop!(), pop!()); if real::none_to_divide(a, y) { fail!("divided by zero") } push!(real::bin_of(a, x, y)) }
+                    op::CMP | op::CMPB => { let (y, x) = (pop!(), pop!()); let so = real::cmp_of(a, x, y); if w as u8 == op::CMP { push!(so as u64) } else { let j = word!(); if so == (j as u8 == op::BRT) { pc = (j >> 8) as usize } } }
+                    op::NEG => { let x = pop!(); push!(real::neg_of(a, x)) }
+                    op::NOT => { let x = pop!(); push!(real::not_of(a, x)) }
+                    op::CONV => { let x = pop!(); push!(real::conv_of(a, x)) }
                     op::GETF => {
                         let (off, n) = (a & 0xfff, a >> 12); let at = pop!();
                         if at & HIGH == 0 && at != 0 { few(&mut self.stack, at as usize + off, at as usize + off + n, sp); }
