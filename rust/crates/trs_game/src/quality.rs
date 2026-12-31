@@ -560,7 +560,11 @@ fn use_once(g: &Game, p: &Player, slot: i32) {
     let item_type = p.inventory.get().at(slot as usize).get().type_.get();
     let mut state = p.selected_item_state.get();
     g.mods.quality.back.set(Some(state.selected));
-    // `Update` of this tick chooses it.
+    // `Update` of this tick chooses it. It asks the player what the hand holds, not this state, and goes back to the hotbar if that is nothing: with an
+    // empty slot of the hotbar chosen, the item would not be used. Then it is the chosen one already.
+    if item::get_is_air(g, &p.inventory.get().at(state.selected as usize).get()) {
+        state.selected = slot;
+    }
     state.buffered = slot;
     p.selected_item_state.set(state);
     p.release_use_item.set(true);

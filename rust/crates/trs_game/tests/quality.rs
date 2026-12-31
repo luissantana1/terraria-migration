@@ -215,7 +215,8 @@ fn between_the_hotbar_and_the_bag() {
         run(g, &p, 34, [0, 0, 0]);
         assert_eq!(is(0), (9, 41));
         g.main.mouse_item.set(item::new(g));
-        (1..10).for_each(|n| give(g, &bag.at(n).get(), 4, 1));
+        // Another kind: two of the same would stack.
+        (1..10).for_each(|n| give(g, &bag.at(n).get(), 1, 1));
         run(g, &p, 34, [10, 0, 0]);
         assert_eq!(is(10), (4, 1));
         assert!(!run(g, &p, 34, [50, 0, 0]) && !run(g, &p, 34, [-1, 0, 0]) && !run(g, &p, 34, [20, 0, 0]));
