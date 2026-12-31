@@ -12,8 +12,8 @@ Measured on an Intel Iris Xe, i7-1255U, the fight with Calamity of plan 89 in th
 | 2 | Keep finished blocks of ground | measured, not built: at most 0.7 of 16.7 ms a frame, 8.6 of them idle |
 | 3 | Calamity's lists without copying | built (`Store`) |
 | 4 | Fewer questions between mods and game | built: buffs of a creature at once, cheaper search and names of pictures |
-| 6 | Another memory manager | open |
-| 7 | Build tuned by a recorded session | open |
+| 6 | Another memory manager | others are slower here; the usual one with large pages: 120 MB less in each program |
+| 7 | Build tuned by a recorded session | built, for releases (`tools/build-tuned.sh`): a tick 8 to 14 % shorter |
 
 ## 9: only what changed
 
@@ -76,3 +76,37 @@ Calamity and the other mods of the test, 200 creatures and 200 shots, 1,200 tick
 
 Counted in the fight in the window: of 67 blocks of 8 by 8 tiles in view 54 (80 %) are drawn exactly as in the frame before. All lists of the ground take 0.87 ms a frame, so at most 0.7 could go, less what it costs to
 find out that light, time and tiles are the same. The frame has 8.6 ms to spare and the card (5.5 ms) stays the longest part. Not worth the risk of old ground on the screen.
+
+## 6: the memory manager
+
+Tried by loading them into the finished program (200 creatures and 200 shots; first tick left out). ms a tick:
+
+| | without mods | with mods | most memory, with mods |
+|---|---|---|---|
+| The system's (glibc) | 1.00 | 7.4 to 7.7 | 873 MB |
+| jemalloc | 1.40 | 8.2 | 900 MB |
+| tcmalloc | 1.39 | 8.3 | 970 MB |
+| glibc with large pages | 0.96 | 7.5 to 7.7 | 762 MB |
+
+The two others make it slower; probably as they lay large things of one size (creatures, shots) at even distances, where they push each other out of the processor's cache. mimalloc sorts by size too; it is not on this
+computer and was not tried. `glibc.malloc.hugetlb=1` was kept: `terraria-rs` sets it as it starts the client (`large_pages`), which hands it to the game. In the window the client then holds 348 instead of 468 MB and the
+game 553 instead of 668, as smooth as before. Linux only; whoever starts `trs_client` or `trs_server` without the launcher sets `GLIBC_TUNABLES` himself. Measured with the system's large pages at `always`.
+
+## 7: a build tuned by a recorded session
+
+`tools/build-tuned.sh` builds with counters, plays scenes on copies of the sandbox (quiet and busy worlds, surface, cave, items, a new world from the menu; with `TUNE_MODS` a fight and the window with mods), and builds
+again with what was counted: 16 minutes. Measured in worlds and a fight that were not recorded:
+
+| ms | normal build | tuned |
+|---|---|---|
+| Tick without mods, 200 creatures and 200 shots | 0.96 | 0.83 |
+| Packing for the window | 0.48 | 0.40 |
+| Tick with mods, 200 and 200 | 7.5 | 6.9 |
+| Tick with mods, 20 creatures and 60 shots | 3.9 | 3.5 |
+| The window's own work for a frame | 6.0 | 5.5 |
+
+One run each for the last two rows, three for the others. The code of mods is compiled when they are translated and loaded and gains nothing.
+**Only for releases:** `TUNED=1 tools/build-appimage.sh`. The normal build and the user's start script stay as quick to build as they were. Not done for Windows, whose program would need its own recording.
+
+**Checks:** the tuned program repeats 261,580 ticks of vanilla, all the same (fights, shots, moving, items, NPCs); the end of the fight and the ground sent are the same. Eight pictures of a cave differ from the normal
+build's by 1 or 2 of 255 in some dozens of 2 million pixels, as do two runs of the same normal program.

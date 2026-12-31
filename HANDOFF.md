@@ -10,8 +10,11 @@ half done.
 came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
-**The last thing done:** **plan 90, second part** (2026-12-31, asked for by the user; not yet played): shots go only to creatures near them, Calamity's lists are found at once, mods ask less: 8.8 to 7.7 ms a tick
-with 200 creatures and 200 shots. Keeping finished ground (2) was measured and is not worth it. `made` is 20: **mods must be translated again.** **Next, on the user's word:** 6 and 7 of plan 90.
+**The last thing done:** **plan 90, the end** (2026-12-31, asked for by the user; not yet played): the launcher asks for memory in large pages (120 MB less in each program; other memory managers were slower), and releases
+can be tuned by recorded scenes: `TUNED=1 tools/build-appimage.sh` (a tick 8 to 14 % shorter). No new AppImage was made. Plan 90 is done; nothing follows by itself.
+
+**Before it:** **plan 90, second part** (2026-12-31, asked for by the user; not yet played): shots go only to creatures near them, Calamity's lists are found at once, mods ask less: 8.8 to 7.7 ms a tick
+with 200 creatures and 200 shots. Keeping finished ground (2) was measured and is not worth it. `made` is 20: **mods must be translated again.**
 
 **Before it:** **plan 90, first part** (2026-12-31, asked for by the user; not yet played): the window takes 438 instead of 2,613 MB with Calamity (the letters lay in memory twice), lit blocks are cut
 by the graphics card (1 ms less a frame), and dust and gore fall on ground that was dug, built or reached later.
