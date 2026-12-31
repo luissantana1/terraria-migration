@@ -140,12 +140,12 @@ default = true
 [[key]]
 name = "vein_mine"
 title = "Vein Mining"
-default = "OemTilde"
+default = "Q"
 
 [[key]]
 name = "vein_tile"
 title = "Vein Mining: Add or Remove Tile (+ Right Click)"
-default = "OemTilde"
+default = "Q"
 
 # Always there; on the Controls page it stands under the quick actions (trs_ui::controls_screen).
 [[key]]

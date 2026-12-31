@@ -413,7 +413,7 @@ pub fn crafting_panel(
             light: if avail { WHITE } else { DISABLED_SLOT_COLOR },
             scale: gs,
             count: -1,
-            animated: false,
+            animated: crate::slot::item_animated(rec.type_),
             pulse: 0,
             glow: Default::default(),
         };
@@ -449,7 +449,7 @@ pub fn crafting_panel(
             light,
             scale: 1.0,
             count: -1,
-            animated: false,
+            animated: crate::slot::item_animated(rec.type_),
             pulse: 0,
             glow: Default::default(),
         };
@@ -482,7 +482,7 @@ pub fn crafting_panel(
                 light: if enough { WHITE } else { DISABLED_SLOT_COLOR },
                 scale: m.scale,
                 count: -1,
-                animated: false,
+                animated: crate::slot::item_animated(mrec.type_),
                 pulse: 0,
                 glow: Default::default(),
             };

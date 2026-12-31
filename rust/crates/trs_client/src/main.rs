@@ -1024,6 +1024,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 spots: None,
                 near: None,
                 auto: None,
+                torch: None,
                 hooked: p.grappling0 >= 0,
             };
             // `Player.TileReplacementEnabled`; blocks need a pickaxe too. Who only keeps his keys held builds a bridge, and changes nothing where it ends.
@@ -1045,6 +1046,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let reach = if hand.is_some_and(|i| i.pick > 0 || i.axe > 0 || i.hammer > 0) { reach } else { [0, 1].map(|i| reach[i].min(trs_client::keyboard_aim::REACH[i] + boost).max(1)) };
                 let near = trs_client::keyboard_aim::nearest(&v.world, &trs_client::keyboard_aim::Stand { reach, ..stand }, work);
                 (stand.spots, stand.near, stand.auto) = (None, Some(near), Some(trs_client::keyboard_aim::there(&v.world, &near)));
+                let torches = |i: &terraria_rs::item_record::ItemRecord| i.stack > 0 && u32::try_from(i.create_tile).is_ok_and(|t| trs_world::tables::tile_sets::TORCHES.has(t));
+                stand.torch = t.inventory.iter().take(50).any(|s| torches(&s.item)).then(|| trs_client::keyboard_aim::lights(&v.world, &near));
             }
             stand
         });
@@ -1108,7 +1111,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 m.map_enabled = options.settings().map_enabled;
                 m.frame = options.settings().minimap_frame_key.clone();
                 for _ in 0..sim.as_ref().map_or(0, |s| s.events().len()) {
-                    map_sounds.extend(m.keys(keyboard_mode.for_the_map(h.last_words().0)));
+                    map_sounds.extend(m.keys(h.last_words().0));
                 }
             }
         }

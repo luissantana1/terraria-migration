@@ -126,7 +126,7 @@ namespace FullTest.More
 	public static class Sets2 { static readonly SetFactory Factory = new SetFactory(NPCLoader.NPCCount, "FullTest/Sets2", NPCID.Search); public static bool[] Bony = Factory.CreateNamedSet("Bony").Description("bones").RegisterBoolSet(NPCID.Skeleton, NPCID.AngryBones); }
 	public class OtherLoot : GlobalNPC
 	{
-		public override void ModifyNPCLoot(NPC npc, NPCLoot npcLoot) { if (Sets2.Bony[npc.type]) npcLoot.Add(ItemDropRule.Common(ItemID.Amber)); }
+		public override void ModifyNPCLoot(NPC npc, NPCLoot npcLoot) { bool golem = NPC.downedGolemBoss; if (npc.type == NPCID.Harpy && golem) npcLoot.Add(ItemDropRule.Common(ItemID.Topaz)); if (Sets2.Bony[npc.type]) npcLoot.Add(ItemDropRule.Common(ItemID.Amber)); }
 		public override void ModifyGlobalLoot(GlobalLoot globalLoot) { LeadingConditionRule r = new LeadingConditionRule(new Named1(info => info.npc.ai[3] == 7f)); r.OnSuccess(ItemDropRule.Common(ItemID.Emerald), hideLootReport: true); globalLoot.Add(r); }
 	}
 	/// Recipes beside Shimmer, of any food, only in secret worlds, for each of a list; and what is changed in vanilla's.

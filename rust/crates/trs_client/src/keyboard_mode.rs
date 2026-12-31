@@ -16,7 +16,8 @@ pub const OPTION: &str = "keyboard_only:on";
 pub const TITLE: &str = "Keyboard Only";
 /// What stands over the open bag for a while (not translated) when what is in the hand has no place in the bag.
 pub const NO_ROOM: &str = "NO ROOM";
-/// The keys for the left and the right button of the mouse.
+/// The keys for the left and the right button of the mouse. On the items of the bag and of a chest the second one takes the whole stack too, and puts it down (user); with Shift it is the right button,
+/// which takes one.
 pub const HANDS: [&str; 2] = ["G", "O"];
 
 /// It sends a stack to the other side (the chest and the bag; without a chest the hotbar and the rest of the bag) or presses the button.
@@ -35,6 +36,8 @@ pub const OPEN: &str = "F";
 pub const HINTS: [&str; 26] = ["F", "D", "S", "A", "G", "R", "E", "W", "Q", "T", "V", "C", "X", "Z", "B", "H", "J", "K", "L", "U", "I", "O", "P", "N", "M", "Y"];
 /// From one menu to the next (user): the bag, the window that is open, the armor, the equipment, the houses, and the bag again.
 pub const OTHER: &str = "Tab";
+/// The hotbar and the row under it change places (user): the key beside the 1, in the world too.
+pub const SWAP: &str = "OemTilde";
 
 /// It shows the letters of the rows: a letter and a number then name a slot, whose item changes places with the one under the highlight. A number alone goes to the hotbar.
 pub const CHOOSE: &str = "Space";
@@ -228,10 +231,8 @@ pub struct KeyboardMode {
     /// What is bought or sold: context, slot, how many (`PLAYER_LOCAL_CMD_DEAL`).
     deals: Vec<[i32; 3]>,
     orders: Vec<Order>,
-    /// Shift and `OTHER` were pressed: the hotbar and the row under it change places. Then whether the key is down, and whether its other job (the map) still has to wait.
+    /// `SWAP` was pressed.
     turn: bool,
-    turn_key: bool,
-    no_map: bool,
     /// What is used: context and slot (`PLAYER_LOCAL_CMD_USE_SLOT`).
     uses: Vec<[i32; 2]>,
     /// The left button was down in the last frame: a click needs one without it before.
@@ -517,19 +518,15 @@ impl KeyboardMode {
         if !pressed && self.hint_key == Some(name) {
             self.hint_key = None;
         }
-        if name == OTHER {
-            if pressed && !repeat && !writing && self.shift {
-                (self.turn, self.turn_key, self.no_map, self.choosing) = (true, true, true, None);
+        if name == SWAP {
+            if pressed && !repeat && !writing {
+                (self.turn, self.choosing) = (true, None);
                 self.hints.clear();
                 if self.open {
                     self.lead();
                 }
-            } else if !pressed {
-                self.turn_key = false;
             }
-            if self.turn_key {
-                return;
-            }
+            return;
         }
         if pressed && !repeat && !writing && !self.open && self.hint(name) {
             return;
@@ -643,7 +640,13 @@ impl KeyboardMode {
                 return;
             }
         }
-        let Some(n) = HANDS.iter().position(|h| *h == name).filter(|_| self.open && !repeat) else { return };
+        let Some(mut n) = HANDS.iter().position(|h| *h == name).filter(|_| self.open && !repeat) else { return };
+        if n == 1 && !pressed {
+            // Whichever button it was: Shift may have changed since.
+            self.hands = [false; 2];
+        } else if n == 1 && !self.shift && self.slot < BUTTONS && !(self.slot >= CHEST && self.in_shop()) {
+            n = 0;
+        }
         self.hands[n] = pressed && !writing;
         if self.hands[n] {
             self.tapped[n] = true;
@@ -886,7 +889,7 @@ impl KeyboardMode {
     /// The window is no longer the one with the keys: none is down.
     pub fn let_go(&mut self) {
         self.aim.let_go();
-        (self.hands, self.shift, self.alt, self.control, self.hint_key, self.turn_key) = ([false; 2], false, false, false, None, false);
+        (self.hands, self.shift, self.alt, self.control, self.hint_key) = ([false; 2], false, false, false, None);
     }
     /// The slots whose item goes to the other side of the bag, for the game; coins and ammunition stay.
     pub fn moves(&mut self) -> Vec<i32> {
@@ -902,16 +905,7 @@ impl KeyboardMode {
     }
     /// The rows are to change places. `on`: the mode is on, and nothing but the world or the bag has the keys.
     pub fn turns(&mut self, on: bool) -> bool {
-        self.no_map &= on;
         std::mem::take(&mut self.turn) && on
-    }
-    /// The keys for the map without `OTHER`, as long as its press was one with Shift. The words come later than the key, so the wait ends with the first one without it.
-    pub fn for_the_map(&mut self, controls: u32) -> u32 {
-        if !self.no_map {
-            return controls;
-        }
-        self.no_map = self.turn_key || controls & bits::IN_MAP_STYLE != 0;
-        controls & !bits::IN_MAP_STYLE
     }
     /// What is used from where it lies, for the game.
     pub fn uses(&mut self) -> Vec<[i32; 2]> {
@@ -1256,15 +1250,15 @@ impl KeyboardMode {
             BUTTONS.. => vec![("I", "Press"), ("Tab", "Next menu"), ("Space", "Letters"), ("Esc", "Close")],
             TRASH if hand => vec![(HANDS[0], "Throw away"), ("Esc", "Put back")],
             CHEST.. if hand && shop => vec![(HANDS[0], "Sell"), ("Esc", "Put back")],
-            _ if hand => vec![(HANDS[0], "Put down"), ("Esc", "Put back")],
+            _ if hand => vec![("G O", "Put down"), ("Esc", "Put back")],
             TRASH => vec![("I", "Take back"), (HANDS[0], "Pick up"), ("Space", "Letters"), ("Esc", "Close")],
             CHEST.. if shop => vec![("I", "Buy"), ("Shift+I", "Buy 10"), ("Tab", "Next menu"), ("Space", "Letters"), ("Esc", "Close")],
-            CHEST.. => vec![("I", "To bag"), (USE, "Equip"), (HANDS[0], "Pick up"), ("O", "Take one"), ("Shift+T", "Sort bag"), ("Tab", "Next menu"), ("Space", "Letters"), ("Esc", "Close")],
+            CHEST.. => vec![("I", "To bag"), (USE, "Equip"), ("G O", "Pick up"), ("Shift+O", "Take one"), ("Shift+T", "Sort bag"), ("Tab", "Next menu"), ("Space", "Letters"), ("Esc", "Close")],
             _ => {
-                let mut keys = vec![(HANDS[0], "Pick up"), ("O", "Take one"), ("Alt+I", "Favorite")];
+                let mut keys = vec![("G O", "Pick up"), ("Shift+O", "Take one"), ("Alt+I", "Favorite")];
                 let wearable = in_bag && self.wearable;
                 if wearable {
-                    (keys[0], keys[1]) = ((HANDS[0], "Equip"), ("Shift+G", "Pick up"));
+                    (keys[0], keys[1]) = ((HANDS[0], "Equip"), ("O", "Pick up"));
                 }
                 match self.chest {
                     // Coins are not sold.
@@ -1285,7 +1279,7 @@ impl KeyboardMode {
                 }
                 keys.extend((!shop).then_some((CRAFT, if self.grid.is_some() { "Close crafting" } else { "Craft" })));
                 keys.extend([(WEAR, "Equipment"), ("Tab", "Next menu")]);
-                keys.extend([("Shift+Tab", "Swap row"), ("Space", "Letters"), ("Esc", "Close")]);
+                keys.extend([("~", "Swap row"), ("Space", "Letters"), ("Esc", "Close")]);
                 keys
             }
         };
@@ -1625,6 +1619,34 @@ mod tests {
             k.frame(true, left, t + FIRST * n);
         }
         assert_eq!(k.slot, 0);
+    }
+
+    #[test]
+    fn o_takes_the_whole_stack_and_one_with_shift() {
+        let (mut k, t) = (KeyboardMode::default(), Instant::now());
+        k.frame(true, 0, t);
+        k.follow(0, 12);
+        // What can be worn is taken too, not put on.
+        k.bag(|_| true);
+        let tap = |k: &mut KeyboardMode| [true, false].map(|down| k.key("O", down, false, false));
+        tap(&mut k);
+        assert_eq!((k.uses(), k.buttons(), k.buttons()), (vec![], [true, false], [false; 2]));
+        // Elsewhere the same key puts it down.
+        k.gear(&[], true);
+        k.follow(0, 15);
+        tap(&mut k);
+        assert_eq!((k.buttons(), k.buttons()), ([true, false], [false; 2]));
+        k.key("LeftShift", true, false, false);
+        k.key("O", true, false, false);
+        assert_eq!((k.buttons(), k.buttons()), ([false, true], [false, true]), "held it takes more");
+        k.key("LeftShift", false, false, false);
+        k.key("O", false, false, false);
+        assert_eq!(k.buttons(), [false; 2]);
+        // In a shop it buys one, as before.
+        k.window(Some((SHOP, 40)), 0);
+        k.slot = CHEST;
+        tap(&mut k);
+        assert_eq!(k.buttons(), [false, true]);
     }
 
     #[test]
@@ -2172,37 +2194,28 @@ mod tests {
     }
 
     #[test]
-    fn shift_and_tab_turn_the_rows() {
+    fn a_key_turns_the_rows() {
         let now = Instant::now();
-        let map = bits::IN_MAP_STYLE;
         let mut k = KeyboardMode::default();
-        // In the world, where Tab alone is the map's.
-        k.key(OTHER, true, false, false);
-        assert_eq!((k.turns(true), k.for_the_map(map)), (false, map));
-        k.key(OTHER, false, false, false);
+        let tap = |k: &mut KeyboardMode, name: &str| [true, false].map(|down| k.key(name, down, false, false));
+        // In the world; Tab stays the map's, with Shift too.
         k.key("LeftShift", true, false, false);
-        k.key(OTHER, true, false, false);
-        assert_eq!((k.turns(true), k.turns(true)), (true, false), "once");
-        assert_eq!((k.for_the_map(0), k.for_the_map(map)), (0, 0));
-        // Shift is let go first, and the word comes after the key.
+        tap(&mut k, OTHER);
         k.key("LeftShift", false, false, false);
-        assert_eq!(k.for_the_map(map), 0);
-        k.key(OTHER, false, false, false);
-        assert_eq!((k.for_the_map(map), k.for_the_map(0), k.for_the_map(map)), (0, 0, map));
-        // With the mode off nothing, and the map has its key.
-        k.key("LeftShift", true, false, false);
-        k.key(OTHER, true, false, false);
-        assert_eq!((k.turns(false), k.for_the_map(map)), (false, map));
-        k.key(OTHER, false, false, false);
+        assert!(!k.turns(true));
+        tap(&mut k, SWAP);
+        assert_eq!((k.turns(true), k.turns(true)), (true, false), "once");
+        // With the mode off nothing, also not later.
+        tap(&mut k, SWAP);
+        assert_eq!((k.turns(false), k.turns(true)), (false, false));
         // With a chest open the highlight stays on its side.
         k.frame(true, 0, now);
         k.window(Some((7, 40)), 0);
-        k.key(OTHER, true, false, false);
+        tap(&mut k, SWAP);
         k.frame(true, 0, now);
         assert_eq!((k.turns(true), k.slot), (true, CHEST));
-        k.key(OTHER, false, false, false);
         // Not while something is written.
-        k.key(OTHER, true, false, true);
+        k.key(SWAP, true, false, true);
         assert!(!k.turns(true));
     }
 
@@ -2325,7 +2338,7 @@ mod tests {
         let bag = line(&k, false, false);
         assert_eq!((bag.len(), bag[0], bag[1], bag[13]), (14, ("I", "To bag"), (USE, "Use"), ("Esc", "Close")), "all fit");
         k.slot = 13;
-        assert_eq!((line(&k, false, false)[0], line(&k, false, true)[0]), (("I", "To hotbar"), (HANDS[0], "Put down")));
+        assert_eq!((line(&k, false, false)[0], line(&k, false, true)[0]), (("I", "To hotbar"), ("G O", "Put down")));
         // With a chest K and T are its options, with Shift T is the bag's; the name takes all keys.
         k.window(Some((7, 40)), 0);
         press(&mut k, "T");

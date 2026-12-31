@@ -96,7 +96,7 @@ fn order_and_reasons() {
 fn only_our_keys(g: &trs_game::game::Game) -> bool {
     use terraria_rs::item::modded::{decode, Mods};
     let all = decode(&trs_game::mods::apply::frame(g).unwrap()).unwrap();
-    let keys = [("vein_mine", "OemTilde"), ("vein_tile", "OemTilde"), ("quick_recall", "V")].map(|(k, key)| (format!("quality_of_life:{k}"), key.into())).to_vec();
+    let keys = [("vein_mine", "Q"), ("vein_tile", "Q"), ("quick_recall", "V")].map(|(k, key)| (format!("quality_of_life:{k}"), key.into())).to_vec();
     all == Mods { keys, ..Default::default() }
 }
 

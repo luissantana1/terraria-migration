@@ -1183,7 +1183,7 @@ pub fn draw_inventory(
                 light: [0; 4],
                 scale,
                 count: -1,
-                animated: false,
+                animated: crate::hud_inputs::item_animated(g.guide_item.type_),
                 pulse: 0,
                 glow: Default::default(),
                 link_point_id: -1,

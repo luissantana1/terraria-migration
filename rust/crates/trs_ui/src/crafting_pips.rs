@@ -458,7 +458,7 @@ pub fn draw_recipes_list(
             light: e.light,
             scale: e.scale,
             count: -1,
-            animated: false,
+            animated: crate::slot::item_animated(rec.type_),
             pulse: 0,
             glow: Default::default(),
         };
@@ -494,7 +494,7 @@ pub fn draw_recipes_list(
             light: [0; 4],
             scale: INGREDIENT_SCALE,
             count: -1,
-            animated: false,
+            animated: crate::slot::item_animated(rec.type_),
             pulse: 0,
             glow: Default::default(),
         };
@@ -599,7 +599,7 @@ pub fn draw_recipes_grid(
             light: [0; 4],
             scale: GRID_SCALE,
             count: -1,
-            animated: false,
+            animated: crate::slot::item_animated(rec.type_),
             pulse: 0,
             glow: Default::default(),
         };

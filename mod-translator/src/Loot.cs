@@ -30,6 +30,8 @@ partial class Translation
 		List<Term> One(string word) => new() { new() { Word = word } }; o = Bare(o); if (o == null || depth > 12) return null; if (o.ConstantValue is { HasValue: true, Value: bool so }) return One(so ? "always" : "");
 		if (Settled(o) is { } sure) return One(sure ? "always" : "");
 		if (o is ILocalReferenceOperation or IParameterReferenceOperation && Look(o, g) is { } kept) return kept is bool set ? One(set ? "always" : "") : kept as List<Term>;
+		// `bool on = Config.Instance.drops; if (on) ...`: the question is what it was made from, for the variable is not there when something falls.
+		if (o is ILocalReferenceOperation { Local: var once } && o.Type?.SpecialType == SpecialType.System_Boolean && !Rewritten(o, once) && FromLocal(o) is var begins && begins != o) return Terms(begins, g, depth + 1);
 		IOperation Last(IOperation b) => Statements(b).Where(s => s is not ILocalFunctionOperation).ToList() is { Count: 1 } l && l[0] is IReturnOperation { ReturnedValue: { } v } ? v : null; bool yes = o.Type?.SpecialType == SpecialType.System_Boolean;
 		if (yes && g != null && o is IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } same && Same(same.LeftOperand, same.RightOperand, g) is { } known) return One(known == (same.OperatorKind == BinaryOperatorKind.Equals) ? "always" : "");
 		if (yes && g != null && o is IArrayElementReferenceOperation { Indices: { Length: 1 } nth } inSet && KindsIn(inSet.ArrayReference) is { } kinds && Number1(nth[0], g) is { } which and not (Named or string)) return One(kinds.Contains(Convert.ToInt64(which)) ? "always" : "");
@@ -52,6 +54,12 @@ partial class Translation
 			case IMemberReferenceOperation { Member: var m0 }: if (Saved(m0) is { Of: "world" } mark) return One("after:" + Name + ":" + mark.Name); switch (m0.ContainingType.Name + "." + m0.Name) { case "Main.expertMode": return One("expert"); case "Main.masterMode": return One("master"); case "Main.hardMode": return One("hardmode"); case "NPC.downedPlantBoss": return One("after_plantera"); case "Main.getGoodWorld": return Ready("ForTheWorthyWorld"); case "Main.zenithWorld": return Ready("ZenithWorld"); case "Main.remixWorld": return Ready("RemixWorld"); } break;
 		}
 		return yes ? new() { new() { Is = o } } : null;
+	}
+	/// Whether a local variable gets a value anywhere but where it is declared.
+	static bool Rewritten(IOperation o, ILocalSymbol v)
+	{
+		bool It(IOperation x) => Bare(x) is ILocalReferenceOperation l && SymbolEqualityComparer.Default.Equals(l.Local, v); while (o.Parent != null) o = o.Parent;
+		return o.Descendants().Any(x => x is IAssignmentOperation w && (It(w.Target) || w.Target is ITupleOperation t && t.Elements.Any(It)) || x is IIncrementOrDecrementOperation u && It(u.Target) || x is IArgumentOperation { Parameter.RefKind: RefKind.Ref or RefKind.Out } a && It(a.Value));
 	}
 	static List<Term> Ready(string name) => new() { new() { Rust = Ready1[name] } };
 	/// `CalamityNPCTypeSets.Skeleton`: the numbers in a list of kinds the mod makes; null: not known.
@@ -100,7 +108,7 @@ partial class Translation
 			else
 			{
 				string With(IParameterSymbol p) => p.Type.Name switch { "DropAttemptInfo" => $"let {Id(p.Name)} = Falls {{ npc: Npc(npc_), player: Player(player_) }}; ", "NPC" => $"let {Id(p.Name)} = Npc(npc_); ", "Player" => $"let {Id(p.Name)} = Player(player_); ", _ => throw new Unknown(t.Is, "what this asks for") };
-				bool npc = false, player = false; void Of(IOperation body) { foreach (var x in body.DescendantsAndSelf()) { if (x is IMemberReferenceOperation { Member: { ContainingType.Name: "DropAttemptInfo", Name: var n } }) { npc |= n == "npc"; player |= n == "player"; } npc |= x is IParameterReferenceOperation { Type.Name: "NPC" }; } }
+				bool npc = false, player = false; void Of(IOperation body) { foreach (var x in body.DescendantsAndSelf()) { if (x is ILocalReferenceOperation { Local: { IsConst: false } far } && !body.Syntax.Span.Contains(far.Locations[0].SourceSpan)) throw new Unknown(x, "a variable of the method around it"); if (x is IMemberReferenceOperation { Member: { ContainingType.Name: "DropAttemptInfo", Name: var n } }) { npc |= n == "npc"; player |= n == "player"; } npc |= x is IParameterReferenceOperation { Type.Name: "NPC" }; } }
 				string Whole(IBlockOperation b) { string was = leave, name = "'w" + within++; leave = name; try { return $"{name}: {{\n{string.Concat(b.Operations.Select(S))}#[allow(unreachable_code)]\n{{ unreachable!() }}\n}}"; } finally { leave = was; } }
 				string lets = "", text; var o = t.Is;
 				if (o is IAnonymousFunctionOperation f) { Of(f.Body); lets = string.Concat(f.Symbol.Parameters.Select(With)); text = Whole(f.Body); }

@@ -41,10 +41,14 @@ const NEXT: Duration = Duration::from_millis(70);
 const TAP: Duration = Duration::from_millis(50);
 /// So long the game has to say which enemies there are.
 const WAIT: Duration = Duration::from_millis(300);
+/// So long the line at the bottom says what the four keys do now, or that the smart cursor went on or off (user).
+const NEWS: Duration = Duration::from_millis(2000);
 /// So many pixels the mouse moves before it aims again.
 const MOVED: u32 = 3;
 /// What is left of the stick's way after a tick in which it was let go (`PlayerInput.GamePadInput`).
 const BACK_BY: f32 = 0.81;
+/// They take the character to where they are aimed, or put a block there: never at an enemy (`ItemID.Sets.NeverLocksOn`).
+const NEVER_LOCKS: [i32; 3] = [496, 1326, 5335];
 /// How far a hand reaches without anything (`Player.tileRangeX`, `tileRangeY`).
 pub const REACH: [i32; 2] = [5, 4];
 
@@ -94,6 +98,8 @@ pub struct Stand {
     pub near: Option<Near>,
     /// The game's key that picks the tool is down (Shift): whether there is a tile where `near` points, each way.
     pub auto: Option<[[bool; 3]; 3]>,
+    /// Then, with a torch in the bag: whether one can go where `near` points (`lights`).
+    pub torch: Option<[[bool; 3]; 3]>,
     /// It hangs on its hook, or is pulled by it.
     pub hooked: bool,
 }
@@ -230,9 +236,16 @@ pub fn tools<'a>(bag: impl Iterator<Item = &'a ItemRecord>) -> (Work, i32) {
     let [pick, axe, hammer] = first.map(|f| f.is_some());
     (Work::Auto { pick, axe, hammer }, first.into_iter().flatten().min().unwrap_or(0))
 }
-/// Whether there is a tile where `near` points.
+/// Whether there is a tile for a tool where `near` points. A torch is none: it stays when the key is pressed again.
 pub fn there(world: &trs_world::World, near: &Near) -> [[bool; 3]; 3] {
-    near.map(|row| row.map(|[x, y]| (0..world.width as i32).contains(&x) && (0..world.height as i32).contains(&y) && world.tile(x, y).active()))
+    near.map(|row| row.map(|[x, y]| (0..world.width as i32).contains(&x) && (0..world.height as i32).contains(&y) && world.tile(x, y).active() && !trs_world::tables::tile_sets::TORCHES.has(u32::from(world.tile(x, y).tile_type))))
+}
+/// Whether a torch can go there: on a wall behind (user), or on a block beside or under it. The game picks one for a tile where nothing is.
+pub fn lights(world: &trs_world::World, near: &Near) -> [[bool; 3]; 3] {
+    use trs_world::tables::main;
+    let tile = |x: i32, y: i32| ((0..world.width as i32).contains(&x) && (0..world.height as i32).contains(&y)).then(|| world.tile(x, y));
+    let solid = |x: i32, y: i32| tile(x, y).is_some_and(|t| t.nactive() && main::TILE_SOLID.has(u32::from(t.tile_type)) && !main::TILE_SOLID_TOP.has(u32::from(t.tile_type)));
+    near.map(|row| row.map(|[x, y]| tile(x, y).is_some_and(|t| !t.active() && t.liquid == 0 && (t.wall > 0 || solid(x - 1, y) || solid(x + 1, y) || solid(x, y + 1)))))
 }
 
 /// The nearest tile for the item in the hand in each direction, without the smart cursor (user). To the side it is looked for in all the rows the character is in, the middle one
@@ -250,7 +263,8 @@ pub fn nearest(world: &trs_world::World, s: &Stand, work: Work) -> Near {
         match work {
             Work::Tool { pick, axe, hammer } | Work::Auto { pick, axe, hammer } => {
                 let (wood, altar) = (main::TILE_AXE.has(kind), main::TILE_HAMMER.has(kind));
-                pick && t.active() && !wood && !altar && !main::TILE_CUT.has(kind) && (solid || !within)
+                let torch = matches!(work, Work::Auto { .. }) && tile_sets::TORCHES.has(kind);
+                pick && t.active() && !wood && !altar && !torch && !main::TILE_CUT.has(kind) && (solid || !within)
                     || axe && t.active() && wood
                     || hammer && t.active() && altar
                     || hammer && matches!(work, Work::Tool { .. }) && !t.active() && t.wall > 0 && (main::WALL_HOUSE.has(u32::from(t.wall)) || beside(x, y, &|o| o.wall == 0 || main::WALL_HOUSE.has(u32::from(o.wall))))
@@ -418,7 +432,7 @@ pub struct Aim {
     drops: Option<Instant>,
     /// The keys found the tile themselves (`finds`).
     own: bool,
-    /// The game picks the tool, and there is nothing for one where the keys point: they do nothing then, or it would place a torch there.
+    /// The game picks the tool, and there is nothing for one where the keys point: a new press places a torch there where one can go (user), a held key does nothing.
     idle: bool,
     /// `PLACE` heals now, else it is the left button; it is down for that, or was pressed.
     heals: bool,
@@ -444,6 +458,9 @@ pub struct Aim {
     edge: bool,
     /// It has begun (true) or ended, for the sound.
     said: Option<bool>,
+    /// The line for a change, and until when; how the smart cursor was.
+    news: Option<(Instant, crate::keyboard_mode::Line)>,
+    was_smart: Option<bool>,
 }
 
 impl Aim {
@@ -503,6 +520,7 @@ impl Aim {
             let h = Hold { keys, down: if !self.free && !self.hooks { self.down } else { [false; 4] }, hands: self.hands, place: self.place, item: s.item, life: s.life, at: s.position };
             if keys != 0 || h.uses() || h.hands[1] {
                 (self.hold, self.edge, self.said) = (Some(h), false, Some(true));
+                self.news = None;
             }
         }
     }
@@ -519,8 +537,31 @@ impl Aim {
     pub fn said(&mut self) -> Option<bool> {
         self.said.take()
     }
-    /// What is kept held, for the line at the bottom of the screen.
+    /// What changed in this frame is said for a while.
+    fn tell(&mut self, s: &Stand, turned: bool, now: Instant) {
+        self.news = self.news.filter(|n| now < n.0);
+        let smart = self.was_smart.replace(s.smart).is_some_and(|was| was != s.smart);
+        if turned {
+            self.news = None;
+        }
+        // The hook has its own line.
+        let moves = ("U H J K", if s.smart { "Point" } else { "Move the cursor" });
+        let parts = match (smart, self.hooks, self.free) {
+            (true, false, true) => vec![("SMART CURSOR", if s.smart { "On" } else { "Off" }), moves],
+            (true, ..) => vec![("SMART CURSOR", if s.smart { "On" } else { "Off" })],
+            (false, false, true) if turned => vec![("CURSOR MODE", ""), moves, (PLACE, "Click"), (";", "Use mode")],
+            (false, false, false) if turned => vec![("USE MODE", ""), ("U H J K", "Use the item"), (";", "Cursor mode")],
+            _ => return,
+        };
+        let mut line = crate::keyboard_mode::Line::default();
+        line.iter_mut().zip(parts).for_each(|(to, part)| *to = part);
+        self.news = Some((now + NEWS, line));
+    }
+    /// What just changed, or what is kept held, for the line at the bottom of the screen.
     pub fn line(&self) -> Option<crate::keyboard_mode::Line> {
+        if let Some((_, line)) = self.news.filter(|_| self.tile.is_some()) {
+            return Some(line);
+        }
         let Some(h) = self.hold else {
             let mut line = crate::keyboard_mode::Line::default();
             line[..3].copy_from_slice(&[("HOOK", ""), ("U H J K", "Shoot"), (HOOK, "Back")]);
@@ -579,6 +620,7 @@ impl Aim {
             self.free = !self.free || self.hooks;
             (self.hooks, self.shot) = (false, None);
         }
+        self.tell(&s, turn || hook_turn, now);
         // A direction in which something is used is that of a stick. With the smart cursor the game finds the tile there, without it the nearest one is taken (user);
         // for blocks, platforms and walls always, so that they change places too (user).
         let spots = s.spots.filter(|_| !self.free);
@@ -674,9 +716,12 @@ impl Aim {
             point = at.map(|v| v as f32 * 16.0 + 8.0);
         }
         let auto = s.auto.filter(|_| !self.free);
-        self.idle = auto.is_some_and(|there| !there[(self.way[1].signum() + 1) as usize][(self.way[0].signum() + 1) as usize]);
+        let there = |all: [[bool; 3]; 3]| all[(self.way[1].signum() + 1) as usize][(self.way[0].signum() + 1) as usize];
+        let idle = auto.is_some_and(|all| !there(all));
+        let torch = idle && s.torch.is_some_and(there);
+        self.idle = idle;
         for n in 0..2 {
-            if tapped[n] || n == 0 && (put || !self.free && !self.idle && fresh.contains(&true)) {
+            if tapped[n] || n == 0 && (put || !self.free && (!idle || torch) && fresh.contains(&true)) {
                 self.until[n] = Some(now + TAP);
             }
         }
@@ -696,7 +741,9 @@ impl Aim {
             self.lock = None;
         }
         self.cursor = Some(point);
-        self.point = Some(self.locked.filter(|t| t.free && !self.block && auto.is_none()).map_or(point, |t| t.aim));
+        // What shoots is aimed at it also with something in the way (user): a tool has work there instead.
+        let shoots = s.shoots && s.near.is_none() && !NEVER_LOCKS.contains(&s.item);
+        self.point = Some(self.locked.filter(|t| (t.free || shoots) && !self.block && auto.is_none()).map_or(point, |t| t.aim));
         // The hook goes before everything.
         if let Some((_, way)) = self.shot {
             let long = (way[0] as f32).hypot(way[1] as f32).max(1.0);
@@ -819,7 +866,7 @@ mod tests {
 
     /// Against the left side of tile 101: its middle is in tile 100, its feet stand on row 53.
     fn stand() -> Stand {
-        Stand { position: [101.0 * 16.0 - 20.0, 53.0 * 16.0 - 42.0], size: [20.0, 42.0], right: true, upside_down: false, reach: REACH, walk: [0; 2], shoots: false, pace: None, smart: false, keys: 0, life: 100, item: 9, footing: true, spots: None, near: None, auto: None, hooked: false }
+        Stand { position: [101.0 * 16.0 - 20.0, 53.0 * 16.0 - 42.0], size: [20.0, 42.0], right: true, upside_down: false, reach: REACH, walk: [0; 2], shoots: false, pace: None, smart: false, keys: 0, life: 100, item: 9, footing: true, spots: None, near: None, auto: None, torch: None, hooked: false }
     }
     fn tap(a: &mut Aim, name: &str, now: Instant) {
         assert!(a.key(name, true));
@@ -1028,6 +1075,29 @@ mod tests {
     }
 
     #[test]
+    fn a_change_is_said_for_a_while() {
+        let (mut a, t) = (Aim::default(), Instant::now());
+        let first = |a: &Aim| a.line().map(|l| l[0]);
+        let smart = Stand { smart: true, ..stand() };
+        a.frame(Some(smart), &[], t);
+        assert_eq!(first(&a), None, "nothing changed yet");
+        a.frame(Some(stand()), &[], t);
+        assert_eq!(first(&a), Some(("SMART CURSOR", "Off")));
+        tap(&mut a, MODE, t);
+        assert_eq!(first(&a), Some(("CURSOR MODE", "")));
+        a.frame(Some(smart), &[], t);
+        assert_eq!(a.line().unwrap()[..3], [("SMART CURSOR", "On"), ("U H J K", "Point"), ("", "")]);
+        a.frame(Some(smart), &[], t + NEWS);
+        assert_eq!(first(&a), None, "it is over");
+        a.key(MODE, true);
+        a.frame(Some(smart), &[], t + NEWS);
+        assert_eq!(first(&a), Some(("USE MODE", "")));
+        // Not over the bag.
+        a.frame(None, &[], t + NEWS);
+        assert_eq!(first(&a), None);
+    }
+
+    #[test]
     fn the_four_keys_shoot_the_hook() {
         let (mut a, t) = (free(), Instant::now());
         let [x, y] = stand().middle();
@@ -1051,7 +1121,7 @@ mod tests {
         // Again: they move the cursor. The other key does that too, whatever they did before.
         tap(&mut a, HOOK, fly);
         tap(&mut a, "K", fly);
-        assert_eq!((a.tile(), a.line()), (Some([102, 51]), None));
+        assert_eq!((a.tile(), a.line().map(|l| l[0].0)), (Some([102, 51]), Some("CURSOR MODE")));
         for name in [MODE, HOOK, MODE] {
             tap(&mut a, name, fly);
         }
@@ -1179,6 +1249,18 @@ mod tests {
         a.key("U", true);
         a.frame(Some(s), &[], t + FIRST);
         assert_eq!((a.tile(), a.buttons(t + FIRST)), (Some([100, 49]), [false; 2]));
+        a.key("U", false);
+        // On a wall a torch goes there, one for each press; it is not dug out again.
+        w.tile_mut(100, 49).wall = 4;
+        let lit = Stand { torch: Some(lights(&w, &near)), ..s };
+        a.key("U", true);
+        a.frame(Some(lit), &[], t + FIRST);
+        assert_eq!((a.tile(), a.buttons(t + FIRST), a.buttons(t + FIRST + TAP)), (Some([100, 49]), [true, false], [false; 2]));
+        w.tile_mut(100, 49).set_active(true);
+        w.tile_mut(100, 49).tile_type = 4;
+        let again = nearest(&w, &s, Work::Auto { pick: true, axe: true, hammer: true });
+        assert_eq!((again[0][1], there(&w, &again)[0][1], lights(&w, &again)[0][1]), ([100, 49], false, false));
+        a.frame(Some(s), &[], t + FIRST + TAP);
         let s = Stand { pace: Some(NEXT), ..s };
         a.frame(Some(s), &[], t + FIRST);
         assert!(a.key(PLACE, true));
@@ -1334,6 +1416,11 @@ mod tests {
         hidden[1].free = false;
         a.frame(Some(stand()), &hidden, t);
         assert_eq!((a.locked().map(|l| l.npc), a.point()), (Some(7), Some([101.0 * 16.0 + 8.0, 51.0 * 16.0 + 8.0])));
+        // Not what shoots, but for the rods that take him there.
+        for (item, at) in [(39, [x + 300.0, y - 5.0]), (NEVER_LOCKS[1], [101.0 * 16.0 + 8.0, 51.0 * 16.0 + 8.0])] {
+            a.frame(Some(Stand { shoots: true, item, ..stand() }), &hidden, t);
+            assert_eq!(a.point(), Some(at));
+        }
         // Aimed the other way it takes the other one, then lets it go.
         for _ in 0..3 {
             a.key("H", true);

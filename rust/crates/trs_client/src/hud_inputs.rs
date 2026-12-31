@@ -7,7 +7,6 @@
 //! - [`HudScreen`] is the frame's client values: the window, the camera, the zoom, the UI scale, the mouse and its buttons.
 
 use terraria_rs::content_sets::buff::MOUNT_TYPE;
-use terraria_rs::item::id_sets::IS_FOOD;
 use terraria_rs::item::lookup_table::{LIGHT_PET, VANITY_PET};
 use terraria_rs::item_record::ItemRecord;
 use terraria_rs::sim::snapshot::{EntitySnap, PlayerSnap, Snapshot, WorldSnap, SNAP_EVENT_EXPERT, SNAP_PLAYER};
@@ -140,18 +139,7 @@ pub fn bars_ui<'a>(screen: &HudScreen, w: &WorldSnap, buff_flags: &'a dyn Fn(i32
     }
 }
 
-/// The item ids that `Main.InitializeItemAnimations` registers by literal `RegisterItemAnimation` calls (Main.cs 3738-3772; the
-/// loop over `ItemID.Sets.IsFood` is the other source, see [`item_animated`]).
-pub const ITEM_ANIMATION_IDS: [i32; 16] = [3581, 3580, 75, 575, 547, 520, 548, 521, 549, 3453, 3454, 3455, 4068, 4069, 4070, 5644];
-
-/// `Main.itemAnimations[t] != null`, the hotbar's `Animated` (ItemSlot.cs `DrawItem`): the literal registrations and the food loop.
-pub fn item_animated(t: i32) -> bool {
-    if terraria_rs::item::modded::item_frames(t).is_some() {
-        return true;
-    }
-    let t = terraria_rs::item::modded::look(t);
-    ITEM_ANIMATION_IDS.contains(&t) || IS_FOOD.get(t) != 0
-}
+pub use trs_ui::slot::{item_animated, ITEM_ANIMATION_IDS};
 
 /// `Main.inventoryBack` (plan 72, 10a.6 item 2): `(byte)invAlpha` on all four channels, from the stepped `InvAlphaState` (pristine
 /// Main.cs 46703). The hotbar and the inventory slots draw with it; the closed 220 stand-in is gone.

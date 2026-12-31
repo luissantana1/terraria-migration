@@ -1911,7 +1911,7 @@ mod tests {
         // Its keys are on the page of vanilla's controls, and are set there.
         let keys = |c: &mut MenuClient| c.mod_keys(true).into_iter().map(|k| [k[0].clone(), k[2].clone(), k[3].clone()]).collect::<Vec<_>>();
         let row = |key: &str, set: &str| [key, set, "Quality of Life"].map(String::from);
-        assert_eq!(keys(&mut c), [row("quality_of_life:vein_mine", "~"), row("quality_of_life:vein_tile", "~"), row("quality_of_life:quick_recall", "V")]);
+        assert_eq!(keys(&mut c), [row("quality_of_life:vein_mine", "Q"), row("quality_of_life:vein_tile", "Q"), row("quality_of_life:quick_recall", "V")]);
         // The mode for the keyboard alone: off at first, kept as soon as it is set.
         assert!(!c.keyboard_only());
         (c.controls.keyboard_only, c.controls.keyboard_only_changed) = (true, true);
@@ -1922,7 +1922,7 @@ mod tests {
         c.controls.mod_listening = Some("quality_of_life:vein_tile".into());
         c.heard_key("K");
         assert_eq!(settings::saved(&mods)["quality_of_life:vein_tile"], "K");
-        assert_eq!(c.mods.keys_set, Some(["OemTilde", "K", "V"].map(String::from).to_vec()));
+        assert_eq!(c.mods.keys_set, Some(["Q", "K", "V"].map(String::from).to_vec()));
         assert_eq!(keys(&mut c)[1], row("quality_of_life:vein_tile", "K"));
         std::fs::remove_dir_all(d).unwrap();
     }

@@ -102,7 +102,7 @@ fn slot_draw(it: &RadialItem, slot: i32, position: [f32; 2], scale: f32) -> Laye
             light: [255, 255, 255, 255],
             scale,
             count: -1,
-            animated: false,
+            animated: crate::slot::item_animated(it.item.type_),
             pulse: 0,
             glow: Default::default(),
         },

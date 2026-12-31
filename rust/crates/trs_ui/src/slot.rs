@@ -23,7 +23,7 @@
 //! `Options.HighlightNewItems` is not read: `hideNewAndShinyHighlightAt[13]` is true (ItemSlot.cs 417), so only the override
 //! (`DrawNewAndShinyHighlightOverride`, a client static) can pick the new-item background, and it is an input.
 
-use terraria_rs::item::id_sets::{DRAW_UNSAFE_INDICATOR, TRAP_SIGNED};
+use terraria_rs::item::id_sets::{DRAW_UNSAFE_INDICATOR, IS_FOOD, TRAP_SIGNED};
 use terraria_rs::item_record::ItemRecord;
 use trs_present::player_colour::Rgba;
 use trs_present::player_held::{item_get_alpha, item_get_color, item_get_light};
@@ -201,6 +201,19 @@ fn background(f: &SlotFrame, d: &SlotDraw, flag: bool) -> (&'static str, [u8; 4]
     }
     color2 = [b, b, b, b];
     (value, color2)
+}
+
+/// The item ids that `Main.InitializeItemAnimations` registers by literal `RegisterItemAnimation` calls (Main.cs 3738-3772; the
+/// loop over `ItemID.Sets.IsFood` is the other source, see [`item_animated`]).
+pub const ITEM_ANIMATION_IDS: [i32; 16] = [3581, 3580, 75, 575, 547, 520, 548, 521, 549, 3453, 3454, 3455, 4068, 4069, 4070, 5644];
+
+/// `Main.itemAnimations[t] != null`, the hotbar's `Animated` (ItemSlot.cs `DrawItem`): the literal registrations and the food loop.
+pub fn item_animated(t: i32) -> bool {
+    if terraria_rs::item::modded::item_frames(t).is_some() {
+        return true;
+    }
+    let t = terraria_rs::item::modded::look(t);
+    ITEM_ANIMATION_IDS.contains(&t) || IS_FOOD.get(t) != 0
 }
 
 /// `Main.itemAnimations[type].GetFrame(texture)` (`InitializeItemAnimations`, Main.cs 3738-3778): the sheet's frame at `ticks`, two pixels

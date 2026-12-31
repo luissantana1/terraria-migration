@@ -208,7 +208,8 @@ partial class Translation
 	void Add(string file, string head, Table t)
 	{
 		string text = t.Write(head), name = head + " " + (t["name"] ?? t["result"] ?? t["npc"] ?? "");
-		while (Unwanted.TryGetValue(text, out var r))
+		// `Untimed` takes that line out of the finished file, so what the game refused is written down without it.
+		while (Unwanted.TryGetValue(text, out var r) || file == "npcs.toml" && Unwanted.TryGetValue(text.Replace("\nframe_time = 8\n", "\n"), out r))
 		{
 			if (r.Field == "" || !t.Has(r.Field)) { Report.Miss(name, "all of it is left out, the game does not take it: " + r.Why); Gone.Add(head + ":" + t["name"]); return; }
 			Report.Miss(name, r.Field + " = " + Table.Text(t[r.Field]) + ": the game does not take it: " + r.Why); t.Remove(r.Field); text = t.Write(head);
