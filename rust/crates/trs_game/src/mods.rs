@@ -51,6 +51,8 @@ pub struct Mods {
     asks: std::cell::RefCell<Vec<(trs_worldgen::rt::Ref<crate::state::recipe::Object>, bool, Vec<(content::Seed, bool)>)>>,
     /// The bag of vanilla that is being opened.
     opening: std::cell::Cell<i32>,
+    /// Items of the mods' code that lie nowhere (`new Item()`), by their number.
+    pub loose: std::cell::RefCell<Vec<trs_worldgen::rt::Ref<crate::state::item::Object>>>,
     /// Vanilla's lists mods have asked for (`reach::marked_so`).
     lists: std::cell::RefCell<std::collections::HashMap<String, trs_worldgen::rt::Arr<bool>>>,
     /// Who came into a world last, of those who play here.
@@ -118,8 +120,8 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
 
 pub use apply::{by_shimmer, drops, may_make, projectile_numbers, recipes, shop};
 pub use gear::{class_crit, class_damage, equip, equip_prefix, grab_range, grab_style, item_tick, pickup, mount_ability, mount_frame, mount_like, mount_number, mount_off, mount_on, mount_tick, rolls, player_dies, player_hurt, player_start, player_tick, prefix_count, prefix_part, projectile_crit, reset_player};
-pub use crate::quality::{bank_items, goes_home, most_stack, quality, stacks_with, uses_up, vein_after, vein_before};
-pub use uses::{blade, enter_bag, kept_out, leave_bag, may_strike, open_item, tile_explodes, tile_wire, use_style, use_time, uses_ammo};
+pub use crate::quality::{bank_items, goes_home, most_stack, quality, stacks_with, runs_out, vein_after, vein_before};
+pub use uses::{blade, enter_bag, kept_out, leave_bag, may_strike, open_item, tile_explodes, tile_wire, use_style, use_time, uses_ammo, uses_up};
 pub use blows::{item_modify_hit, modify_strike, player_blow, player_died, player_dodges, player_was_hurt};
 pub use hooks::*;
 pub use npcs::*;
@@ -128,7 +130,7 @@ pub use settings::{talk_do, talk_has, talk_text, talks};
 pub use wire::{send_break, send_container};
 pub use objects::{enter_object, leave_object, point_at, tile_like};
 pub use tiles::{
-    enter_tile, enter_tile_at, enter_wall, frame_tile, hit_tile, leave_tile, leave_tile_at, leave_wall, pick_damage, tile_broken, tile_drop, tile_tick, use_tile, wall_drop,
+    enter_tile, enter_tile_at, enter_wall, frame_tile, hit_tile, leave_tile, may_place, placed, shift_click, leave_tile_at, leave_wall, pick_damage, tile_broken, tile_drop, tile_tick, use_tile, wall_drop,
 };
 
 /// After each tick, where somebody plays.

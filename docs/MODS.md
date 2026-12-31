@@ -70,11 +70,13 @@ new character has. `each = true` on a boss's bag: only in an expert world, one f
 where it is held when used like a gun, from where vanilla would.
 **Shots.** `trail = [mode, length]` (also of an NPC): how many of its old places it remembers. A yoyo has `yoyo_seconds`, `yoyo_range`, `yoyo_speed`.
 **Tiles** give `light = [r, g, b]`, with `light_below = 18` only where their frame is left of that (a lamp that is out gives none), and
-`Images/NAME_tile_glow.png`, laid out like the tile's own picture, is drawn over it as bright as it is.
+`Images/NAME_tile_glow.png`, laid out like the tile's own picture, is drawn over it as bright as it is. `like` may also be the number of one of vanilla's tiles.
+`floating = true`: it needs nothing under it. `stand_on = true`: one can stand on it, as on a table. `style_frames = 2`: so many pictures side by side belong to one style; the styles lie below
+each other. What falls when it breaks is the item that puts its style (`place_style`), else the one that puts the first.
 
 In `recipes.toml` a recipe has `result`, `stack`, `ingredients = [["Wood", 10]]`, `groups`, `station`, `near` (water, honey, lava, shimmer, snow, graveyard), `worlds` (remix, zenith,
 for_the_worthy, or one of them after `not_`: the secret seeds) and `decraft = false` (Shimmer does not take it apart). `[[group]] name = "mod:meals", items, well_fed = true` makes a group for
-the `groups` of the mod's own recipes; `well_fed` puts all food in. `[[change]] result = "Zenith", steps = [...]` changes vanilla's recipes of that item, step after step:
+the `groups` of the mod's own recipes; `well_fed` puts all food in, `chests = true` all of vanilla's chests, `places = [18]` all that puts tile 18 down. `[[change]] result = "Zenith", steps = [...]` changes vanilla's recipes of that item, step after step:
 `["makes", 50]` (at least), `["stack", "Gel", 5]`, `["add", "Gel", 5]`, `["remove", "Gel"]`, `["group", "Wood"]`, `["station", "IronAnvil"]` (where there is none) or
 `["station", "IronAnvil", "MythrilAnvil"]` (in the place of that one), `["order", 1, 0]`, `["count", 2, 6]` (of the third), `["shimmer", "Gel", 3]` (what it comes apart into).
 `[[shimmer]] item, becomes` says what Shimmer makes of an item (`as = "Gel"`: what it makes of that one).
@@ -134,8 +136,14 @@ not carry it), `_damages` (changes a hit before it lands), `npc_NAME_can_hit_pla
 
 **Blows.** `player_struck` changes the damage before any creature is struck, `player_hurts` before a player is hurt, `player_dodges` says that he is not,
 `player_was_hurt` is told twice (before the sound, and when all is done), `player_died`. `player_weapon_damage` and `_crit` change what a weapon does in his
-hand. An item also has `_uses_ammo`, `_use_speed`, `_style`, `_blade`, `_may_strike` and, for the right button on it, `_can_open` and `_open`; a tile
+hand. An item also has `_uses_ammo`, `_uses_up` (one of it is about to be taken; asked once a use, 0 keeps it), `_use_speed`, `_style`, `_blade`, `_may_strike` and, for the right button on it, `_can_open` and `_open`; a tile
 `_wire` and `_explodes`; an NPC `_born` and `_scaled`. The head of `rust/mods/api/src/lib.rs` has them all with what they are given.
+
+**Things at tiles that keep something.** `tile_NAME_may_place` says whether it may stand there, `tile_NAME_placed` that it stands, `_laid` lays it out itself; `player_shift_click` comes before vanilla's own
+way of moving an item. What the code keeps of the world it writes in `world_save` with `keep_text(Player(-1), name, text)` and reads with `kept_text` at the first `world_tick`; it lies beside the
+world's file. An item that lies nowhere has a number from `facts("loose", 0)` on; the one at the pointer is 1,999,999. `facts` also does what only the game may do
+(`becomes:item:stack:prefix`, `like:NUMBER`, `swap:NUMBER`, `room:NUMBER`, `into:…`, `put:…`, `chest:N`, `talk:N`, `sign:N`, `mount`): the head of each part of
+`rust/crates/trs_game/src/mods/facts.rs` says with what. Changing what a player has goes only where one plays alone.
 
 **Building in a new world.** In `world_generate`, `build(build::…)` does what vanilla's generator does at a place (tiles, chests, trees, slopes, paint), and
 a `Chest` is filled through `item` and `put`. `act(act::SETTLE_WATER, …)` lets the water come to rest, `WIRE_RUNS` and `SKIP_WIRE` are for wires.

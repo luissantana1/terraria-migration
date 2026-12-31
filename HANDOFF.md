@@ -10,7 +10,11 @@ half done.
 came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
-**The last thing done:** **after plan 90, B and C** (2026-12-31, asked for by the user; not yet played): the window mods (Cheat Sheet, Recipe Browser, Point Shop) are real Rust now instead of being run step by step, two and a half
+**The last thing done:** **Magic Storage and Calamity's own windows** (2026-12-31, asked for by the user; not yet played): Magic Storage is translated in both ways at once (its things as data and Rust,
+its windows and stores whole): storing, crafting, saving and taking out work (`mods_storage.rs`). Calamity's windows and gauges are drawn, tiles that keep something (`TileEntity`) are known, its Codebreaker takes
+its parts. `made` is 22: **mods must be translated again.** What is left out: end of plan 84.
+
+**Before it:** **after plan 90, B and C** (2026-12-31, asked for by the user; not yet played): the window mods (Cheat Sheet, Recipe Browser, Point Shop) are real Rust now instead of being run step by step, two and a half
 times as fast; `made` is 21: **mods must be translated again.** The card's time is measured by part (end of plan 90), and from that: the filter of
 moving water runs only with water in view, and the sky is drawn only where the ground leaves it free (`sky_box.rs`). The user keeps two others for later: smoother entering of worlds (A) and a faster
 start with mods (D).

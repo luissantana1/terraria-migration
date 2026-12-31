@@ -101,6 +101,11 @@ public static class ModHooks
 	public static extern void TileTick(int x, int y);
 	public static extern int PickDamage(int kind, int pickPower, int damage);
 	public static extern bool UseTile(Player player, int x, int y);
+	/// Whether the player may put the object there; `other`: which of its other ways of standing. And: he has.
+	public static extern bool MayPlace(Player player, int x, int y, int kind, int style, int way, int other);
+	public static extern void Placed(Player player, int x, int y, int kind, int style, int way, int other);
+	/// Shift and the left button on a slot. True: vanilla does nothing more.
+	public static extern bool ShiftClick(Item[] inv, int context, int slot);
 	public static extern void ResetPlayer(Player player);
 	public static extern void Equip(Player player, Item item);
 	public static extern void EquipPrefix(Player player, Item item);
@@ -191,7 +196,9 @@ public static class ModHooks
 	public static extern void TalkDo(int n);
 	// Quality of life (crate::quality). What one is set to: 0 no tombstones, 1 lasting potions, 2 those of the piggy bank, 3 how much farther items are grabbed.
 	public static extern int Quality(int what);
-	/// Whether a use takes one of the stack.
+	/// What the player set for potions, where one is taken after it was asked for.
+	public static extern bool RunsOut(Item item);
+	/// Whether a use takes one of the stack: asked once a use, for the item may do something then.
 	public static extern bool UsesUp(Player player, Item item);
 	/// How many of a mod's item may lie in one place when a file is read.
 	public static extern int MostStack(Item item);

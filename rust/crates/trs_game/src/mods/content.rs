@@ -11,7 +11,7 @@
 //! recipes.toml      [[recipe]] result = "test:blade", stack = 1, ingredients = [["Wood", 10]], groups = ["Wood"], station = "WorkBench",
 //!                   near = ["water"] (honey, lava, shimmer, snow, graveyard), worlds = ["remix"] (or not_remix, zenith, not_zenith, for_the_worthy),
 //!                   decraft = false
-//!                   [[group]] name = "test:meals", items = ["Apple"], well_fed = true (and all food): for the `groups` of the mod's own recipes
+//!                   [[group]] name = "test:meals", items = ["Apple"], well_fed = true (and all food; `chests = true`: all of vanilla's chests; `places = [18]`: all that puts tile 18 down): for the `groups` of the mod's own recipes
 //!                   [[change]] result = "Zenith", steps = [["add", "Wood", 5], …] (see `Step`): vanilla's recipes of it are changed
 //!                   [[shimmer]] item = "Wood", becomes = "test:blade" (or as = "Gel": what that one becomes)
 //!                   [[remove]] result = "Torch", with = "Gel"
@@ -66,7 +66,7 @@ pub struct Content {
     /// What a new character has, and how many.
     pub starts: Vec<(i32, i32)>,
     /// Recipe groups of mods: the name, the items, whether all food is in it.
-    pub own_groups: Vec<(String, Vec<i32>, bool)>,
+    pub own_groups: Vec<(String, Vec<i32>, [bool; 2], Vec<i32>)>,
     /// What is made, and what is done to vanilla's recipes of it.
     pub changes: Vec<(i32, Vec<Step>)>,
     /// An item, and what Shimmer makes of it: that, or (false) what it makes of that.
@@ -246,7 +246,11 @@ impl Content {
                     return Err(format!("the group {name:?} is not called {own}:NAME"));
                 }
                 let items = names(t, "items")?.iter().map(|i| r.known(What::Item, i)).collect::<Result<_, _>>()?;
-                c.own_groups.push((name, items, t.remove("well_fed").is_some_and(|v| v.as_bool() == Some(true))));
+                let numbers = match t.remove("places") {
+                    None => vec![],
+                    Some(v) => v.as_array().into_iter().flatten().map(|v| v.as_integer().and_then(|n| i32::try_from(n).ok()).ok_or("places is a list of the numbers of tiles")).collect::<Result<_, _>>()?,
+                };
+                c.own_groups.push((name, items, ["well_fed", "chests"].map(|k| t.remove(k).is_some_and(|v| v.as_bool() == Some(true))), numbers));
                 return Ok(());
             }
             if kind == "shimmer" {
@@ -457,7 +461,7 @@ impl Reader<'_> {
         Ok((name, i))
     }
 
-    fn recipe(&self, result: i32, t: &mut Table, own: &[(String, Vec<i32>, bool)]) -> Result<Recipe, String> {
+    fn recipe(&self, result: i32, t: &mut Table, own: &[(String, Vec<i32>, [bool; 2], Vec<i32>)]) -> Result<Recipe, String> {
         let stack = t.remove("stack").map_or(Ok(1), |v| whole(&v, 1, 9999)).map_err(|e| format!("stack {e}"))?;
         const FORM: &str = "ingredients is not [[\"Item\", number], …]";
         let rows: Vec<Value> = t.remove("ingredients").ok_or(FORM)?.try_into().map_err(|_| FORM)?;

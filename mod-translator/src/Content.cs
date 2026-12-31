@@ -53,7 +53,7 @@ partial class Translation
 	static readonly string[] Kinds = { "ModItem", "ModProjectile", "ModNPC", "ModBuff", "ModPlayer", "ModTile" };
 	public static string Kind(ITypeSymbol t)
 	{
-		if (t is ITypeParameterSymbol && meant.TryGetValue(t, out var real)) t = real; for (; t != null; t = t.BaseType) if (t.ContainingNamespace?.ToDisplayString() is "Terraria.ModLoader" || t.Name == "ModConfig" && t.ContainingNamespace?.ToDisplayString() == "Terraria.ModLoader.Config") return t is INamedTypeSymbol { TypeKind: TypeKind.Class } ? t.Name : null; return null;
+		if (t is ITypeParameterSymbol && meant.TryGetValue(t, out var real)) t = real; if (AtTile(t) || Several(t)) return null; for (; t != null; t = t.BaseType) if (t.ContainingNamespace?.ToDisplayString() is "Terraria.ModLoader" || t.Name == "ModConfig" && t.ContainingNamespace?.ToDisplayString() == "Terraria.ModLoader.Config") return t is INamedTypeSymbol { TypeKind: TypeKind.Class } ? t.Name : null; return null;
 	}
 
 	public Translation(TmodFile mod, Compilation c, string idFile, string folder, List<Needed> needs = null)
@@ -65,7 +65,7 @@ partial class Translation
 			if (!ids.TryGetValue(l[0], out var d)) d = ids[l[0]] = new();
 			if (long.TryParse(l[3], out long n)) d.TryAdd(n, l[1]);
 		}
-		things = c.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>().Select(d => Model(t).GetDeclaredSymbol(d))).OfType<INamedTypeSymbol>()
+		FindSeveral(); things = c.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>().Select(d => Model(t).GetDeclaredSymbol(d))).OfType<INamedTypeSymbol>()
 			.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).Where(t => !t.IsAbstract && !t.IsGenericType && Kind(t) != null && !OnForeign(t)).OrderBy(t => t.ToDisplayString(), StringComparer.Ordinal).ToList();
 		Call(things, Names);
 	}
@@ -120,6 +120,9 @@ partial class Translation
 			case IMemberReferenceOperation { Member: { IsStatic: true, Name: "Instance" } } dc when Kind(dc.Type) == "DamageClass" && Key(dc.Type) is { } kind: return new Named(kind); case IFieldReferenceOperation { Field: { Name: "CommonMaxStack" } }: return 9999;
 			case IMemberReferenceOperation { Instance: IPropertyReferenceOperation { Property.Name: "Projectile" or "NPC" or "Item" } } mine when saying != null && (mine.Member.Name == "MaxUpdates" ? saying.TryGetValue("extraUpdates", out object eu) ? Convert.ToInt64(eu) + 1 : saying.GetValueOrDefault("MaxUpdates") ?? 1L : saying.GetValueOrDefault(mine.Member.Name)) is { } earlier: return earlier;
 			case IInvocationOperation { TargetMethod: { Name: "SecondsToFrames" or "MinutesToFrames", DeclaringSyntaxReferences.Length: 1 } } frames when Value(frames.Arguments[0].Value) is { } time and not (string or bool or Named): return (long)(Convert.ToDouble(time) * (frames.TargetMethod.Name[0] == 'S' ? 60 : 3600));
+			// `Tier.StorageUnitTileType`, where the class says which of the mod's fixed things its `Tier` is.
+			case IPropertyReferenceOperation { Property: { IsStatic: false, IsIndexer: false, ContainingType.DeclaringSyntaxReferences.Length: > 0 } of1, Instance: { } holder } when deep < 8 && Bare(holder) is IPropertyReferenceOperation && ClassOf(holder) is { } its:
+				{ var was = concrete; concrete = its; deep++; try { for (var c3 = its; c3 != null; c3 = c3.BaseType) if (c3.GetMembers(of1.Name).OfType<IPropertySymbol>().FirstOrDefault() is { DeclaringSyntaxReferences.Length: 1 } its1) return its1.SetMethod == null ? Fixed(its1) : null; return null; } finally { concrete = was; deep--; } }
 			case IPropertyReferenceOperation { Property: { IsStatic: false, IsIndexer: false } vp } own when deep < 8 && concrete != null && Bare(own.Instance ?? own) is IInstanceReferenceOperation && vp.DeclaringSyntaxReferences.Length == 1:
 				for (var c2 = concrete; c2 != null; c2 = c2.BaseType) if (c2.GetMembers(vp.Name).OfType<IPropertySymbol>().FirstOrDefault() is { DeclaringSyntaxReferences.Length: 1 } said) return said.SetMethod == null ? Fixed(said) : null; return null;
 			case IPropertyReferenceOperation { Property: { IsStatic: true, ContainingType.Name: "SoundID" } } heard: return new Named(heard.Property.Name);
@@ -141,6 +144,15 @@ partial class Translation
 	/// The class whose values are read: what it says itself counts, not what the class says it is built on.
 	INamedTypeSymbol concrete; List<IOperation> leaving;
 	/// What a static variable of the mod begins with, or a static property answers: a price by a name.
+	/// Which class a fixed thing of the mod is of: `Tier => StorageUnitTier.Basic;`, and somewhere `StorageUnitTier.Basic = new TierBasic()`, once.
+	INamedTypeSymbol ClassOf(IOperation o)
+	{
+		o = Bare(o); if (o is IObjectCreationOperation made0) return made0.Type as INamedTypeSymbol; if (o is not IPropertyReferenceOperation { Property: { IsIndexer: false } p } r || deep > 8) return null;
+		if (p.IsStatic) { if (once == null) { once = new(SymbolEqualityComparer.Default); foreach (var tree in C.SyntaxTrees) foreach (var a in tree.GetRoot().DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(a => a.Right is ObjectCreationExpressionSyntax)) if (Model(tree).GetSymbolInfo(a.Left).Symbol is IPropertySymbol { IsStatic: true } to1 && Model(tree).GetTypeInfo(a.Right).Type is INamedTypeSymbol of) once[to1] = once.ContainsKey(to1) ? null : of; } return once.GetValueOrDefault(p); }
+		if (concrete == null || Bare(r.Instance ?? r) is not IInstanceReferenceOperation) return null; deep++;
+		try { for (var c = concrete; c != null; c = c.BaseType) if (c.GetMembers(p.Name).OfType<IPropertySymbol>().FirstOrDefault() is { SetMethod: null, DeclaringSyntaxReferences: { Length: 1 } d }) return d[0].GetSyntax() is PropertyDeclarationSyntax { ExpressionBody: { } x } && Model(x.SyntaxTree).GetOperation(x.Expression) is { } v ? ClassOf(v) : null; return null; } finally { deep--; }
+	}
+	Dictionary<ISymbol, INamedTypeSymbol> once;
 	object Fixed(ISymbol m)
 	{
 		var d = m.DeclaringSyntaxReferences[0].GetSyntax(); var e = d switch { VariableDeclaratorSyntax v => v.Initializer?.Value, PropertyDeclarationSyntax { ExpressionBody: { } x } => x.Expression, PropertyDeclarationSyntax { Initializer: { } i } => i.Value, PropertyDeclarationSyntax { AccessorList.Accessors: { Count: 1 } a } when a[0].Body?.Statements is { Count: 1 } b && b[0] is ReturnStatementSyntax r => r.Expression, _ => null };
@@ -284,9 +296,10 @@ partial class Translation
 		void Try(INamedTypeSymbol t, Action read) { try { read(); } catch (Exception e) when (e is not OutOfMemoryException) { Report.Miss(Where(t), "the translator does not understand it: " + e.Message); if (Environment.GetEnvironmentVariable("TRS_WHY") != null) Console.Error.WriteLine(Where(t) + ": " + e); } }
 		foreach (var t in things.Where(t => Kind(t) == "ModConfig")) Try(t, () => Config(t)); try { ReadHouses(); } catch (Exception e) when (e is not OutOfMemoryException) { Report.Miss("the buildings", e.Message); } try { Tweaks(); } catch (Exception e) when (e is not OutOfMemoryException) { Report.Miss("the changes of vanilla's items", e.Message); } try { Keys(); } catch (Exception e) when (e is not OutOfMemoryException) { Report.Miss("the keys", e.Message); }
 		int at = 0;
-		foreach (var t in things.Where(t => Kind(t) != "ModConfig").OrderBy(t => Kind(t) is "ModTile" or "ModPylon" or "ModWall" or "DamageClass" ? 0 : Kind(t) is "ModNPC" or "GlobalNPC" ? 2 : 1)) Try(t, () => {
+		foreach (var t in things.Where(t => Kind(t) != "ModConfig" && (JustThese == null || JustThese.Contains(t.Name))).OrderBy(t => Kind(t) is "ModTile" or "ModPylon" or "ModWall" or "DamageClass" ? 0 : Kind(t) is "ModNPC" or "GlobalNPC" ? 2 : 1)) Try(t, () => {
 			Program.Part(0.35 + 0.25 * at++ / things.Count, $"values and pictures: {t.Name} ({at} of {things.Count})");
-			switch (Kind(t)) { case "ModItem": Item(t); if (Names.TryGetValue(t, out string bagged) && Own(t, "ModifyItemLoot") is { } inBag) { inFile.Add(inBag); Loot(inBag, "from", Name + ":" + bagged, null, new()); } break; case "ModProjectile": Shot(t); break; case "ModNPC": Npc(t); break; case "ModBuff": Buff(t); break; case "ModBiome": Biome(t); break; case "ModMount": Mount(t); break; case "ModPrefix": Prefix(t); break; case "GlobalNPC" when Own(t, "ModifyShop") is { IsOverride: true } sells: inFile.Add(sells); Shop(sells, null); break; case "ModPlayer" or "Mod" or "ModSystem" or "GlobalTile" or "GlobalNPC" or "GlobalProjectile" or "GlobalItem" or "GlobalBuff" or "ModCommand": break; case "GlobalWall" when RunsWhole: break; case "ModType" when Sole(t): break; case "DamageClass": Class(t); break; case "ModTile": Tile(t); break; case "ModPylon": Pylon(t); break; case "ModWall": Wall(t); break; default: Report.Miss(t.Name, Kind(t) + ": this kind of class is not translated yet"); break; } });
+			switch (Kind(t)) { case "ModItem": Item(t); if (Names.TryGetValue(t, out string bagged) && Own(t, "ModifyItemLoot") is { } inBag) { inFile.Add(inBag); Loot(inBag, "from", Name + ":" + bagged, null, new()); } break; case "ModProjectile": Shot(t); break; case "ModNPC": Npc(t); break; case "ModBuff": Buff(t); break; case "ModBiome": Biome(t); break; case "ModMount": Mount(t); break; case "ModPrefix": Prefix(t); break; case "GlobalNPC" when Own(t, "ModifyShop") is { IsOverride: true } sells: inFile.Add(sells); Shop(sells, null); break; case "ModPlayer" or "Mod" or "ModSystem" or "GlobalTile" or "GlobalNPC" or "GlobalProjectile" or "GlobalItem" or "GlobalBuff" or "ModCommand": break; case "GlobalWall" when RunsWhole: break; case "ModType" when Sole(t): break; case "DamageClass": Class(t); break; case "ModTile": Tile(t); break; case "ModPylon": Pylon(t); break; case "ModWall": Wall(t); break; default: if (!RunsBoth || Kind(t) is not ("ModTileEntity" or "ModTexturedType")) Report.Miss(t.Name, Kind(t) + ": this kind of class is not translated yet"); break; } });
+		if (JustThese != null) return;
 		foreach (var t in things) { if (Kind(t) == "GlobalItem" && Own(t, "ModifyItemLoot") is { } bags) Try(t, () => LootOfAll(bags, "from")); if (Kind(t) == "GlobalNPC" && Own(t, "ModifyGlobalLoot") is { } every) Try(t, () => { inFile.Add(every); Loot(every, "npc", "all", null, new()); }); if (Kind(t) == "GlobalNPC" && Own(t, "ModifyNPCLoot") is { } falls) Try(t, () => LootOfAll(falls, "npc")); if (Kind(t) == "ModPlayer" && Own(t, "AddStartingItems") is { } first) Try(t, () => Starts(first)); }
 		foreach (var t in things.Where(t => Kind(t) != "ModPlayer" || Own(t, "AddRecipes") != null)) if (Own(t, "AddRecipes") is { } m) Try(t, () => Recipes(t, m));
 		foreach (var x in shimmers) Add("recipes.toml", "shimmer", x);
@@ -325,7 +338,7 @@ partial class Translation
 
 	void Item(INamedTypeSymbol t)
 	{
-		concrete = t; var v = Values(Own(t, "SetDefaults"), "Item", out object copied); var s = Values(Own(t, "SetStaticDefaults"), "Item", out _); string name = Names[t];
+		concrete = t; meant = new(SymbolEqualityComparer.Default); for (var up = t; up != null; up = up.BaseType) if (up.IsGenericType) for (int n = 0; n < up.TypeArguments.Length; n++) meant[up.OriginalDefinition.TypeParameters[n]] = up.TypeArguments[n]; var v = Values(Own(t, "SetDefaults"), "Item", out object copied); var s = Values(Own(t, "SetStaticDefaults"), "Item", out _); string name = Names[t];
 		var o = new Table { ["name"] = name }; string worn = Worn.Select(w => w.End).FirstOrDefault(e => Mod.Files.ContainsKey(t.ToDisplayString().Split('.', 2).Last().Replace('.', '/') + e + ".rawimg"));
 		string like = copied != null ? Vanilla("ItemID", copied) : null; if (like?.Contains(':') == true) { Report.Miss(t.Name, "a copy of another item of the mod"); like = null; }
 		o["like"] = like ?? (worn != null ? Worn.First(w => w.End == worn).Like : Like(t, v, s.GetValueOrDefault("[staff]") is true)); Titles(o, t, "Items"); Picture(t, name);
@@ -478,7 +491,7 @@ partial class Translation
 			{
 				case "AddIngredient": string item = Vanilla("ItemID", i.Arguments.Select(x => Bare(x.Value).ConstantValue).FirstOrDefault(x => x.HasValue && x.Value is string).Value is string of ? ByClass("ModItem", of) : T()); if (item == null || a[^1] == null) Lose(Short(i.Syntax)); else r.With.Add($"[\"{item}\", {a[^1]}]"); break;
 				case "AddRecipeGroup":
-					ReadGroups(); string g = a[0] as string ?? (a[0] as Named)?.Key ?? (Bare(i.Arguments.Select(x => x.Value).FirstOrDefault(x => Bare(x) is IMemberReferenceOperation) ?? i) is IMemberReferenceOperation gm ? groupOf.GetValueOrDefault(gm.Member) : null); if (g != null && fed.Contains(g)) { r.With.Add($"[\"BowlofSoup\", {a[1]}]"); r.Groups.Add(FoodGroup(g)); break; } if (g != null && (groups.TryGetValue(g, out var any) || Choices.TryGetValue(g, out any))) { r.Any.Add(any.Select(x => $"[\"{x}\", {a[1]}]").ToArray()); break; } string one = g != null ? Groups.GetValueOrDefault(g) : null; if (one == null) Lose("the group " + Table.Text(a[0] ?? "?")); else { r.With.Add($"[\"{one}\", {a[1]}]"); r.Groups.Add(g); } break;
+					ReadGroups(); string g = a[0] as string ?? (a[0] as Named)?.Key ?? (Bare(i.Arguments.Select(x => x.Value).FirstOrDefault(x => Bare(x) is IMemberReferenceOperation) ?? i) is IMemberReferenceOperation gm ? groupOf.GetValueOrDefault(gm.Member) : null); if (g != null && fed.Contains(g)) { r.With.Add($"[\"BowlofSoup\", {a[1]}]"); r.Groups.Add(FoodGroup(g)); break; } if (g != null && boxes.Contains(g)) { r.With.Add($"[\"Chest\", {a[1]}]"); r.Groups.Add(ChestGroup(g)); break; } if (g != null && placers.ContainsKey(g)) { r.With.Add($"[\"{placers[g].Top}\", {a[1]}]"); r.Groups.Add(PlacerGroup(g)); break; } if (g != null && groups.TryGetValue(g, out var own1) && own1.Length > 0) { r.With.Add($"[\"{own1[0]}\", {a[1]}]"); r.Groups.Add(OwnGroup(g)); break; } if (g != null && (groups.TryGetValue(g, out var any) || Choices.TryGetValue(g, out any))) { r.Any.Add(any.Select(x => $"[\"{x}\", {a[1]}]").ToArray()); break; } string one = g != null ? Groups.GetValueOrDefault(g) : null; if (one == null) Lose("the group " + Table.Text(a[0] ?? "?")); else { r.With.Add($"[\"{one}\", {a[1]}]"); r.Groups.Add(g); } break;
 				case "AddTile": if (T() is Named { Key: var own } && own.StartsWith(Name + ":") && r.Station == null && !Gone.Contains("tile:" + own[(Name.Length + 1)..])) r.Station = own; else if (T() is int q && Stations.TryGetValue(q, out string st) && r.Station == null) r.Station = st; else Lose("the station " + Short(i.Syntax.ChildNodes().Last())); break;
 				case "AddCondition":
 					string near = Bare(i.Arguments[0].Value) is IFieldReferenceOperation c ? c.Field.Name switch { "NearWater" => "water", "NearLava" => "lava", "NearHoney" => "honey", "NearShimmer" => "shimmer", "InGraveyard" => "graveyard", "InSnow" => "snow", _ => null } : null; if (Regex.IsMatch(i.Arguments[0].Syntax.ToString(), "ArsenalTierGatedRecipe|SchematicRecipe")) { Report.Note(Where(m), "a recipe that has to be learned first is known from the start"); break; } if (i.Arguments[0].Syntax.ToString() switch { "Condition.NotRemixWorld" => "not_remix", "Condition.NotZenithWorld" => "not_zenith", "Condition.RemixWorld" => "remix", "Condition.ZenithWorld" => "zenith", "Condition.ForTheWorthyWorld" => "for_the_worthy", _ => null } is { } world) { r.Worlds.Add(world); break; } if (near == null) Lose("the condition " + Short(i.Arguments[0].Syntax)); else r.Near.Add(near); break;
@@ -514,7 +527,11 @@ partial class Translation
 	}
 
 	/// Names of groups that hold all food; what the group is called in the port.
-	readonly HashSet<string> fed = new(); readonly HashSet<string> written = new();
+	readonly HashSet<string> fed = new(), boxes = new(); readonly HashSet<string> written = new();
+	/// Groups of all that put certain tiles down, with the item that stands for them.
+	readonly Dictionary<string, (string Top, int[] Tiles)> placers = new(); string PlacerGroup(string g) { string name = Name + ":" + Snake(g[(g.IndexOf(':') + 1)..]); if (written.Add(name)) Add("recipes.toml", "group", new Table { ["name"] = name, ["items"] = new Plain("[" + Table.Text(placers[g].Top) + "]"), ["places"] = new Plain("[" + string.Join(", ", placers[g].Tiles) + "]") }); return name; }
+	string OwnGroup(string g) { string name = Name + ":" + Snake(g[(g.IndexOf(':') + 1)..]); if (written.Add(name)) Add("recipes.toml", "group", new Table { ["name"] = name, ["items"] = new Plain("[" + string.Join(", ", groups[g].Select(Table.Text)) + "]") }); return name; }
+	string ChestGroup(string g) { string name = Name + ":" + Snake(g[(g.IndexOf(':') + 1)..]); if (written.Add(name)) Add("recipes.toml", "group", new Table { ["name"] = name, ["chests"] = true }); return name; }
 	string FoodGroup(string g) { string name = Name + ":" + Snake(g); if (written.Add(name)) Add("recipes.toml", "group", new Table { ["name"] = name, ["well_fed"] = true }); return name; }
 
 	/// `dictionary.Add(Vanilla(259), ChangeIngredientStack(68, 2));` and so on: which recipes, and what is done to them.
@@ -619,7 +636,7 @@ partial class Translation
 	/// Settings and keys that nothing taken over asks for would change nothing in the game: they are left out.
 	public void OnlyUsed(string code)
 	{
-		OnlyAnswered(code); if (!files.TryGetValue("settings.toml", out var all)) return; var parts = Regex.Split(all.ToString(), @"(?=^\[\[)", RegexOptions.Multiline).Where(p => p.Trim() != "").ToList(); var kept = parts.Where(p => Regex.Match(p, "^name = (\".*\")", RegexOptions.Multiline) is { Success: true } m && (code ?? "").Contains((p.StartsWith("[[key]]") ? "Key(" : Regex.IsMatch(p, "^of = ", RegexOptions.Multiline) ? "listed(" : "set_to(") + m.Groups[1].Value)).ToList();
+		OnlyAnswered(code); if (!files.TryGetValue("settings.toml", out var all)) return; var parts = Regex.Split(all.ToString(), @"(?=^\[\[)", RegexOptions.Multiline).Where(p => p.Trim() != "").ToList(); var kept = parts.Where(p => Regex.Match(p, "^name = (\".*\")", RegexOptions.Multiline) is { Success: true } m && ((code ?? "").Contains((p.StartsWith("[[key]]") ? "Key(" : Regex.IsMatch(p, "^of = ", RegexOptions.Multiline) ? "listed(" : "set_to(") + m.Groups[1].Value) || (code ?? "").Contains("change_setting(" + m.Groups[1].Value))).ToList();
 		foreach (var (head, what, one) in new[] { ("[[setting]]", "settings", "setting"), ("[[key]]", "keys", "key") }) { int n = kept.Count(p => p.StartsWith(head)), gone = parts.Count(p => p.StartsWith(head)) - n; if (gone > 0) Report.Miss("the " + what, $"{gone} belong to what is not taken over"); if (n > 0) Report.Done[what] = n; else Report.Done.Remove(what); }
 		files.Remove("settings.toml"); if (kept.Count > 0) files["settings.toml"] = new StringBuilder(string.Concat(kept));
 	}

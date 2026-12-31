@@ -446,7 +446,8 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         kept_text |c, player: i32, at: i32, len: i32, to: i32, most: i32| {
             let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
             let g = c.data().game()?;
-            let t = reach::a_player(g, player).map(|p| super::gear::kept_text(g, &p, &name)).map_err(no)?;
+            // -1: the world's.
+            let t = if player == -1 { g.mods.gear.of_world.borrow().get(&name).cloned().unwrap_or_default() } else { reach::a_player(g, player).map(|p| super::gear::kept_text(g, &p, &name)).map_err(no)? };
             into(&mut c, to, &t.as_bytes()[..t.len().min(most.max(0) as usize)])?;
             wasmtime::Result::Ok(t.len() as i32)
         };
@@ -454,12 +455,28 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
             let t = String::from_utf8_lossy(&bytes(&mut c, from, count)?).into_owned();
             let g = c.data().game()?;
+            if player == -1 {
+                let all = &mut g.mods.gear.of_world.borrow_mut();
+                if t.is_empty() { drop(all.remove(&name)) } else { drop(all.insert(name, t)) }
+                return Ok(());
+            }
             reach::a_player(g, player).map(|p| super::gear::keep_text(g, &p, &name, t)).map_err(no)
         };
         about_kind |c, how: i32, kind: i32| wasmtime::Result::Ok(reach::about_kind(c.data().game()?, how, kind));
         facts |c, at: i32, len: i32, n: i32, to: i32, most: i32| {
             let name = text(&mut c, at, len)?;
-            let all = waiting_in(&mut c, |g| super::facts::facts(g, &name, n))?;
+            // The mod's own settings: `setting:NAME` with the bits of an `f32`, then `settings` to save them.
+            let all = if let Some(of) = name.strip_prefix("setting:") {
+                let key = own_mark(&c.data().of.clone(), of);
+                super::settings::change(c.data().game()?, &key, f32::from_bits(n as u32) as f64).map_err(no)?;
+                vec![1]
+            } else if name == "settings" {
+                let of = c.data().of.clone();
+                super::settings::keep(c.data().game()?, &of);
+                vec![1]
+            } else {
+                waiting_in(&mut c, |g| super::facts::facts(g, &name, n))?
+            };
             let b: Vec<u8> = all.iter().take(most.max(0) as usize).flat_map(|n| n.to_le_bytes()).collect();
             into(&mut c, to, &b)?;
             wasmtime::Result::Ok(all.len() as i32)
@@ -627,6 +644,11 @@ functions! {
     message Player "message" "ii>" (i32, i32) ();
     tile_tick Tile "tick" "ii>" (i32, i32) ();
     tile_use Tile "use" "iii>i" (i32, i32, i32) i32;
+    tile_may Tile "may_place" "iiiiii>i" (i32, i32, i32, i32, i32, i32) i32;
+    tile_placed Tile "placed" "iiiiii>" (i32, i32, i32, i32, i32, i32) ();
+    tile_laid Tile "laid" "ii>i" (i32, i32) i32;
+    shift_click Player "shift_click" "iii>i" (i32, i32, i32) i32;
+    world_save World "save" ">" () ();
     tile_break Tile "break" "ii>" (i32, i32) ();
     tile_hit Tile "struck" "iii>i" (i32, i32, i32) i32;
     tile_near Tile "near" "iii>" (i32, i32, i32) ();
@@ -647,6 +669,7 @@ functions! {
     use_style Item "style" "ii>" (i32, i32) ();
     blade Item "blade" "iiiii>" (i32, i32, i32, i32, i32) ();
     may_strike Item "may_strike" "ii>i" (i32, i32) i32;
+    uses_up Item "uses_up" "ii>i" (i32, i32) i32;
     can_open Item "can_open" "ii>i" (i32, i32) i32;
     open Item "open" "ii>i" (i32, i32) i32;
     tile_wire Tile "wire" "ii>" (i32, i32) ();
@@ -1029,6 +1052,21 @@ impl Hooks for Module {
     fn tile_tick(&self, g: &Game, x: i32, y: i32) {
         self.call(g, &self.calls.tile_tick, (x, y));
     }
+    fn tile_may(&self, g: &Game, x: i32, y: i32, [kind, style, way, other]: [i32; 4]) -> bool {
+        self.asks(g, &self.calls.tile_may, (x, y, kind, style, way, other))
+    }
+    fn tile_placed(&self, g: &Game, x: i32, y: i32, [kind, style, way, other]: [i32; 4]) {
+        self.call(g, &self.calls.tile_placed, (x, y, kind, style, way, other));
+    }
+    fn tile_laid(&self, g: &Game, x: i32, y: i32) -> bool {
+        self.call(g, &self.calls.tile_laid, (x, y)).is_some_and(|v| v != 0)
+    }
+    fn shift_click(&self, g: &Game, p: &Player, context: i32, slot: i32) -> bool {
+        self.call(g, &self.calls.shift_click, (p.who_am_i.get(), context, slot)).is_some_and(|v| v != 0)
+    }
+    fn world_save(&self, g: &Game) {
+        self.call(g, &self.calls.world_save, ());
+    }
     fn tile_use(&self, g: &Game, p: &Player, x: i32, y: i32) -> bool {
         self.call(g, &self.calls.tile_use, (p.who_am_i.get(), x, y)).is_some_and(|v| v != 0)
     }
@@ -1083,6 +1121,9 @@ impl Hooks for Module {
     }
     fn uses_ammo(&self, g: &Game, p: &Player) -> bool {
         self.asks(g, &self.calls.uses_ammo, (p.who_am_i.get(),))
+    }
+    fn uses_up(&self, g: &Game, p: &Player, at: i32) -> bool {
+        self.asks(g, &self.calls.uses_up, (p.who_am_i.get(), at))
     }
     fn use_speed(&self, g: &Game, p: &Player) -> f32 {
         self.call(g, &self.calls.use_speed, (p.who_am_i.get(),)).filter(|v| v.is_finite() && *v > 0.0).unwrap_or(1.0)

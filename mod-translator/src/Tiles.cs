@@ -19,8 +19,9 @@ partial class Translation
 			if (s is not IExpressionStatementOperation { Operation: var e }) continue; e = Bare(e);
 			if (e is ISimpleAssignmentOperation a)
 			{
+				if (a.Target is IMemberReferenceOperation { Instance: IMemberReferenceOperation { Member.Name: "newAlternate" }, Member.Name: "AnchorBottom" } && a.Value.Syntax.ToString().EndsWith("AnchorData.Empty")) { b.Is["floats"] = true; continue; }
 				var v = V(a.Value); string n = a.Target switch { IArrayElementReferenceOperation { ArrayReference: IMemberReferenceOperation f } => f.Member.Name, IMemberReferenceOperation f => f.Member.Name, _ => null }; if (n == null || v == null) continue;
-				if (a.Target is IMemberReferenceOperation { Instance: IMemberReferenceOperation { Member.Name: "newTile" } }) { if (n == "Width") b.W = Convert.ToInt32(v); if (n == "Height") b.H = Convert.ToInt32(v); } else if (v is not Named || n is "DustType" or "HitSound") b.Is[n] = v;
+				if (a.Target is IMemberReferenceOperation { Instance: IMemberReferenceOperation { Member.Name: "newTile" } }) { if (n == "Width") b.W = Convert.ToInt32(v); if (n == "Height") b.H = Convert.ToInt32(v); if (n is "StyleMultiplier" or "StyleHorizontal" or "UsesCustomCanPlace") b.Is[n] = v; } else if (v is not Named || n is "DustType" or "HitSound") b.Is[n] = v;
 			}
 			else if (e is IInvocationOperation i)
 			{
@@ -34,12 +35,17 @@ partial class Translation
 	void Tile(INamedTypeSymbol t)
 	{
 		concrete = t; var b = new Built(); for (var m = Own(t, "SetStaticDefaults"); m != null; m = Own(m.ContainingType.BaseType, "SetStaticDefaults")) Build(m, b, new(SymbolEqualityComparer.Default)); if (b.Seen.Count == 0) { Report.Miss(t.Name, "a tile that says nothing of itself"); return; }
-		bool Is(string n) => b.Is.GetValueOrDefault(n) is true; bool own = false; string name = Names[t], like = b.As; if (b.Shape != null && Shapes.TryGetValue(b.Shape, out var size)) { b.W ??= size.W; b.H ??= size.H; }
+		bool Is(string n) => b.Is.GetValueOrDefault(n) is true; bool own = false; string name = Names[t], like = b.As;
+		// `Texture => $"Terraria/Images/Tiles_{26}"`: it looks like that one of vanilla, and stands as it does.
+		string seen0 = t.GetMembers("Texture").OfType<IPropertySymbol>().FirstOrDefault()?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax().ToString() is { } looks && Regex.Match(looks, @"""Terraria/Images/Tiles_\{?(\d+)\}?""") is { Success: true } of0 ? of0.Groups[1].Value : null; if (seen0 != null && Is("tileFrameImportant")) like = seen0; if (b.Shape != null && Shapes.TryGetValue(b.Shape, out var size)) { b.W ??= size.W; b.H ??= size.H; }
+		if (Is("tileFrameImportant")) plans[t] = (b.W ?? 1, b.H ?? 1);
 		if (like == null && Is("BasicChest")) like = "Containers"; if (like == null && b.Shape == "StyleTorch") like = "Torches"; if (like == null && Is("tileFrameImportant") && b.Shape == "Style1x2Top") like = (b.H ?? 2) switch { 3 => "Banners", 2 => "HangingLanterns", _ => null }; if (like == null && Is("tileFrameImportant")) { like = b.Shape == "Style3x3Wall" ? "Painting3X3" : Is("tileSolidTop") && (b.W, b.H) == (3, 2) ? "Tables" : BySize.GetValueOrDefault((b.W ?? 1, b.H ?? 1)); if (like == null) { like = "PlantDetritus3x2Echo"; own = true; } }
 		if (like == null && !Is("tileSolid") && !Is("tileFrameImportant")) { if (t.Name.Contains("Vine") || t.Name.Contains("Hanging")) like = "Vines"; else if (t.Name.Contains("Living") && t.Name.Contains("Fire")) like = "LivingFire"; if (like != null) Report.Note(t.Name, "a tile that stands as vanilla's " + like); }
+		// It has a plan of one tile, asks nothing of what is around it, and the mod lays its picture out.
+		if (like == null && !Is("tileSolid") && Is("UsesCustomCanPlace") && (b.W ?? 1, b.H ?? 1) == (1, 1) && Own(t, "TileFrame") != null && RunsBoth) { like = BySize[(1, 1)]; b.Is["floats"] = true; }
 		if (like == null) { if (!Is("tileSolid")) { Report.Miss(t.Name, "a tile that is not solid and no furniture (grass, vines)"); Gone.Add("tile:" + name); return; } like = Is("Ore") || Is("tileSpelunker") ? "Cobalt" : Is("Falling") ? "Sand" : Is("tileBrick") || !Is("tileMergeDirt") ? "GrayBrick" : "Stone"; }
-		var o = new Table { ["name"] = name, ["like"] = like }; if (own) o["size"] = new Plain($"[{b.W ?? 1}, {b.H ?? 1}]"); o["title"] = Text(t, "Tiles", "MapEntry") is { Length: > 0 } s ? Media.Plain(s) : Text(t, "Tiles", "DisplayName") is { Length: > 0 } s2 ? Media.Plain(s2) : Regex.Replace(Regex.Replace(t.Name, "(Tile|Placed)$", ""), "([a-z0-9])([A-Z])", "$1 $2");
-		if (Picture(t, name + "_tile") == null) { Report.Miss(t.Name, "a tile without a picture of its own"); Gone.Add("tile:" + name); return; }
+		var o = new Table { ["name"] = name, ["like"] = like }; if (Is("floats")) o["floating"] = true; if (Is("tileSolidTop") && like != "Tables") o["stand_on"] = true; if (Is("StyleHorizontal") && b.Is.GetValueOrDefault("StyleMultiplier") is int or long && Convert.ToInt32(b.Is["StyleMultiplier"]) is > 1 and <= 100 and var many) o["style_frames"] = many; if (own) o["size"] = new Plain($"[{b.W ?? 1}, {b.H ?? 1}]"); o["title"] = Text(t, "Tiles", "MapEntry") is { Length: > 0 } s ? Media.Plain(s) : Text(t, "Tiles", "DisplayName") is { Length: > 0 } s2 ? Media.Plain(s2) : Regex.Replace(Regex.Replace(t.Name, "(Tile|Placed)$", ""), "([a-z0-9])([A-Z])", "$1 $2");
+		if (seen0 != null && like == seen0) Report.Note(t.Name, "it has the picture of vanilla's tile " + seen0); else if (Picture(t, name + "_tile") == null) { Report.Miss(t.Name, "a tile without a picture of its own"); Gone.Add("tile:" + name); return; }
 		if (b.Is.GetValueOrDefault("MinPick") is { } pick) o["min_pick"] = Convert.ToInt32(pick); if (b.Is.GetValueOrDefault("MineResist") is { } hard && Convert.ToDouble(hard) is >= 0.01 and <= 1000) o["hardness"] = Convert.ToDouble(hard);
 		if (b.Drop != null && Vanilla("ItemID", b.Drop) is { } drop) o["drop"] = drop; if (Own(t, "ModifyLight") is { } l && Lit(l) is { } light)
 		{

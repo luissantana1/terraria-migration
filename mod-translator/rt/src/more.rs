@@ -33,6 +33,9 @@ part! { f32 f64 }
 impl<T: Hashed> Hashed for Option<T> { fn print(&self) -> u64 { self.as_ref().map_or(0, |v| v.print()) } }
 macro_rules! by_slot { ($($t:ident)*) => { $(impl Hashed for $t { fn print(&self) -> u64 { self.0 as u64 } })* }; }
 by_slot! { Player Npc Projectile Dust Item Tile }
+macro_rules! several { ($($t:ident $n:tt),*) => { impl<$($t: Hashed),*> Hashed for ($($t,)*) { fn print(&self) -> u64 { let mut h = 17u64; $(h = h.wrapping_mul(31) ^ self.$n.print();)* h } } }; }
+several! { A 0, B 1 } several! { A 0, B 1, C 2 } several! { A 0, B 1, C 2, D 3 } several! { A 0, B 1, C 2, D 3, E 4 } several! { A 0, B 1, C 2, D 3, E 4, F 5 }
+impl Hashed for The { fn print(&self) -> u64 { 0 } }
 impl Hashed for V2 { fn print(&self) -> u64 { self.0.print().wrapping_mul(31) ^ self.1.print() } }
 impl Hashed for Pt { fn print(&self) -> u64 { (self.0 as u32 as u64) << 32 | self.1 as u32 as u64 } }
 impl Hashed for Str { fn print(&self) -> u64 { self.0.as_deref().unwrap_or("").bytes().fold(5381, |h, b| h.wrapping_mul(33) ^ b as u64) } }

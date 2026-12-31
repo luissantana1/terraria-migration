@@ -24,6 +24,11 @@
 //! npc_NAME_chat(npc: i32)                            it is talked to: `talk` says what it says
 //! tile_NAME_tick(x: i32, y: i32)                      its turn has come, as grass has it to grow (each tile about every few minutes)
 //! tile_NAME_use(player: i32, x: i32, y: i32) -> i32   the right button; 1: vanilla does nothing more
+//! tile_NAME_may_place(x: i32, y: i32, kind: i32, style: i32, way: i32, other: i32) -> i32      0: the player's object may not stand with its origin there
+//! tile_NAME_placed(x: i32, y: i32, kind: i32, style: i32, way: i32, other: i32)               he has put it
+//! tile_NAME_laid(x: i32, y: i32) -> i32               it is laid out to fit those around it; 1: this mod has done it
+//! player_shift_click(player: i32, context: i32, slot: i32) -> i32      a slot clicked with shift; 1: vanilla does nothing more
+//! world_save()                                        the world's file is about to be written
 //! tile_NAME_break(x: i32, y: i32)                     it is gone (of a larger object: once, with its upper left tile)
 //! tile_NAME_struck(x: i32, y: i32, how: i32) -> i32    before anything happens to it; how, and how it goes on: 1 it only cracks, 2 only dust and sound, 4 it leaves nothing
 //! tile_NAME_near(x: i32, y: i32, seen: i32)           each tick, of the one who plays here: it is around him (85 and 62 tiles far); seen: once more, on his screen
@@ -45,6 +50,7 @@
 //! player_died(player: i32)
 //! player_weapon_damage / player_weapon_crit(player: i32, at: i32, v: f32) -> f32       what his damage (so many times) and chance are with the weapon at this place of his things; -1: not among them
 //! item_NAME_uses_ammo(player: i32) -> i32, item_NAME_use_speed(player: i32) -> f32
+//! item_NAME_uses_up(player: i32, at: i32) -> i32       one of it is about to be taken by its use, at this place of his things (-1: not among them); 0: it is not
 //! item_NAME_style(player: i32, hold: i32), item_NAME_blade(player: i32, x: i32, y: i32, width: i32, height: i32)      how it lies in the hand, and what its blade is in
 //! item_NAME_may_strike(player: i32, npc: i32) -> i32
 //! item_NAME_can_open(player: i32, at: i32) -> i32, item_NAME_open(player: i32, at: i32) -> i32       the right button on it among his things; 0: it is not used up

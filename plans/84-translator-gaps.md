@@ -95,3 +95,16 @@ own code is not touched; the causes were ours:
   vanilla's loop does, and the function goes on for the others. The game puts the module's stack back (`__stack_pointer`, shown by a link argument in `translate.sh`).
 After it: no function left out in 600 ticks of the stress run and of a usual fight; vanilla the same as before. A gap of the translation that ends in a null now also takes the creature away,
 where it stood still before: the log says `threw in`.
+
+**Magic Storage, and Calamity's own windows (translator 22, 2026-12-31, asked for by the user):**
+- *Both ways for one mod* (`AsBoth`): Magic Storage's items, tiles and recipes go piece by piece, its windows, stores and tile entities run as its whole program (`kit/Tiles.cs`, `kit/More.cs`).
+- *Things at tiles that keep something* (`src/Things.cs`, `rt/src/things.rs`): `ModTileEntity` with its place, its turns, saving and loading; written beside the world.
+- *Windows drawn by hand:* layers of the interface, values with functions in them (`Func`, `Action`), tuples, `yield`, patterns such as `Desk { Lit: false } d`, and `PostDrawTiles` (drawn into the world).
+- *Used up by its use:* `UseItem` that says `true` begins the time of use, and `ConsumeItem` and `OnConsumeItem` are asked once a use (`item_NAME_uses_up`). Before, no item of a mod with only a use of its own was
+  taken from the stack, and the parts of Calamity's Codebreaker could not be put in.
+- *A setting only written to* is kept; it had been left out, and with it Calamity's code of each tick was switched off in the real game.
+- *Seen only in the real game* (the tests without a window had passed): Magic Storage took the keyboard from the first tick on, because it always listens for what is typed (now only while a field
+  is written into); and its heart did not open, because the mod was told the vanilla tile its own one wears while vanilla handles a click (`own_kind`; a mod now always reads its own number).
+- Checks: `tools/capture/mods-storage.script` (heart and unit put, wood stored by click, torches by shift, a search), `mods_table.rs` (our own `TableTest`), `mods_storage.rs` (Magic Storage), and a look in the game with Calamity.
+Left out and reported: Calamity's Charge UI, Charging Station UI and enchanting window (values kept with each item), its dialogue window, the pylon's thing at its tile, and the messages between computers (what is
+put into a thing at a tile is not told to other players). The ring of the potion's waiting time comes only with Calamity's own setting for it, which is off at first.

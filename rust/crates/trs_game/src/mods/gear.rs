@@ -629,6 +629,8 @@ pub struct State {
     pub values: RefCell<Vec<(PathBuf, Player, BTreeMap<String, i32>)>>,
     /// Texts the code keeps with him.
     pub texts: RefCell<Vec<(PathBuf, Player, BTreeMap<String, String>)>>,
+    /// What mods keep with the world.
+    pub of_world: std::cell::RefCell<BTreeMap<String, String>>,
 }
 
 pub fn value(g: &Game, p: &Player, name: &str) -> i32 {

@@ -10,13 +10,13 @@ partial class Translation
 	static readonly HashSet<string> Single = new() { "Mod", "ModSystem", "ModConfig", "ModCommand", "GlobalTile", "GlobalItem", "GlobalBuff", "GlobalWall", "GlobalNPC", "GlobalProjectile", "ModBiome", "ModMount", "ModPrefix", "Random", "UnifiedRandom" };
 	/// A class of which each NPC or projectile has its own copy.
 	static bool PerEntity(ITypeSymbol t) => Kind(t) is "GlobalNPC" or "GlobalProjectile" && t is INamedTypeSymbol n && Own(n, "get_InstancePerEntity") != null;
-	static bool Copied(string rust) => !Regex.IsMatch(rust, @"\b(List|Grid|Points|House|Held|Step|When|Shape|Search|Weighted|Queue|Set|Dict|Str|Packet|Reader|Build|O_\w+)\b");
+	static bool Copied(string rust) => !Regex.IsMatch(rust, @"\b(List|Grid|Points|House|Held|Step|When|Shape|Search|Weighted|Queue|Set|Dict|Str|Packet|Reader|Build|Call|O_\w+)\b");
 	static readonly Dictionary<string, string> Known = new() { ["Terraria.Mount"] = "Player", ["Terraria.DataStructures.NPCAimedTarget"] = "Player", ["Microsoft.Xna.Framework.Point"] = "Pt", ["Terraria.DataStructures.Point16"] = "Pt", ["Microsoft.Xna.Framework.Color"] = "Rgb", ["Microsoft.Xna.Framework.Rectangle"] = "Rect", ["Microsoft.Xna.Framework.Vector3"] = "V3", ["Microsoft.Xna.Framework.Vector4"] = "V4", ["Terraria.ID.SetFactory"] = "The", ["Terraria.ID.SetFactory.NamedSetKey"] = "The", ["Terraria.ModLoader.StatModifier"] = "f32", ["Terraria.Player.DefenseStat"] = "i32", ["Terraria.Entity"] = "Body", ["Terraria.DataStructures.PlayerDeathReason"] = "The", ["Terraria.NPC.HitModifiers"] = "Change", ["Terraria.Player.HurtModifiers"] = "Change", ["Terraria.ModLoader.MultipliableFloat"] = "f32", ["Terraria.ModLoader.AddableFloat"] = "f32", ["Terraria.Audio.SoundStyle"] = "Noise", ["Terraria.Tile"] = "Tile", ["Terraria.Item"] = "Item", ["Terraria.ModLoader.ModKeybind"] = "Key", ["Terraria.ModLoader.ModPacket"] = "Packet", ["System.IO.BinaryReader"] = "Reader", ["Terraria.ModLoader.CommandCaller"] = "Player", ["Terraria.GameInput.TriggersSet"] = "The", ["Microsoft.Xna.Framework.GameTime"] = "The", ["Terraria.WorldBuilding.GenerationProgress"] = "The", ["Terraria.IO.GameConfiguration"] = "The" };
 	string MoreType(ITypeSymbol t, IOperation at)
 	{
 		if (t.SpecialType == SpecialType.System_String) return "Str"; if (t.SpecialType == SpecialType.System_Char) return "char";
 		if (t is IArrayTypeSymbol { Rank: 2 } two && !IsHouse(t)) return "Grid<" + Type(two.ElementType, at) + ">"; if (t is IArrayTypeSymbol { Rank: 1 } a) return a.ElementType.SpecialType == SpecialType.System_Object ? "List<Str>" : "List<" + Type(a.ElementType, at) + ">";
-		if (Known.TryGetValue(t.ToDisplayString(), out string known)) return known; if (WorldType(t, at) is { } world) return world; if ((t.Name == "ActiveEntityIterator" || t.ContainingType?.Name == "ActiveEntityIterator") && Iterates(t) is { } walk) return t.Name == "Enumerator" ? $"Walk<{Type(walk, at)}>" : $"Walk<{Type(walk, at)}>"; if (t.BaseType?.Name == "EntityDefinition") return "Definition";
+		if (Known.TryGetValue(t.ToDisplayString(), out string known)) return known; if (WorldType(t, at) is { } world) return world; if (ThingType(t, at) is { } thing1) return thing1; if ((t.Name == "ActiveEntityIterator" || t.ContainingType?.Name == "ActiveEntityIterator") && Iterates(t) is { } walk) return t.Name == "Enumerator" ? $"Walk<{Type(walk, at)}>" : $"Walk<{Type(walk, at)}>"; if (t.BaseType?.Name == "EntityDefinition") return "Definition";
 		if (Kind(t) is { } k) { if (k is "ModPlayer" or "ModItem") return k == "ModItem" ? null : "Player"; if (k is "ModProjectile") return "Projectile"; if (k is "ModNPC") return "Npc"; if (PerEntity(t)) return k == "GlobalNPC" ? "Npc" : "Projectile"; if (Single.Contains(k)) return "The"; }
 		if (t is INamedTypeSymbol { Name: "WeightedRandom", TypeArguments: { Length: 1 } drawn1 }) return $"Weighted<{Type(drawn1[0], at)}>"; if (DrawnType(t, at) is { } drawn) return drawn;
 		if (t.ToDisplayString() is "System.Random" or "Terraria.Utilities.UnifiedRandom") return "The";
@@ -34,21 +34,22 @@ partial class Translation
 
 	readonly Dictionary<INamedTypeSymbol, (string Name, string Text, string Error)> owned = new(SymbolEqualityComparer.Default);
 	readonly HashSet<ISymbol> missing = new(SymbolEqualityComparer.Default);
-	bool IsOwn(ITypeSymbol t) => t is INamedTypeSymbol { DeclaringSyntaxReferences.Length: > 0, TypeKind: TypeKind.Class or TypeKind.Struct, IsStatic: false } && Kind(t) == null || t is INamedTypeSymbol { TypeKind: TypeKind.Interface, DeclaringSyntaxReferences.Length: > 0 } && Family(t) != null;
+	bool IsOwn(ITypeSymbol t) => Same1(t, AtTiles) || t?.Name == "ModTileEntity" && AtTile(t) || t is INamedTypeSymbol { DeclaringSyntaxReferences.Length: > 0, TypeKind: TypeKind.Class or TypeKind.Struct, IsStatic: false } && Kind(t) == null || t is INamedTypeSymbol { TypeKind: TypeKind.Interface, DeclaringSyntaxReferences.Length: > 0 } && Family(t) != null;
 	string OwnType(INamedTypeSymbol t)
 	{
 		if (!IsOwn(t)) return null; var kin = Family(t); if (kin != null && !Same1(Oldest(t), t)) return OwnType(Oldest(t)); if (owned.TryGetValue(t, out var d)) return d.Error == null ? d.Name : throw new Unknown(null, "the class " + t.Name + ": " + d.Error);
 		string n = "O_" + Snake(t.Name); while (owned.Values.Any(o => o.Name == n)) n += "2"; owned[t] = (n, "", null);
 		try
 		{
-			if (t.IsGenericType) throw new Unknown(null, "it has types as arguments"); if (t.TypeKind == TypeKind.Class && t.BaseType?.SpecialType != SpecialType.System_Object && !MayBeKind(t.BaseType)) throw new Unknown(null, "it is a kind of " + t.BaseType?.ToDisplayString());
+			if (t.IsGenericType) throw new Unknown(null, "it has types as arguments"); if (t.TypeKind == TypeKind.Class && !AtTile(t) && !Several(t) && t.BaseType?.SpecialType != SpecialType.System_Object && !MayBeKind(t.BaseType)) throw new Unknown(null, "it is a kind of " + t.BaseType?.ToDisplayString());
 			// A variable of a kind that is not known (a picture, a function) does not cost the whole class: what asks for it is left out.
-			var f = new List<(string N, string T)>(); string lost = null; if (kin != null) f = Shared(kin); else foreach (var m in Members(t)) try { f.Add((Id("f_" + m.Name), Type(TypeOf(m), null))); } catch (Unknown e) { lost = e.Message; missing.Add(m); Report.Note(Where(m), "this variable of the class is left out: " + e.Message); }
+			var f = new List<(string N, string T)>(); string lost = null; if (kin != null) { f = Shared(kin); if (AtTile(t)) Common9(f); } else foreach (var m in Members(t)) try { f.Add((Id("f_" + m.Name), Type(TypeOf(m), null))); } catch (Unknown e) { lost = e.Message; missing.Add(m); Report.Note(Where(m), "this variable of the class is left out: " + e.Message); }
 			if (f.Count == 0 && lost != null) throw new Unknown(null, lost); var b = new StringBuilder();
 			if (t.TypeKind == TypeKind.Struct) b.Append($"#[derive(Clone, Default, PartialEq)]\npub struct {n} {{ {string.Concat(f.Select(x => $"pub {x.N}: {x.T}, "))}}}\nimpl Hashed for {n} {{ fn print(&self) -> u64 {{ {(f.Count == 0 ? "0" : string.Join(" ^ ", f.Select((x, i) => $"self.{x.N}.print().wrapping_mul({i * 2 + 31})")))} }} }}\n");
 			else
 			{
-				b.Append($"#[derive(Default)]\npub struct {n}_in {{ class_: std::cell::Cell<i32>, {string.Concat(f.Select(x => $"{x.N}: std::cell::RefCell<{x.T}>, "))}}}\n#[derive(Clone, Default)]\npub struct {n}(Option<std::rc::Rc<{n}_in>>);\nimpl {n} {{\nfn made() -> {n} {{ {n}(Some(Default::default())) }}\n"); if (kin != null) b.Append($"fn made_as(class: i32) -> {n} {{ let v = {n}::made(); v.0.as_ref().unwrap().class_.set(class); v }}\nfn class(&self) -> i32 {{ self.0.as_ref().map_or(0, |a| a.class_.get()) }}\n");
+				b.Append($"#[derive(Default)]\npub struct {n}_in {{ class_: std::cell::Cell<i32>, {(HasOf(t) ? "of_: std::cell::Cell<i32>, " : "")}{string.Concat(f.Select(x => $"{x.N}: std::cell::RefCell<{x.T}>, "))}}}\n#[derive(Clone, Default)]\npub struct {n}(Option<std::rc::Rc<{n}_in>>);\nimpl {n} {{\nfn made() -> {n} {{ {n}(Some(Default::default())) }}\n"); if (kin != null) b.Append($"fn made_as(class: i32) -> {n} {{ let v = {n}::made(); v.0.as_ref().unwrap().class_.set(class); v }}\nfn class(&self) -> i32 {{ self.0.as_ref().map_or(0, |a| a.class_.get()) }}\n");
+				if (HasOf(t)) b.Append("fn of_is(&self, of: i32) { self.0.as_ref().unwrap().of_.set(of) }\nfn of(&self) -> i32 { self.0.as_ref().map_or(0, |a| a.of_.get()) }\n");
 				foreach (var x in f) b.Append($"fn {x.N}(&self) -> {x.T} {{ self.0.as_ref().expect(\"a {t.Name} that is null\").{x.N}.borrow().clone() }}\nfn put_{x.N}(&self, v: {x.T}) {{ *self.0.as_ref().expect(\"a {t.Name} that is null\").{x.N}.borrow_mut() = v }}\n");
 				b.Append($"fn who(&self) -> usize {{ self.0.as_ref().map_or(0, |a| std::rc::Rc::as_ptr(a) as *const () as usize) }}\n}}\nimpl PartialEq for {n} {{ fn eq(&self, b: &{n}) -> bool {{ self.who() == b.who() }} }}\nimpl Hashed for {n} {{ fn print(&self) -> u64 {{ self.who() as u64 }} }}\nimpl Nul for {n} {{ fn null() -> {n} {{ {n}(None) }} fn is_null(&self) -> bool {{ self.0.is_none() }} }}\n");
 			}
@@ -115,6 +116,7 @@ partial class Translation
 	string Fits(IOperation v, ITypeSymbol t)
 	{
 		if (v.ConstantValue is { HasValue: true, Value: null }) return Empty(t, v); string to = Type(t, v); if (v.ConstantValue.HasValue && t.SpecialType is not SpecialType.None and not SpecialType.System_String and not SpecialType.System_Boolean and not SpecialType.System_Char) return Literal(Convert.ChangeType(v.ConstantValue.Value, System.Type.GetType("System." + t.SpecialType.ToString()[7..]), CultureInfo.InvariantCulture), t, v);
+		if (v is IAnonymousFunctionOperation && to.StartsWith("Call<")) return AsValue(v, to, v);
 		string e = E(v), from = v.Type == null ? to : Type(v.Type, v); return from == to ? e : to.StartsWith("Option<") ? $"Some({e})" : Head(to) == "List" && Head(from) is "Set" or "Queue" or "Dict" ? $"List::of(({e}).all())" : $"({e} as {to})";
 	}
 	string Empty(ITypeSymbol t, IOperation at) => Type(t, at) is var r && r is "bool" or "i32" or "f32" ? throw new Unknown(at, "null") : $"<{r} as Nul>::null()";
@@ -124,16 +126,17 @@ partial class Translation
 	{
 		if (Family(m.ContainingType) != null) return FamilyConstructor(m, name);
 		var t = m.ContainingType; string rust = Type(t, null); string ps = string.Join(", ", m.Parameters.Select(p => p.RefKind == RefKind.None ? $"mut {Id(p.Name)}: {Type(p.Type, null)}" : throw new Unknown(null, "a place given to a constructor")));
-		if (m.DeclaringSyntaxReferences[0].GetSyntax() is not ConstructorDeclarationSyntax d) return $"fn {name}({ps}) -> {rust} {{\n{Blank(t, rust)}\n}}\n"; if (t.BaseType?.Name != "GenPass" && d.Initializer is { } i && (i.ThisOrBaseKeyword.ValueText == "this" || i.ArgumentList.Arguments.Count > 0)) throw new Unknown(null, "it begins with another one");
+		if (m.DeclaringSyntaxReferences[0].GetSyntax() is not ConstructorDeclarationSyntax d) return $"fn {name}({ps}) -> {rust} {{\n{Blank(t, rust)}\n}}\n"; if (t.BaseType?.Name != "GenPass" && d.Initializer is { } i && i.ThisOrBaseKeyword.ValueText != "this" && i.ArgumentList.Arguments.Count > 0) throw new Unknown(null, "it begins with another one");
 		if (d.DescendantNodes().OfType<ReturnStatementSyntax>().Any()) throw new Unknown(null, "it ends in several places"); var b = Model(d.SyntaxTree).GetOperation(d) as IConstructorBodyOperation; var body = b?.BlockBody ?? b?.ExpressionBody;
-		return $"fn {name}({ps}) -> {rust} {{\nlet mut me = {Blank(t, rust)};\n{S(body)}me\n}}\n";
+		string blank = d.Initializer?.ThisOrBaseKeyword.ValueText == "this" && t.BaseType?.Name != "GenPass" ? b?.Initializer?.DescendantsAndSelf().OfType<IInvocationOperation>().FirstOrDefault() is { TargetMethod: { DeclaringSyntaxReferences.Length: > 0 } c1 } i1 ? Own(c1, null, i1.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => E(a.Value)).ToArray(), i1) : throw new Unknown(b, "it begins with another one") : Blank(t, rust);
+		return $"fn {name}({ps}) -> {rust} {{\nlet mut me = {blank};\n{S(body)}me\n}}\n";
 	}
 
 	/// A variable of one of the mod's own classes: of a class it is asked for by its name, a structure is a value and goes back whole.
 	Place OwnMember(IMemberReferenceOperation r)
 	{
 		if (r.Instance == null || !IsOwn(r.Member.ContainingType) || !(r.Member is IFieldSymbol || r.Member is IPropertySymbol p && Auto(p))) return null; string t = Type(r.Member.ContainingType, r), f = PlaceOf(r.Member); if (missing.Contains(r.Member)) throw new Unknown(r, "a variable that is left out"); bool copy = Copied(Type(r.Type, r));
-		if (!r.Member.ContainingType.IsValueType) return new($"let e_ = {E(r.Instance)};", $"e_.{f}()", v => $"{{ let v_ = {v}; e_.put_{f}(v_); }}");
+		if (!r.Member.ContainingType.IsValueType) return new($"let e_ = {E(r.Instance)};", $"e_.{f}()", v => $"{{ let v_ = {Stays(v, r.Type)}; e_.put_{f}(v_); }}");
 		var on = Reached(r.Instance); return new(on.Pre, $"({on.Get}).{f}{(copy ? "" : ".clone()")}", v => $"{{ let mut p_ = {on.Get}; p_.{f} = {v}; {on.Set("p_")} }}");
 	}
 	/// Something that can be a value only, too.
@@ -242,7 +245,7 @@ partial class Translation
 	/// Null: it is nothing of this kind.
 	string MoreValue(IOperation o)
 	{
-		if (o is IBinaryOperation eq && Null(o) is { } isNull) return isNull; if (LandValue(o) is { } land) return land; if (DrawnValue(o) is { } drawn) return drawn;
+		if (ThingValue(o) is { } thing) return thing; if (o is IBinaryOperation eq && Null(o) is { } isNull) return isNull; if (LandValue(o) is { } land) return land; if (DrawnValue(o) is { } drawn) return drawn;
 		switch (o)
 		{
 			case IBinaryOperation { Type.SpecialType: SpecialType.System_String, OperatorKind: BinaryOperatorKind.Add } b: return "cat(&[" + string.Join(", ", Sum(b).Select(x => $"&({E(Unboxed(x))})")) + "])";
@@ -284,9 +287,10 @@ partial class Translation
 	static (IOperation Of, int Which)? Bank(IOperation o) => o is IFieldReferenceOperation { Field: { Name: "item", ContainingType.Name: "Chest" }, Instance: IFieldReferenceOperation { Field: { Name: "bank" or "bank2" or "bank3" or "bank4", ContainingType.Name: "Player" } } b } ? (b.Instance, b.Field.Name == "bank" ? 0 : b.Field.Name[4] - '1') : null;
 	static string ListName(IFieldSymbol f) => f.ContainingType.Name == "Main" ? "Main." + f.Name : f.ContainingType is { Name: "Conversion", ContainingType: { Name: "Sets", ContainingType.Name: "TileID" } } ? "TileID.Sets.Conversion." + f.Name : f.ContainingType.Name == "Sets" && f.ContainingType.ContainingType?.Name is "TileID" or "WallID" or "ItemID" or "NPCID" or "ProjectileID" or "BuffID" ? f.ContainingType.ContainingType.Name + ".Sets." + f.Name : null;
 	static IEnumerable<IOperation> Sum(IOperation o) => o is IBinaryOperation { Type.SpecialType: SpecialType.System_String, OperatorKind: BinaryOperatorKind.Add, ConstantValue.HasValue: false } b ? Sum(b.LeftOperand).Concat(Sum(b.RightOperand)) : new[] { o };
+	string FormedBy(string v, IOperation f) => Bare(f) is IInterpolatedStringOperation { Parts: { Length: 2 } p } && p[0] is IInterpolatedStringTextOperation { Text.ConstantValue.Value: string how } && (how is "N" or "F") && p[1] is IInterpolationOperation n ? $"{(how == "N" ? "grouped" : "places")}({v} as f64, ({E(n.Expression)}).max(0) as usize)" : null;
 	string Formed(string v, string f, IOperation at)
 	{
-		if (Regex.Match(f ?? "", @"^F(\d*)$") is { Success: true } m) return $"places({v} as f64, {(m.Groups[1].Value == "" ? "2" : m.Groups[1].Value)})"; if (Regex.Match(f ?? "", @"^0(?:\.(0+))?$") is { Success: true } z) return $"places({v} as f64, {z.Groups[1].Length})"; throw new Unknown(at, "a number written so: " + f);
+		if (Regex.Match(f ?? "", @"^#$") is { Success: true }) return $"{{ let v_ = places({v} as f64, 0); if v_.or_empty() == \"0\" {{ Str::of(\"\") }} else {{ v_ }} }}"; if (Regex.Match(f ?? "", @"^F(\d*)$") is { Success: true } m) return $"places({v} as f64, {(m.Groups[1].Value == "" ? "2" : m.Groups[1].Value)})"; if (Regex.Match(f ?? "", @"^0(?:\.(0+))?$") is { Success: true } z) return $"places({v} as f64, {z.Groups[1].Length})"; if (Regex.Match(f ?? "", @"^[nN](\d*)$") is { Success: true } g) return $"grouped({v} as f64, {(g.Groups[1].Value == "" ? "2" : g.Groups[1].Value)})"; if (Regex.Match(f ?? "", @"^(?:D(\d+)|(0{2,}))$") is { Success: true } d) return $"Str::of(&format!(\"{{:0{(d.Groups[1].Success ? d.Groups[1].Value : d.Groups[2].Length.ToString())}}}\", {v}))"; throw new Unknown(at, "a number written so: " + f);
 	}
 	/// Whether the value called `v` fits a pattern.
 	string Fit(IPatternOperation p, string v, ITypeSymbol t)
@@ -309,6 +313,13 @@ partial class Translation
 			try { foreach (var s in with.PropertySubpatterns) b.Append(" && " + Fit(s.Pattern, E(s.Member), s.Member.Type)); } finally { matched = before; }
 			return b.Append(with.DeclaredSymbol is ILocalSymbol to2 ? $" && {{ {Id(to2.Name)} = {v}; true }})" : ")").ToString();
 		}
+		// `Desk { Lit: false } d`, `{ Length: 3 }`: it is there, of that kind, and its values one by one.
+		if (p is IRecursivePatternOperation { DeconstructionSubpatterns.Length: 0, MatchedType: { } kind3 } like && t is { IsReferenceType: true } && (Same1(kind3, t) || Related(kind3, t)))
+		{
+			var b = new System.Text.StringBuilder(Same1(kind3, t) ? $"(!{v}.is_null()" : $"({IsIt(v, kind3)}"); var before = matched; matched = val;
+			try { foreach (var s in like.PropertySubpatterns) b.Append(" && " + Fit(s.Pattern, E(s.Member), s.Member.Type)); } finally { matched = before; }
+			return b.Append(like.DeclaredSymbol is ILocalSymbol to3 ? $" && {{ {Id(to3.Name)} = {val}; true }})" : ")").ToString();
+		}
 		throw new Unknown(p, "this pattern");
 	}
 
@@ -322,6 +333,7 @@ partial class Translation
 		switch (full)
 		{
 			case "Terraria.Main.mouseRight": return $"{Me()}.is(player::MOUSE_RIGHT)"; case "Terraria.Main.mouseRightRelease": return $"{Me()}.is(player::MOUSE_RIGHT_FRESH)"; case "Terraria.Main.mouseLeft": return $"{Me()}.is(player::MOUSE_LEFT)"; case "Terraria.Main.mouseLeftRelease": return $"{Me()}.is(player::MOUSE_LEFT_FRESH)";
+			case "Terraria.Player.tileRangeX": return $"{Me()}.whole(player::LAST_TILE_RANGE_X)"; case "Terraria.Player.tileRangeY": return $"{Me()}.whole(player::LAST_TILE_RANGE_Y)"; case "Terraria.Player.manaSickTime": return "300";
 			case "Terraria.Player.tileTargetX": return $"{Me()}.whole(player::TILE_X)"; case "Terraria.Player.tileTargetY": return $"{Me()}.whole(player::TILE_Y)"; case "Terraria.Main.gameMenu" or "Terraria.Main.gamePaused": return "false"; case "Terraria.Main.GameUpdateCount": return "(of_world(world::TICKS) as u32)"; case "Terraria.WorldGen.crimson": return "(of_world(world::CRIMSON) != 0.0)";
 			case "Terraria.Main.screenPosition": return "V2(of_world(world::SCREEN_X), of_world(world::SCREEN_Y))"; case "Terraria.Main.screenWidth": return "(of_world(world::SCREEN_WIDTH) as i32)"; case "Terraria.Main.screenHeight": return "(of_world(world::SCREEN_HEIGHT) as i32)"; case "Terraria.Main.mouseX": return $"(({Me()}.cursor().0 - of_world(world::SCREEN_X)) as i32)"; case "Terraria.Main.mouseY": return $"(({Me()}.cursor().1 - of_world(world::SCREEN_Y)) as i32)";
 			case "Terraria.Player.HeldItem": return E(r.Instance) + ".held()"; case "Terraria.Player.name": return $"Str::of(&name_of(names::PLAYER, {E(r.Instance)}.0, false))"; case "Terraria.Item.IsAir": return $"is_air({E(r.Instance)})";
@@ -350,6 +362,7 @@ partial class Translation
 		if (o is IArrayElementReferenceOperation { Indices.Length: 2 } g2 && !IsHouse(g2.ArrayReference.Type)) return new($"let l_ = {E(g2.ArrayReference)}; let i_ = {E(g2.Indices[0])} as i32; let j_ = {E(g2.Indices[1])} as i32;", "l_.at(i_, j_)", v => $"{{ let v_ = {v}; l_.put(i_, j_, v_); }}");
 		if (o is IArrayElementReferenceOperation { Indices.Length: 1 } a && a.ArrayReference.Type is IArrayTypeSymbol && !(Bare(a.ArrayReference) is IMemberReferenceOperation { Member: { DeclaringSyntaxReferences.Length: 0 } and not IPropertySymbol { IsIndexer: true } }) && Head(Type(a.ArrayReference.Type, o)) == "List") return new($"let l_ = {E(a.ArrayReference)}; let i_ = {E(a.Indices[0])} as i32;", "l_.at(i_)", v => $"{{ let v_ = {v}; l_.put(i_, v_); }}");
 		if (o is IPropertyReferenceOperation { Property.IsIndexer: true, Arguments: { Length: 1 } x } q && Head(Type(q.Instance.Type, o)) is "List" or "Dict") return new($"let l_ = {E(q.Instance)}; let i_ = {E(x[0].Value)};", "l_.at(i_.clone())", v => $"{{ let v_ = {v}; l_.put(i_.clone(), v_); }}");
+		if (o is IPropertyReferenceOperation { Instance: { } eater, Property: { Name: "ConsumedManaCrystals" or "ConsumedLifeCrystals" or "ConsumedLifeFruit", ContainingType.Name: "Player" } food }) { int w = food.Name == "ConsumedManaCrystals" ? 0 : food.Name == "ConsumedLifeCrystals" ? 1 : 2; return new($"let e_ = {E(eater)};", $"eaten(e_, {w})", v => $"has_eaten(e_, {w}, {v});"); }
 		if (o is IFieldReferenceOperation { Field: { Name: "X" or "Y", ContainingType.Name: "Point16" } } c16) { var p = Reached(c16.Instance); return new(p.Pre, $"(({p.Get}).{(c16.Field.Name == "X" ? 0 : 1)} as i16)", v => throw new Unknown(o, "a change of such a point")); }
 		if (o is IFieldReferenceOperation { Field: { Name: "X" or "Y", ContainingType.Name: "Vector2D" }, Instance: IFieldReferenceOperation { Field.Name: "shimmerPosition" } } sp) return new("", $"(shimmer_place().{(sp.Field.Name == "X" ? 0 : 1)} as f64)", v => throw new Unknown(o, "another place of the shimmer"));
 		if (o is IFieldReferenceOperation { Field: { Name: "X" or "Y", ContainingType.Name: "Point" } } c) { var p = Reached(c.Instance); string i = c.Field.Name == "X" ? "0" : "1"; return new(p.Pre, "(" + p.Get + ")." + i, v => $"{{ let mut p_ = {p.Get}; p_.{i} = {v}; {p.Set("p_")} }}"); }
@@ -371,7 +384,7 @@ partial class Translation
 		// `GetInstance<Config>()`, the player's own part of a mod.
 		if (f is "GetInstance" && c == "ModContent" && MoreType(m.TypeArguments[0], i) == "The") return "The"; if (f is "GetModPlayer" && a.Length == 0 || f is "GetGlobalNPC" or "GetGlobalProjectile" && a.Length == 0) return MoreType(m.TypeArguments[0], i) == "The" ? "The" : Young(m.TypeArguments[0], On());
 		if (f is "TryGetModPlayer" or "TryGetGlobalNPC" or "TryGetGlobalProjectile" && a.Length == 1) return $"{{ {P(a[0]).Set(MoreType(m.TypeArguments[0], i) == "The" ? "The" : Young(m.TypeArguments[0], On()))} true }}"; if (f == "GetPacket" && c == "Mod") return "Packet::new()";
-		if (f == "ToString" && a.Length == 0 && i.Instance != null) return i.Instance.Type.TypeKind == TypeKind.Enum ? throw new Unknown(i, "the name of a choice") : $"cat(&[&({E(Unboxed(i.Instance))})])"; if (f == "ToString" && a.Length == 1 && a[0].Type?.SpecialType == SpecialType.System_String && a[0].ConstantValue.Value is string how) return Formed(On(), how, i);
+		if (f == "ToString" && a.Length == 0 && i.Instance != null) return i.Instance.Type.TypeKind == TypeKind.Enum ? throw new Unknown(i, "the name of a choice") : $"cat(&[&({E(Unboxed(i.Instance))})])"; if (f == "ToString" && a.Length == 1 && a[0].Type?.SpecialType == SpecialType.System_String && a[0].ConstantValue.Value is string how) return Formed(On(), how, i); if (f == "ToString" && a.Length == 1 && m.ContainingType.SpecialType is SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Int32 && FormedBy(On(), a[0]) is { } by1) return by1;
 		if (f == "Equals" && i.Instance != null && a.Length == 1 && SymbolEqualityComparer.Default.Equals(Unboxed(a[0]).Type, i.Instance.Type)) return $"({On()} == {E(Unboxed(a[0]))})";
 		// What tModLoader's own classes answer when a mod says nothing.
 		if (i.Instance?.Syntax is BaseExpressionSyntax && k.StartsWith("Terraria.ModLoader.")) return m.ReturnsVoid ? "()" : Type(m.ReturnType, i) is var back && back == "bool" ? (Regex.IsMatch(f, "^(Can|Pre|Shoot|OnTileCollide|ConsumeItem)") ? "true" : "false") : back.StartsWith("Option<") ? "None" : throw new Unknown(i, k + "." + f + ", which is not known");
@@ -426,7 +439,7 @@ partial class Translation
 				if (a.Length > 1 && f is "Exists" or "Find") return null;
 				switch (f)
 				{
-					case "Add": return $"{on}.add({A(0)})"; case "AddRange": return $"{on}.add_all({A(0)})"; case "Insert": return $"{on}.insert({A(0)}, {A(1)})"; case "Remove": return $"{on}.remove({A(0)})"; case "RemoveAt": return $"{on}.remove_at({A(0)})"; case "RemoveAll": return $"{on}.remove_where({A(0)})"; case "Clear": return on + ".clear()"; case "Contains" when a.Length == 1: return $"{on}.has({A(0)})";
+					case "Add": return $"{on}.add({Stays(A(0), a[0].Type)})"; case "AddRange": return $"{on}.add_all({A(0)})"; case "Insert": return $"{on}.insert({A(0)}, {A(1)})"; case "Remove": return $"{on}.remove({A(0)})"; case "RemoveAt": return $"{on}.remove_at({A(0)})"; case "RemoveAll": return $"{on}.remove_where({A(0)})"; case "Clear": return on + ".clear()"; case "Contains" when a.Length == 1: return $"{on}.has({A(0)})";
 					case "Exists": return $"{on}.any({A(0)})"; case "TrueForAll" or "All": return $"{on}.every({A(0)})"; case "Find": return $"{on}.find({A(0)}, {None()})"; case "FindLast": return $"{on}.find_last({A(0)}, {None()})"; case "FindIndex" when a.Length == 1: return $"{on}.find_index({A(0)})"; case "IndexOf" when a.Length == 1: return $"{on}.index_of({A(0)})"; case "ForEach" when Fun(0): return $"{on}.each({A(0)})"; case "Reverse" when a.Length == 0: return i.Type.SpecialType == SpecialType.System_Void ? on + ".reverse()" : $"{{ let l_ = {on}.copy(); l_.reverse(); l_ }}";
 					case "Sort" when a.Length == 0: return on + ".sort()"; case "ToArray" or "ToList" or "AsEnumerable": return on + ".copy()"; case "Any": return a.Length == 0 ? $"({on}.count() > 0)" : $"{on}.any({A(0)})"; case "Count": return a.Length == 0 ? on + ".count()" : $"{on}.count_of({A(0)})"; case "First": return a.Length == 0 ? on + ".first()" : $"{on}.only({A(0)}).first()"; case "Last": return a.Length == 0 ? on + ".last()" : $"{on}.only({A(0)}).last()";
 					case "ElementAt" when a.Length == 1: return $"{on}.at({A(0)})";
@@ -446,7 +459,7 @@ partial class Translation
 	{
 		var b = new StringBuilder(); void Go(IOperation x)
 		{
-			if (x == null || x is IBlockOperation or IAnonymousFunctionOperation) return; if (x is IDeclarationExpressionOperation { Expression: ILocalReferenceOperation l }) b.Append($"let mut {Id(l.Local.Name)}: {Type(l.Local.Type, x)} = Default::default();\n"); if (x is IDeclarationPatternOperation { DeclaredSymbol: ILocalSymbol p }) b.Append($"let mut {Id(p.Name)}: {Type(p.Type, x)} = Default::default();\n");
+			if (x == null || x is IBlockOperation or IAnonymousFunctionOperation) return; if (x is IDeclarationExpressionOperation { Expression: ILocalReferenceOperation l }) b.Append($"let mut {Id(l.Local.Name)}: {Type(l.Local.Type, x)} = Default::default();\n"); if ((x is IDeclarationPatternOperation { DeclaredSymbol: ILocalSymbol p1 } ? p1 : x is IRecursivePatternOperation { DeclaredSymbol: ILocalSymbol p2 } ? p2 : null) is { } p) b.Append($"let mut {Id(p.Name)}: {Type(p.Type, x)} = Default::default();\n");
 			foreach (var c in x.ChildOperations) if (!(x is IConditionalOperation { Type: null } or ILoopOperation or ISwitchOperation) || c is not (IExpressionStatementOperation or IConditionalOperation { Type: null } or ILoopOperation or IReturnOperation or IBranchOperation or ISwitchCaseOperation or ISwitchOperation)) Go(c);
 		}
 		Go(o); return b.ToString();

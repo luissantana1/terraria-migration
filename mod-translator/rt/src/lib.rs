@@ -18,6 +18,8 @@ mod houses;
 pub use houses::*;
 mod land;
 pub use land::*;
+mod things;
+pub use things::*;
 use std::ops::*;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 

@@ -83,21 +83,42 @@ partial class Translation
 		if (Mod.Files.TryGetValue(own + ".rawimg", out b)) { (w, h, b) = Media.Raw(b, multiplied); if (!File.Exists(made)) Press(made, w, h, b); } else if (Mod.Files.TryGetValue(own + ".png", out b)) { (w, h) = Media.Size(b); File.WriteAllBytes(made, b); } else throw new Unknown(at, "a picture that is not in the mod");
 		Report.Did("pictures"); return shown[path] = $"Pic(\"{name}\", {w}, {h})";
 	}
-	/// Only the letters of the usual size are known.
-	void Letters(IOperation font) { if (!Regex.IsMatch(font.Syntax.ToString(), @"\bMouseText\b")) throw new Unknown(font, "letters of another size"); }
+	static bool Usual(IOperation font) => Regex.IsMatch(font.Syntax.ToString(), @"\bMouseText\b") || Bare(font) is ILocalReferenceOperation { Local: var l } && Regex.IsMatch(l.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax().ToString() ?? "", @"=.*\bMouseText\b");
+	string Measured(IOperation font, string text) => Usual(font) ? $"text_size(&{text})" : $"size_with({E(font)}, &{text})";
 
 	// ---- Values, places and calls
 
-	static readonly HashSet<string> Alone1 = new() { "SpriteBatch", "KeyboardState", "DifficultySliderPower", "ASharedSliderPower", "CreativePowerManager" };
+	static readonly HashSet<string> Alone1 = new() { "SpriteBatch", "KeyboardState", "RasterizerState", "GraphicsDevice", "Viewport", "DifficultySliderPower", "ASharedSliderPower", "CreativePowerManager" };
 	string DrawnType(ITypeSymbol t, IOperation at)
 	{
-		if (Sole(t)) return "Sole"; string space = t.ContainingNamespace?.ToDisplayString() ?? "";
+		if (Sole(t)) return "Sole"; string space = t.ContainingNamespace?.ToDisplayString() ?? ""; if (t.Name is "DynamicSpriteFont" || t is INamedTypeSymbol { Name: "Asset", TypeArguments: { Length: 1 } font } && font[0].Name == "DynamicSpriteFont") return "Font";
 		if (t.Name == "Texture2D" || t is INamedTypeSymbol { Name: "Asset", TypeArguments: { Length: 1 } of } && of[0].Name == "Texture2D") return "Pic"; if (t.Name == "LocalizedText" && space == "Terraria.Localization") return "Str"; if (t.Name == "StringBuilder" && space == "System.Text") return "Build";
 		if (Alone1.Contains(t.Name) && (space.StartsWith("Terraria") || space.StartsWith("Microsoft.Xna"))) return "The";
-		if (t is INamedTypeSymbol { TypeKind: TypeKind.Delegate, IsGenericType: false, DeclaringSyntaxReferences.Length: > 0, DelegateInvokeMethod: { } call } && call.Parameters.All(ByValue)) return $"Call<{Pointer(call, at)}>"; return null;
+		if (t is INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: { } call } nt && (!nt.IsGenericType && nt.DeclaringSyntaxReferences.Length > 0 || nt.Name is "Func" or "Action" or "Predicate" && space == "System") && call.Parameters.All(ByValue)) return $"Call<{Pointer(call, at)}>"; return null;
 	}
-	string Pointer(IMethodSymbol m, IOperation at) => $"fn({string.Join(", ", m.Parameters.Select(p => Type(p.Type, at)))}){(m.ReturnsVoid ? "" : " -> " + Type(m.ReturnType, at))}";
+	string Pointer(IMethodSymbol m, IOperation at) => $"dyn Fn({string.Join(", ", m.Parameters.Select(p => Type(p.Type, at)))}){(m.ReturnsVoid ? "" : " -> " + Type(m.ReturnType, at))}";
 	IOperation asFunction;
+	/// A function that is kept as a value. It has its own of what it asks for: whose it is, and variables nobody changes any more.
+	string AsValue(IOperation f, string type, IOperation at)
+	{
+		if (f is not (IAnonymousFunctionOperation or IMethodReferenceOperation { Method.DeclaringSyntaxReferences.Length: > 0 })) throw new Unknown(at, "a function that is written in its place as a value");
+		var own = (f as IAnonymousFunctionOperation)?.Syntax.Span; var held = new HashSet<string>(); bool its = false; IOperation top = f; while (top.Parent != null) top = top.Parent;
+		foreach (var x in f.DescendantsAndSelf())
+		{
+			if (x is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }) its = true;
+			ISymbol v = x is ILocalReferenceOperation l ? l.Local : x is IParameterReferenceOperation p ? p.Parameter : null; if (v == null || v.Locations[0] is { SourceSpan: var where } && own is { } mine && mine.Contains(where)) continue;
+			if (v is IParameterSymbol { RefKind: not RefKind.None } || top.Descendants().Any(y => IsPut(y, v))) throw new Unknown(at, "a function that is written in its place as a value"); held.Add(Id(v.Name));
+		}
+		bool later0 = later; var as0 = asFunction; asFunction = f; later = true;
+		try { return $"{{ {(its && Me(inside) != null ? "let me = me.clone(); " : "")}{string.Concat(held.Select(h => $"let {h} = {h}.clone(); "))}Call(Some(std::rc::Rc::new(move {E(f)}) as std::rc::Rc<{type[5..^1]}>)) }}"; } finally { asFunction = as0; later = later0; }
+	}
+	/// `list.Any(x => …)`: what is not the mod's own takes a function as it stands.
+	static bool ToLibrary(IOperation d) { while (d.Parent is IConversionOperation) d = d.Parent; return d.Parent is IArgumentOperation { Parameter.OriginalDefinition.Type.TypeKind: TypeKind.Delegate, Parent: IInvocationOperation { TargetMethod: var m } } && (m.ReducedFrom ?? m).DeclaringSyntaxReferences.Length == 0; }
+	static bool IsPut(IOperation y, ISymbol v)
+	{
+		bool It(IOperation o) => Bare(o) is ILocalReferenceOperation l && SymbolEqualityComparer.Default.Equals(l.Local, v) || Bare(o) is IParameterReferenceOperation p && SymbolEqualityComparer.Default.Equals(p.Parameter, v) || Bare(o) is IFieldReferenceOperation { Instance: { Type.IsValueType: true } on } && It(on);
+		return y is IAssignmentOperation a && It(a.Target) || y is IIncrementOrDecrementOperation n && It(n.Target) || y is IArgumentOperation { Parameter.RefKind: RefKind.Ref or RefKind.Out } g && It(g.Value);
+	}
 	/// Within a function that is only kept as a value: it runs after the variable it may ask for has begun.
 	bool later;
 	static bool Journeys(ISymbol m) => m.Name == "_sliderCurrentValueCache";
@@ -106,6 +127,31 @@ partial class Translation
 	{
 		if (a.Length == 1 && a[0].Type is IArrayTypeSymbol) return E(Bare(a[0])); return $"List::<Str>::of(vec![{string.Join(", ", a.Select(x => $"cat(&[&({E(Unboxed(x))})])"))}])";
 	}
+	/// The mod's own letters: the port writes them in vanilla's, as high as those would be.
+	string OwnFonts()
+	{
+		if (statics.ContainsKey("FONTS")) return "FONTS"; Report.Note("drawing", "what the mod writes in letters of its own is written in vanilla's");
+		statics["FONTS"] = $"static FONTS: &[(&str, f32)] = &[{string.Join(", ", Mod.Files.Where(f => f.Key.StartsWith("Fonts/") && f.Key.EndsWith(".xnb")).Select(f => $"({Table.Text(f.Key[..^4])}, {Line(f.Value).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)})"))}];"; return "FONTS";
+	}
+	/// How high a line of a font is; 28, as vanilla's, where the file is packed.
+	static float Line(byte[] b)
+	{
+		try
+		{
+			if (b.Length < 20 || b[0] != 'X' || (b[5] & 0xC0) != 0) return 28; using var r = new BinaryReader(new MemoryStream(b)); r.BaseStream.Position = 10; int kinds = r.Read7BitEncodedInt(); for (int n = 0; n < kinds; n++) { r.ReadString(); r.ReadInt32(); } r.Read7BitEncodedInt(); r.Read7BitEncodedInt(); r.ReadSingle(); int line = r.ReadInt32(); return line is > 4 and < 400 ? line : 28;
+		}
+		catch (Exception) { return 28; }
+	}
+	/// Those that code asks for by a number are the ones something stands at.
+	bool AtTilesPictures(INamedTypeSymbol t) => StandsAt(t) != null;
+	/// Pictures by a name that is only known when it runs: those beside the ones that the family of the class names.
+	string Shelf(IOperation path)
+	{
+		var who = self ?? inside?.ContainingType ?? throw new Unknown(path, "a picture whose name is not known"); var kin = (Family(who) ?? new List<INamedTypeSymbol> { who }).ToList(); string n = "SHELF_" + Snake((Family(who) == null ? who : Oldest(who)).Name).ToUpperInvariant(); if (statics.ContainsKey(n)) return n;
+		var have = Mod.Files.Keys.Where(k => k.EndsWith(".rawimg") || k.EndsWith(".png")).Select(k => k[..k.LastIndexOf('.')]).ToHashSet(); var said = kin.SelectMany(t => t.DeclaringSyntaxReferences).SelectMany(r => r.GetSyntax().DescendantTokens()).Select(t => t.Value as string).Where(s => s != null && s.StartsWith(Mod.Name + "/")).Select(s => s[(Mod.Name.Length + 1)..]).ToHashSet();
+		var all = have.Where(f => said.Any(s => s != "" && !s.EndsWith("/") && f.StartsWith(s) || s.EndsWith("/") && f.StartsWith(s) && !f[s.Length..].Contains('/'))).OrderBy(f => f, StringComparer.Ordinal).ToList(); if (all.Count is 0 or > 600) throw new Unknown(path, "a picture whose name is not known");
+		statics[n] = $"static {n}: &[(&str, Pic)] = &[{string.Join(", ", all.Select(f => $"({Table.Text(Mod.Name + "/" + f)}, {PictureOf(Mod.Name + "/" + f, path)})"))}];"; return n;
+	}
 	/// null: nothing of this kind.
 	string DrawnValue(IOperation o)
 	{
@@ -113,9 +159,13 @@ partial class Translation
 		{
 			case IPropertyReferenceOperation { Property: var p, Instance: { } on } when Free(p) && !OnBase(on): return OfSole(p.GetMethod, on, Array.Empty<string>(), o);
 			case IArrayCreationOperation { Type: IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_Object }, Initializer: { } all }: return Given(all.ElementValues.ToArray(), o);
-			case IDelegateCreationOperation { Type: { } t } d when DrawnType(t, o) is { } fn && fn.StartsWith("Call<") && Bare(d.Target) is not IMethodReferenceOperation { Method: { IsStatic: true, DeclaringSyntaxReferences.Length: > 0 } }: throw new Unknown(o, "a function that is written in its place as a value");
-			case IMethodReferenceOperation { Parent: IDelegateCreationOperation { Type: { } t } } f when f != asFunction && DrawnType(t, o) is { } fn && fn.StartsWith("Call<"): bool later0 = later; asFunction = f; later = true; try { return $"Call(Some(({E(f)}) as {fn[5..^1]}))"; } finally { asFunction = null; later = later0; }
+			case IDelegateCreationOperation { Type: { } t } d when !ToLibrary(d) && DrawnType(t, o) is { } fn0 && fn0.StartsWith("Call<"): return AsValue(Bare(d.Target), fn0, o);
+			case IMemberReferenceOperation or ILocalReferenceOperation or IParameterReferenceOperation when o != asFunction && ToLibrary(o) && DrawnType(o.Type, o) is { } kept && kept.StartsWith("Call<"):
+				{ var as1 = asFunction; asFunction = o; try { string n2 = string.Join(", ", ((INamedTypeSymbol)o.Type).DelegateInvokeMethod.Parameters.Select((_, n) => $"a{n}_")); return $"{{ let f_ = ({E(o)}).it(); move |{n2}| f_({n2}) }}"; } finally { asFunction = as1; } }
+			case IMethodReferenceOperation { Parent: IDelegateCreationOperation { Type: { } t } d1 } f when f != asFunction && !ToLibrary(d1) && DrawnType(t, o) is { } fn && fn.StartsWith("Call<"): return AsValue(f, fn, o);
 			case IIsTypeOperation { ValueOperand: { Type: { } kin } v1 } i1 when Related(kin, Meant(i1.TypeOperand)): return IsIt($"({E(v1)})", (INamedTypeSymbol)Meant(i1.TypeOperand)); case IIsTypeOperation { ValueOperand: { Type: { } from } v } i when Sole(from) && Sole(i.TypeOperand): return IsOne(E(v), i.TypeOperand);
+			case IArrayElementReferenceOperation { Indices.Length: 1, ArrayReference: IFieldReferenceOperation { Field: { ContainingType.Name: "TextureAssets", Name: "Tile" } } } tex2: { var known = things.Where(t => Kind(t) == "ModTile" && !Gone.Contains("tile:" + Names[t])).Where(t => forming.Count == 0 && inside?.ContainingType is { } asks && C.SyntaxTrees.Contains(asks.Locations[0].SourceTree) && AtTilesPictures(t)).Select(t => (N: Number("TILE", Key(t)), P: PicOf(t))).Where(x => !x.P.StartsWith("Pic(\"\"")).ToList(); return $"{{ let k_ = {E(tex2.Indices[0])} as i32; {string.Concat(known.Select(x => $"if k_ == {x.N} {{ {x.P} }} else "))}{{ vanilla_pic(&format!(\"Images/Tiles_{{k_}}\")) }} }}"; }
+			case IArrayElementReferenceOperation { Indices.Length: 1, ArrayReference: IFieldReferenceOperation { Field: { ContainingType.Name: "TextureAssets", Name: "NpcHeadBoss" } } } head: { var of = Bare(head.Indices[0]); if (of is IArrayElementReferenceOperation { ArrayReference: IMemberReferenceOperation { Member.Name: "BossHeadTextures" } } its) { if (Bare(its.Indices[0]) is IInvocationOperation { TargetMethod: { Name: "NPCType", TypeArguments: { Length: 1 } boss } }) return PictureOf(PathOf((INamedTypeSymbol)Meant(boss[0])) + "_Head_Boss", o); throw new Unknown(o, "the head of this boss"); } return $"vanilla_pic(&format!(\"Images/NPC_Head_Boss_{{}}\", {E(of)}))"; }
 			case IArrayElementReferenceOperation { Indices.Length: 1, ArrayReference: IFieldReferenceOperation { Field: { ContainingType.Name: "TextureAssets", Name: "Projectile" or "Npc" or "Item" } f1 } } tex: return $"{Pictures(f1.Name)}.with(|p_| p_.get(&({E(tex.Indices[0])} as i32)).copied().unwrap_or(Pic(\"\", 0, 0)))";
 			case IMemberReferenceOperation r: return DrawnMember(r);
 		}
@@ -123,16 +173,17 @@ partial class Translation
 	}
 	string DrawnMember(IMemberReferenceOperation r)
 	{
+		if (r.Member is { Name: "Width" or "Height" or "GraphicsDevice" or "Viewport" } gm && gm.ContainingType.Name is "Viewport" or "GraphicsDevice" or "SpriteBatch" or "GraphicsResource" && gm.DeclaringSyntaxReferences.Length == 0) return gm.Name switch { "Width" => "screen().0", "Height" => "screen().1", _ => "The" }; if (r.Member is { Name: "ScrollWheelDeltaForUI" or "ScrollWheelDelta", ContainingType.Name: "PlayerInput" }) return "wheel()"; if (r.Member is { Name: "ScrollWheelValue", ContainingType.Name: "MouseState" }) return "wheel_in_all()";
 		var m = r.Member; string of = m.ContainingType.Name, n = m.Name, space = m.ContainingNamespace?.ToDisplayString() ?? ""; if (m.DeclaringSyntaxReferences.Length > 0) return null; string On() => E(r.Instance);
-		if (of == "Main" && n == "screenPosition") return "corner()"; if (Journeys(m)) return "journey_slider()"; if (n == "IsAir" && r.Instance is IFieldReferenceOperation { Field: { Name: "mouseItem", ContainingType.Name: "Main" } }) return $"is_air(Item::of({Me()}, 58))";
+		if (of == "Main" && n == "screenPosition") return "corner()"; if (Journeys(m)) return "journey_slider()"; if (n == "IsAir" && r.Instance is IFieldReferenceOperation { Field: { Name: "mouseItem", ContainingType.Name: "Main" } }) return "is_air(pointer_item())";
 		if (n == "Count" && r.Instance is { } counted && Bare(counted) is IInvocationOperation { TargetMethod: { Name: "Matches", ContainingType.Name: "Regex", IsStatic: true } } find && find.Arguments.Length == 2 && find.Arguments[1].Value.ConstantValue.Value is string what && Regex.Escape(what.Replace("\n", "")) == what.Replace("\n", "")) return $"count_in(&{E(find.Arguments[0].Value)}, {Table.Text(what)})";
-		if (of == "Asset" && n == "Value" && Type(r.Type, r) == "Pic") return On(); if (of == "Asset" && n == "IsLoaded") return "true"; if (of == "Texture2D" && n is "Width" or "Height") return $"({On()}).{(n == "Width" ? 1 : 2)}"; if (of == "LocalizedText") return n switch { "Empty" => "Str::of(\"\")", "Value" => On(), _ => null };
+		if (of == "FontAssets" && n is "MouseText" or "ItemStack" or "DeathText") return $"Font({n switch { "ItemStack" => 0, "MouseText" => 1, _ => 2 }}, 1.0)"; if (n == "LineSpacing" && of == "DynamicSpriteFont") return $"({On()}).line()"; if (of == "Asset" && n == "Value" && Type(r.Type, r) is "Pic" or "Font") return On(); if (of == "Asset" && n == "IsLoaded") return "true"; if (of == "Texture2D" && n == "Bounds") return $"{{ let p_ = {On()}; Rect(0, 0, p_.1, p_.2) }}"; if (of == "Texture2D" && n is "Width" or "Height") return $"({On()}).{(n == "Width" ? 1 : 2)}"; if (of == "LocalizedText") return n switch { "Empty" => "Str::of(\"\")", "Value" => On(), _ => null };
 		if (of == "GameModeData" && n is "IsMasterMode" or "IsExpertMode") return $"(of_world(world::GAME_MODE) == {(n == "IsMasterMode" ? "2.0" : "1.0")})"; if (of == "CreativePowerManager" && n == "Instance") return "The";
 		// As long as the lists of `Register…Set`.
 		if (n == "Count" && of switch { "TileID" => 754, "WallID" => 367, "ItemID" => 6196, "ProjectileID" => 1136, "NPCID" => 697, "BuffID" => 401, _ => 0 } is > 0 and var kinds) return $"({kinds} as {Type(r.Type, r)})"; // What is of vanilla in the port; what is of mods comes after.
 		if (of.EndsWith("Loader") && n.EndsWith("Count") && r.Parent is IArrayCreationOperation) return of == "TileLoader" ? "4096" : "16384"; // Tables of tiles by tiles have to fit in the memory of a mod.
 		if (of == "PlayerInput" && n == "CurrentInputMode") return "0"; if (of != "Main" || space != "Terraria" || !m.IsStatic) return null;
-		return n switch { "spriteBatch" or "keyState" => "The", "ThickMouse" => "false", "mouseLeft" => "held_button(false)", "mouseRight" => "held_button(true)", "screenWidth" => "screen().0", "screenHeight" => "screen().1", "mouseX" => "pointer().0", "mouseY" => "pointer().1", "MouseScreen" => "pointer().v2()", "mouseLeftRelease" => "fresh_button(false)", "mouseRightRelease" => "fresh_button(true)", _ => null };
+		return n switch { "spriteBatch" or "keyState" or "Rasterizer" => "The", "ThickMouse" => "false", "mouseLeft" => "held_button(false)", "mouseRight" => "held_button(true)", "screenWidth" => "screen().0", "screenHeight" => "screen().1", "mouseX" => "pointer().0", "mouseY" => "pointer().1", "MouseScreen" => "pointer().v2()", "mouseLeftRelease" => "fresh_button(false)", "mouseRightRelease" => "fresh_button(true)", _ => null };
 	}
 	Place DrawnPlace(IOperation o)
 	{
@@ -146,6 +197,8 @@ partial class Translation
 		var on = Bare(i.Instance); while (on is IInvocationOperation more && more.Instance != null) on = Bare(more.Instance);
 		return on is IPropertyReferenceOperation { Property.IsIndexer: true, Arguments: { Length: 1 } n } && n[0].Value.ConstantValue is { HasValue: true, Value: "CalamityMod:SupremeShield" };
 	}
+	/// The shader that shows a picture as far around as something has come.
+	static bool Around(IInvocationOperation i) => (i.Instance ?? i.Arguments.FirstOrDefault(x => x.Parameter.Ordinal == 0)?.Value) is { } on && Bare(on) is IPropertyReferenceOperation { Property.IsIndexer: true, Arguments: { Length: 1 } n } && n[0].Value.ConstantValue is { HasValue: true, Value: string s } && s.Contains("CircularBar");
 	string DrawnCall(IInvocationOperation i)
 	{
 		var m = i.TargetMethod.ReducedFrom ?? i.TargetMethod; var given = i.Arguments.Where(x => x.Parameter != null).GroupBy(x => x.Parameter.Name).ToDictionary(x => x.Key, x => x.First().Value); var a = i.Arguments.OrderBy(x => x.Parameter.Ordinal).Select(x => x.Value).ToArray(); string f = m.Name, c = m.ContainingType.Name; string A(int n) => E(a[n]); string On() => E(i.Instance);
@@ -153,6 +206,7 @@ partial class Translation
 		if (f == "GetInstance" && c == "ModContent" && Sole(Meant(m.TypeArguments.Length == 1 ? i.TargetMethod.TypeArguments[0] : m.ContainingType))) return OneOf(i.TargetMethod.TypeArguments[0], i);
 		if (f == "GetValueOrDefault" && i.Instance?.Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) return a.Length == 0 ? $"({On()}).unwrap_or_default()" : $"({On()}).unwrap_or({A(0)})"; if (c == "CalamityUtils" && f == "ExitShaderRegion") return "shield(false)";
 		if (c == "MiscShaderData" && Shield(i)) { string before = Bare(i.Instance) is IInvocationOperation chained ? E(chained) + "; " : ""; if (f is "UseColor" or "UseSecondaryColor" && a.Length == 1) return $"{{ {before}shield_color({(f == "UseColor" ? 0 : 1)}, {A(0)}); }}"; if (f == "Apply") return $"{{ {before}shield(true); }}"; if (f.StartsWith("Use") || f == "SetShaderTexture") return $"{{ {before}}}"; }
+		if ((c == "MiscShaderData" || f == "SetShaderTexture") && Around(i)) return f switch { "UseOpacity" => $"ring_with(0, {A(0)})", "UseSaturation" => $"ring_with(1, {A(0)})", "UseColor" when a.Length == 1 => $"ring_color(0, {A(0)})", "UseSecondaryColor" when a.Length == 1 => $"ring_color(1, {A(0)})", "Apply" => "ring(true)", "SetShaderTexture" => "()", _ => throw new Unknown(i, "this of a shader") };
 		if (m.DeclaringSyntaxReferences.Length > 0) return null;
 		IOperation Of(string name) => given.GetValueOrDefault(name);
 		switch (c + "." + f)
@@ -170,11 +224,11 @@ partial class Translation
 				return $"{{ let c0_ = {A(0)}; {Own(ga, null, new[] { "c0_" }, i)}.unwrap_or(seen_through(c0_, me.whole({(shot ? "projectile" : "npc")}::ALPHA))) }}";
 			}
 			case "Utils.DrawInvBG": return a[1].Type.Name == "Rectangle" ? $"box_at({A(1)}, {Colored(a[2])})" : $"box_at(Rect({A(1)}, {A(2)}, {A(3)}, {A(4)}), {Colored(a[5])})"; case "Main.MouseText": return $"mouse_text(&{A(0)})";
-			case "ChatManager.GetStringSize": Letters(a[0]); return $"(text_size(&{A(1)}) * {A(2)})"; case "DynamicSpriteFont.MeasureString": Letters(i.Instance); return $"text_size(&{A(0)})"; case "DynamicSpriteFontExtensionMethods.MeasureString": Letters(a[0]); return $"text_size(&{A(1)})";
-			case "ChatManager.DrawColorCodedStringWithShadow" when a[2].Type.SpecialType == SpecialType.System_String && Of("baseColor") is { } bc && Of("baseScale") is { } bs: Letters(a[1]); return $"{{ text_at(&{A(2)}, {E(Of("position"))}, {E(bc)}, {E(Of("origin"))}, ({E(bs)}).0); V2(0.0, 0.0) }}";
-			case "Utils.DrawBorderString": return $"{{ let (t_, p_, c_, z_) = ({A(1)}, {A(2)}, {A(3)}, {A(4)}); let s_ = text_size(&t_) * z_; text_at(&t_, p_ - V2(s_.0 * {A(5)}, s_.1 * {A(6)}), c_, V2(0.0, 0.0), z_); s_ }}"; case "Utils.DrawBorderStringFourWay": Letters(a[1]); return $"text_at(&{A(2)}, V2({A(3)}, {A(4)}), {A(5)}, {A(7)}, {A(8)})";
+			case "ChatManager.GetStringSize": return $"({Measured(a[0], A(1))} * {A(2)})"; case "DynamicSpriteFont.MeasureString": return Measured(i.Instance, A(0)); case "DynamicSpriteFontExtensionMethods.MeasureString": return Measured(a[0], A(1));
+			case "ChatManager.DrawColorCodedStringWithShadow" when a[2].Type.SpecialType == SpecialType.System_String && Of("baseColor") is { } bc && Of("baseScale") is { } bs: if (!Usual(a[1])) return $"{{ write_with({E(a[1])}, &{A(2)}, {E(Of("position"))}, {E(bc)}, Rgb(0, 0, 0, 255), 2.0, {E(Of("origin"))}, {E(bs)}); V2(0.0, 0.0) }}"; return $"{{ text_at(&{A(2)}, {E(Of("position"))}, {E(bc)}, {E(Of("origin"))}, ({E(bs)}).0); V2(0.0, 0.0) }}";
+			case "Utils.DrawBorderString": return $"{{ let (t_, p_, c_, z_) = ({A(1)}, {A(2)}, {A(3)}, {A(4)}); let s_ = text_size(&t_) * z_; text_at(&t_, p_ - V2(s_.0 * {A(5)}, s_.1 * {A(6)}), c_, V2(0.0, 0.0), z_); s_ }}"; case "Utils.DrawBorderStringFourWay": return Usual(a[1]) ? $"text_at(&{A(2)}, V2({A(3)}, {A(4)}), {A(5)}, {A(7)}, {A(8)})" : $"{{ let z_ = {A(8)}; write_with({E(a[1])}, &{A(2)}, V2({A(3)}, {A(4)}), {A(5)}, {A(6)}, 2.0, {A(7)}, V2(z_, z_)) }}"; case "DynamicSpriteFontExtensionMethods.DrawString" when Of("scale") is { } sc: return $"{{ let z_ = {E(sc)}; write_with({E(Of("spriteFont") ?? a[1])}, &{E(Of("text"))}, {E(Of("position"))}, {E(Of("color"))}, Rgb(0, 0, 0, 0), 0.0, {(Of("origin") is { } or ? E(or) : "V2(0.0, 0.0)")}, {(sc.Type.Name == "Vector2" ? "z_" : "V2(z_, z_)")}) }}";
 			case "Utils.Size" when Type(a[0].Type, i) == "Pic": return $"({A(0)}).size()"; case "Utils.Frame" when Type(a[0].Type, i) == "Pic" && a.Length == 7: return $"({A(0)}).frame({string.Join(", ", a.Skip(1).Select(E))})"; case "Utils.Hex3": return $"({A(0)}).hex()"; case "Utils.PressingShift": return "(of_world(world::SHIFT) != 0.0)";
-			case "ModContent.Request" when i.TargetMethod.TypeArguments[0].Name == "Texture2D" && PathIn(a[0]) is { } path: return PictureOf(path, i);
+			case "ModContent.Request" when i.TargetMethod.TypeArguments[0].Name == "Texture2D" && PathIn(a[0]) is { } path && !path.EndsWith("/"): return PictureOf(path, i); case "ModContent.Request" when i.TargetMethod.TypeArguments[0].Name == "Texture2D": return $"by_name({Shelf(a[0])}, &{A(0)})"; case "ModContent.Request" or "AssetRepository.Request" when i.TargetMethod.TypeArguments[0].Name == "DynamicSpriteFont": return $"own_font({OwnFonts()}, &{A(0)})";
 			case "Language.GetText" or "Language.GetOrRegister" when a[0].Type.SpecialType == SpecialType.System_String: Texts(); return $"told(TEXTS, &{A(0)}, &[])"; case "LocalizedText.Format" or "LocalizedText.WithFormatArgs": return $"filled(&{On()}, {Given(a, i)})"; case "LocalizedText.ToString": return On();
 			case "Language.GetTextValue" when a.Length == 2 && a[1].Type is IArrayTypeSymbol && Bare(a[1]) is not IArrayCreationOperation: Texts(); return $"filled(&told(TEXTS, &{A(0)}, &[]), {A(1)})"; case "ModKeybind.GetAssignedKeys" or "ModKeybind.GetAssignedKeysOrEmpty": return $"({On()}).assigned()"; case "CreativePowerManager.GetPower": return "The"; case "APerPlayerTogglePower.GetIsUnlocked" or "ICreativePower.GetIsUnlocked" or "ASharedSliderPower.GetIsUnlocked" or "DifficultySliderPower.GetIsUnlocked": return "true";
 			case "StringBuilder.Append" when a.Length == 1: return $"({On()}).add(&({E(Unboxed(a[0]))}))"; case "StringBuilder.AppendLine": return $"({On()}).add(&Str::of(\"\")){(a.Length == 1 ? $".add(&({E(Unboxed(a[0]))}))" : "")}.add(&'\\n')"; case "StringBuilder.ToString" when a.Length == 0: return $"({On()}).text()";
@@ -205,6 +259,7 @@ partial class Translation
 	{
 		if (statics.ContainsKey("TEXTS")) return; string of = "Mods." + Mod.Name + "."; var all = new SortedDictionary<string, string>(StringComparer.Ordinal) { ["Announcement.HasAwoken"] = "{0} has awoken!", ["Announcement.HasBeenDefeated_Single"] = "{0} has been defeated!", ["Announcement.HasBeenDefeated_Plural"] = "{0} have been defeated!" }; string Whole1(string v, int deep = 0) => deep > 3 ? v : Regex.Replace(v, @"\{\$([\w.]+)\}", m => (texts.TryGetValue(m.Groups[1].Value, out string t) || Vanillas().TryGetValue(m.Groups[1].Value, out t)) ? Whole1(t, deep + 1) : m.Value);
 		foreach (var t in texts) if (t.Key.StartsWith(of) && (every || t.Key[of.Length..].Split('.')[0] is not ("Items" or "Tiles" or "Projectiles" or "Buffs" or "Configs" or "Bestiary" or "NPCs" or "Vanilla" or "Keybinds" or "RecipeGroup")) && t.Value.Length < 2000) all[t.Key] = Media.Shown(Whole1(t.Value)); else if (t.Key.StartsWith(of + "NPCs.") && !t.Key.EndsWith(".DisplayName") && t.Value.Length < 2000) all[t.Key] = Media.Shown(Whole1(t.Value));
+		if (every) foreach (var t in ofLibraries) if (t.Value.Length < 2000) all.TryAdd(t.Key, Media.Shown(Whole1(t.Value)));
 		foreach (string key in C.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantTokens()).Where(t => t.Value is string).Select(t => (string)t.Value).Distinct()) if (key.Contains('.') && !all.ContainsKey(key) && Vanillas().TryGetValue(key, out string said)) all[key] = Whole1(said);
 		statics["TEXTS"] = "static TEXTS: &[(&str, &str)] = &[" + string.Join(", ", all.Select(t => $"({Table.Text(t.Key)}, {Table.Text(t.Value)})")) + "];";
 	}

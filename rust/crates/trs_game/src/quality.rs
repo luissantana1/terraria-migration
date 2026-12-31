@@ -213,7 +213,7 @@ fn is_potion(i: &Item) -> bool {
     POTIONS.contains(&i.type_.get()) || i.consumable.get() && (i.heal_life.get() > 0 || i.heal_mana.get() > 0 || i.buff_type.get() > 0 && !i.summon.get())
 }
 #[inline]
-pub fn uses_up(g: &Game, _p: Player, i: Item) -> bool {
+pub fn runs_out(g: &Game, i: Item) -> bool {
     !(on(g).lasting && is_potion(&i))
 }
 fn in_bank(b: &Ref<chest::Object>) -> Vec<Item> {

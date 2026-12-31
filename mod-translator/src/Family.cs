@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis; using Microsoft.CodeAnalysis.CSharp.Syntax; using 
 partial class Translation
 {
 	Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>> families;
-	INamedTypeSymbol Oldest(INamedTypeSymbol t) { if (t.TypeKind == TypeKind.Interface) return t; while (t.BaseType is { DeclaringSyntaxReferences.Length: > 0 } b) t = b; return Faces.GetValueOrDefault(t) ?? t; }
+	INamedTypeSymbol Oldest(INamedTypeSymbol t) { if (t.TypeKind == TypeKind.Interface) return t; if (AtTile(t)) return AtTiles; while (t.BaseType is { DeclaringSyntaxReferences.Length: > 0 } b) t = b; return Faces.GetValueOrDefault(t) ?? t; }
 	Dictionary<INamedTypeSymbol, INamedTypeSymbol> faces;
 	/// An interface of the mod is the oldest of a family where only plain classes of the mod have it, and no other such interface.
 	Dictionary<INamedTypeSymbol, INamedTypeSymbol> Faces
@@ -23,11 +23,11 @@ partial class Translation
 	/// All classes of its family, the same order in every run; null: it stands alone.
 	List<INamedTypeSymbol> Family(ITypeSymbol of)
 	{
-		if (of is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface, DeclaringSyntaxReferences.Length: > 0 } t || Kind(t) != null) return null;
+		if (of is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } t || t.DeclaringSyntaxReferences.Length == 0 && !AtTile(t) || Kind(t) != null) return null;
 		if (families == null)
 		{
 			families = new(SymbolEqualityComparer.Default); void In(INamespaceOrTypeSymbol n) { foreach (var x in n.GetMembers().OfType<INamespaceOrTypeSymbol>()) { if (x is INamedTypeSymbol { TypeKind: TypeKind.Class, IsStatic: false, IsGenericType: false, DeclaringSyntaxReferences.Length: > 0 } c && Kind(c) == null && Oldest(c) is { IsGenericType: false } o) { if (!families.TryGetValue(o, out var l)) families[o] = l = new(); l.Add(c); } In(x); } }
-			In(C.Assembly.GlobalNamespace); foreach (var k in families.Keys.ToList()) if (families[k].Count < 2 && k.TypeKind != TypeKind.Interface) families.Remove(k); else families[k] = families[k].OrderBy(c => c.ToDisplayString(), StringComparer.Ordinal).ToList();
+			In(C.Assembly.GlobalNamespace); foreach (var k in families.Keys.ToList()) if (families[k].Count < 2 && k.TypeKind != TypeKind.Interface && !AtTile(k) && !Several(k)) families.Remove(k); else families[k] = families[k].OrderBy(c => c.ToDisplayString(), StringComparer.Ordinal).ToList();
 		}
 		return families.GetValueOrDefault(Oldest(t));
 	}

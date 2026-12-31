@@ -55,7 +55,7 @@ pub fn player_died(g: &Game, p: Player) {
     g.mods.who(Of::Player, 0).iter().for_each(|m| m.player_died(g, &p));
 }
 
-fn place(p: &Player, i: &Item) -> i32 {
+pub(super) fn place(p: &Player, i: &Item) -> i32 {
     let all = p.inventory.get();
     (0..59).find(|n| all.at(*n).get().same(i)).map_or(-1, |n| n as i32)
 }

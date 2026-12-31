@@ -102,7 +102,7 @@ namespace EmberTest.NPCs
 			switch ((State)(int)NPC.ai[0])
 			{
 				case State.Wait: NPC.velocity.X *= 0.9f; if (timer > 40) { timer = 0; NPC.ai[0] = Main.rand.NextBool(3) ? 2f : 1f; } break;
-				case State.Hop: if (timer == 1) { if (Main.mouseItem.type > 0) NPC.ai[3] = 1f; NPC.velocity = new Vector2(3f * NPC.direction, -6f); } if (timer > 50) { timer = 0; NPC.ai[0] = 0f; } break;
+				case State.Hop: if (timer == 1) { if (Main.guideItem.type > 0) NPC.ai[3] = 1f; NPC.velocity = new Vector2(3f * NPC.direction, -6f); } if (timer > 50) { timer = 0; NPC.ai[0] = 0f; } break;
 				case State.Dash:
 					if (timer == 1) { Vector2 to = player.Center - NPC.Center; to.Normalize(); NPC.velocity = to * 7f; if (Main.netMode != 1) Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, to * 5f, 1, 8, 1f, Main.myPlayer); }
 					if (timer > 45) { timer = 0; NPC.ai[0] = 0f; } break;

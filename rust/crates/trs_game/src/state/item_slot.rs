@@ -846,6 +846,9 @@ pub fn mouse_item_swap<'a>(g: &'a Gen, slot: &mut Ref<item::Object>, mut context
 
 /// `UI.ItemSlot.OverrideLeftClick` (ItemSlot.cs:702).
 pub fn override_left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: i32, mut slot: i32) -> bool {
+    if (item_slot::get_shift_in_use(g) && crate::mods::shift_click(g, inv.clone(), context, slot)) {
+        return true;
+    }
     if (({
         let v_ = &main::get_local_player(g).tile_entity_anchor;
         let mut t_ = v_.get();
