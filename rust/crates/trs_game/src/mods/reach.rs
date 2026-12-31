@@ -159,6 +159,12 @@ pub fn block(g: &Game, kind: i32, first: i32, count: i32, mut put: impl FnMut(&[
     }
     for slot in first..first.saturating_add(count) {
         match kind {
+            // What it is under: the kinds, then their times.
+            _ if kind == what::NPC | 1 << 8 => {
+                let o = an_npc(g, slot)?;
+                let (kinds, times) = (o.buff_type.get(), o.buff_time.get());
+                put(&std::array::from_fn::<f64, 40, _>(|i| if i < 20 { kinds.at(i).get() } else { times.at(i - 20).get() } as f64));
+            }
             what::NPC => {
                 let o = an_npc(g, slot)?;
                 plain!(o, super::npc_kind(g, &o) as f64; direction target life life_max damage defense rotation scale alpha knock_back_resist life_regen;
@@ -189,8 +195,11 @@ pub fn search_npcs(g: &Game, all: bool, to: &mut [u8]) -> Result<(), String> {
     if to.len() < 200 * NPC_VALUES * 8 {
         return Err("no room for the creatures".into());
     }
+    // SAFETY: nothing here writes, so neither the list nor its places change while they are looked at.
+    let npcs = unsafe { g.main.npc.r() };
     for (slot, row) in to.chunks_exact_mut(NPC_VALUES * 8).take(200).enumerate() {
-        let o = an_npc(g, slot as i32)?;
+        let row: &mut [u8; NPC_VALUES * 8] = row.try_into().expect("a row");
+        let o = unsafe { npcs.at(slot).r() };
         let mut put = |n: i32, v: f64| row[n as usize * 8..n as usize * 8 + 8].copy_from_slice(&v.to_le_bytes());
         let here = o.active.get();
         put(ACTIVE, here.out());
@@ -206,7 +215,7 @@ pub fn search_npcs(g: &Game, all: bool, to: &mut [u8]) -> Result<(), String> {
             put(LIFE_MAX, o.life_max.get().out());
             put(FRIENDLY - (LOCAL3 + 1 - AI0), o.friendly.get().out());
             put(BOSS - (LOCAL3 + 1 - AI0), o.boss.get().out());
-            put(CHASED - (LOCAL3 + 1 - AI0), chased(g, &o));
+            put(CHASED - (LOCAL3 + 1 - AI0), chased(g, o));
         }
     }
     Ok(())

@@ -223,7 +223,7 @@ pub fn draw(g: &Game, of: &str, place: i32, id: i32, at: [f32; 2], size: [f32; 2
         return Err("a place that is no number".into());
     }
     let named = |p: String| {
-        let key = if p.contains(':') { p } else { format!("{of}:{p}") };
+        let key = if p.contains(':') { p } else { [of, ":", &p].concat() };
         let names = g.mods.shown.names.get_or_init(|| g.mods.loaded.pictures().map(|p| p.0.clone()).collect());
         if names.contains(&key) { Ok(key) } else { Err(format!("there is no picture {key}")) }
     };

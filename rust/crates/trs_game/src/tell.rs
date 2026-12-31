@@ -404,12 +404,22 @@ const SPECIAL: [bool; 1200] = {
     b
 };
 
-/// Whether a shot may touch an NPC: asked in `Damage_PVE` before everything else about the pair (a rule in NetSource.cs), since most pairs are far
-/// apart. Only what surely ends at `Colliding` without having changed anything is refused.
-pub fn in_reach(g: &Game, shot: Ref<projectile::Object>, npc: Ref<npc::Object>, hit: Rectangle) -> bool {
-    let r = npc::get_rect(g, &npc);
-    // One NPC (414) is hit 8 further out.
-    let near = r.x - 8 < hit.x + hit.width && hit.x < r.x + r.width + 8 && r.y - 8 < hit.y + hit.height && hit.y < r.y + r.height + 8;
+/// The first NPC from `from` on that a shot may touch, or how many there are: `Damage_PVE` goes from one to the next (a rule in NetSource.cs), since most
+/// pairs are far apart. Only what surely ends at `Colliding` without having changed anything is left out; that is asked again after each that was not.
+pub fn next_in_reach(g: &Game, shot: Ref<projectile::Object>, from: i32, hit: Rectangle) -> i32 {
     let (kind, way) = (shot.type_.get() as usize, shot.ai_style.get());
-    near || npc.net_offset.get() != Vector2::zero() || SPECIAL.get(kind) != Some(&false) || matches!(way, 15 | 19 | 137 | 190 | 203) || g.projectile_id_sets.is_a_whip.get().at(kind).get()
+    let all = SPECIAL.get(kind) != Some(&false) || matches!(way, 15 | 19 | 137 | 190 | 203) || g.projectile_id_sets.is_a_whip.get().at(kind).get();
+    let most = g.main.max_np_cs.get();
+    // SAFETY: nothing here writes, so neither the list nor its places change while they are looked at.
+    let npcs = unsafe { g.main.npc.r() };
+    (from..most)
+        .find(|i| {
+            let n = unsafe { npcs.at(*i as usize).r() };
+            // One NPC (414) is hit 8 further out.
+            n.active.get() && (all || meets(npc::get_rect(g, n), hit, 8) || n.net_offset.get() != Vector2::zero())
+        })
+        .unwrap_or(from.max(most))
+}
+fn meets(r: Rectangle, hit: Rectangle, out: i32) -> bool {
+    r.x - out < hit.x + hit.width && hit.x < r.x + r.width + out && r.y - out < hit.y + hit.height && hit.y < r.y + r.height + out
 }
