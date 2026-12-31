@@ -86,7 +86,9 @@ Real 60 Hz clock, screen limited to 60 frames a second, about 190 Calamity enemi
 The one frame over 25 ms in the short runs is the script's own screenshot. In the five minutes the window's memory stood still at 2,646 MB and the game's at 941 MB, and no function of a mod failed.
 Point Shop before and after: 10 pictures by scripted clicks, at most one pixel differs.
 
-**Found, not fixed: the growing number of pictures.** It rose from 1,352 to about 10,660 in some three minutes and stopped there, with 9,065 more names that have no file.
+**Found, and fixed the same day: the growing number of pictures.** It rose from 1,352 to about 10,660 in some three minutes and stopped there, with 9,065 more names that have no file.
 `npcs.rs` (`prepare`, and the draw before the body) takes `ai[1]` of anything whose `type_` is 1, 59, 147, 184 or 537 for the item a slime holds. A mod's creature that is like
-one of these has that `type_` too, and Calamity counts time in `ai[1]`: each value asks for `Images/Item_<ai[1]>`, and that item is drawn inside the creature. By the same reading `ported` leaves such a creature out
-while `ai[1]` is one of `TYPE1_ALPHA_CASES`. Both should ask first whether the creature is a mod's. From the code; not yet seen in a picture.
+one of these has that `type_` too, and Calamity counts time in `ai[1]`: each value asked for `Images/Item_<ai[1]>`. A creature without frames of its own also had that item drawn inside it
+(one with frames is drawn by a branch of its own, without the item), and `ported` left out any creature like a Blue Slime while `ai[1]` was one of `TYPE1_ALPHA_CASES`.
+Now `Row::slime_item` answers for vanilla's slimes only, and the other two places ask too whether the creature is a mod's. The same fight: about 1,750 pictures instead of 4,900, no name without a file.
+Old and new program in turn, twice each: the same smoothness (25 and 32 frames over 20 ms before, 35 and 31 after; the computer was less even than for the table above).

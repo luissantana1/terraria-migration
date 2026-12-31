@@ -139,6 +139,10 @@ impl Row {
     fn own_picture(&self) -> bool {
         self.sheet() != self.type_
     }
+    /// The item a slime holds (`ai[1]`, `DrawNPC_SlimeItem`). A mod's creature that is like a slime holds none: its `ai[1]` is its own (often a clock).
+    fn slime_item(&self) -> Option<i32> {
+        (self.look.is_none() && matches!(self.type_, 1 | 59 | 147 | 184 | 537) && self.ai[1] > 0.0).then(|| self.ai[1] as i32)
+    }
 
     pub fn of(r: &EntitySnap) -> Self {
         Self {
@@ -206,7 +210,7 @@ pub enum Part {
 /// Whether the layer's dispatch covers this row's type and state (see [`Npcs::drawn_by_layer`] for the rest).
 pub fn ported(r: &Row) -> bool {
     // The Moon Lord came later (plan 80, V-2) than the sweep the list is made from.
-    trs_present::npc_draw_moon::covers(r.type_) || is_ported(r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
+    trs_present::npc_draw_moon::covers(r.type_) || is_ported(r.type_) && !(r.look.is_none() && r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
 }
 
 /// Effects of one tick of one NPC, placed where the frame group puts them: `center` is the NPC's centre at the tick, and
@@ -564,10 +568,8 @@ impl Npcs {
         for r in &self.rows {
             // A 594's slave slime (type 1 at `ai[0] == -999`) holds its item for the balloon's draw.
             let slave = r.type_ == 1 && r.ai[0] == -999.0;
-            if !(ported(r) || slave) || !matches!(r.type_, 1 | 59 | 147 | 184 | 537) || r.ai[1] <= 0.0 {
-                continue;
-            }
-            let name = format!("Images/Item_{}", r.ai[1] as i32);
+            let Some(item) = r.slime_item().filter(|_| ported(r) || slave) else { continue };
+            let name = format!("Images/Item_{item}");
             if !self.named.contains_key(&name) {
                 if let Some(id) = content.texture(&name, renderer) {
                     if let Some((w, h)) = size_of(id) {
@@ -916,7 +918,8 @@ impl Npcs {
                 num47: offsets[2],
                 screen: [cam.x, cam.y],
                 ai0: r.ai[0],
-                ai1: r.ai[1],
+                // The color of a slime by the item it holds is not for a mod's (`slime_item`).
+                ai1: if r.look.is_some() && matches!(r.type_, 1 | 147 | 184) { 0.0 } else { r.ai[1] },
                 ai3: r.ai[3],
                 visual_time: time_for_visual_effects,
                 wet: r.wet(),
@@ -1011,8 +1014,8 @@ impl Npcs {
                             let tex1 = sheets.get(&1).map_or((0, 0), |&(_, size)| size);
                             let fh = tex1.1 / frame_count(1).max(1);
                             let fy = slots.get(h.index).filter(|sl| sl.npc_type == 1).map_or(0, |sl| sl.state.frame * fh);
-                            let item = (h.ai[1] > 0.0)
-                                .then(|| h.ai[1] as i32)
+                            let item = h
+                                .slime_item()
                                 .and_then(|item| named.get(&format!("Images/Item_{item}")).map(|&(id, size)| (id, trs_present::npc_draw::item_draw_frame(item, size, self.ticks))));
                             SlaveSlime {
                                 draw: NpcDraw {
@@ -1131,8 +1134,7 @@ impl Npcs {
                         }
                     }
                     // The slime's held item, before the body (Main.cs 23233-23236); the item animation runs on the client's ticks.
-                    if matches!(r.type_, 1 | 59 | 147 | 184 | 537) && r.ai[1] > 0.0 {
-                        let item = r.ai[1] as i32;
+                    if let Some(item) = r.slime_item() {
                         if let Some(&(item_tex, size)) = self.named.get(&format!("Images/Item_{item}")) {
                             let frame = trs_present::npc_draw::item_draw_frame(item, size, self.ticks);
                             trs_present::npc_draw::slime_item_draw(&n, (tw, th), item_tex, frame, r.direction, n.light, 0.0, &mut local);
@@ -1446,6 +1448,17 @@ mod tests {
         assert!(!ported(&Row::of(&r)));
         r.ai[1] = 12.0;
         assert!(ported(&Row::of(&r)));
+    }
+
+    #[test]
+    fn a_mods_creature_like_a_slime_holds_no_item_and_is_always_drawn() {
+        let mut r = row(0, 1);
+        r.ai[1] = 364.0;
+        let vanilla = Row::of(&r);
+        assert_eq!(vanilla.slime_item(), Some(364));
+        let of_mod = Row { look: Some(Look { id: 1, frames: 4, frame_time: 0, glow: false }), ..vanilla };
+        assert!(ported(&of_mod));
+        assert_eq!(of_mod.slime_item(), None);
     }
 
     #[test]
