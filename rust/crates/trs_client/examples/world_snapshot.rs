@@ -42,7 +42,7 @@ fn main() {
     let mut sprites = Vec::new();
     let start = Instant::now();
     let mut effects = Effects::from_env().map(|mut fx| {
-        fx.load_world(&view.world);
+        fx.load_world(&view.world, None);
         fx
     });
     let mut npcs = Npcs::from_env();

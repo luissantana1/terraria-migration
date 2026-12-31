@@ -8,7 +8,7 @@ use super::flames::FlameTile;
 use super::sight::{is_harvestable, tile_light};
 use super::specials::{queue, Way};
 use super::tile_data::tile_draw_data;
-use super::{color_mul, Area, BlackStrips, DrawCmd, DrawEnv, Tex};
+use super::{color_mul, Area, BlackStrips, DrawCmd, DrawEnv, Pieces, Tex};
 use crate::tables::{main, tile_sets};
 use crate::{Tile, World};
 
@@ -206,11 +206,20 @@ fn sliced_block(env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &m
     let l = info.light;
     let own = [l[0] as f32 / 255.0, l[1] as f32 / 255.0, l[2] as f32 / 255.0];
     let (fx, fy) = (info.frame_x + info.add_fr_x, info.frame_y + info.add_fr_y);
-    let piece = |rect: [i32; 4], slice: [f32; 3], o: &mut Out<'_>| {
+    let piece = |slice: [f32; 3]| {
         let mut c = [(slice[0] + own[0]) * 0.5, (slice[1] + own[1]) * 0.5, (slice[2] + own[2]) * 0.5];
         final_light_vec(env, &info.tile, &mut c, info.shine2);
-        let color = piece_color(c);
-        o.draw_tex(Tex::Tile(info.sheet), info, [pos[0] + rect[0] as f32, pos[1] + rect[1] as f32], [rect[0] + fx, rect[1] + fy, rect[2], rect[3]], color);
+        let [r, g, b, _] = piece_color(c);
+        [r, g, b]
+    };
+    let mut push = |pieces: Pieces| {
+        let whole = DrawCmd { pieces: Some(pieces), paint: info.paint, corners: None, size: None, tex: Tex::Tile(info.sheet), src: [fx, fy, 16, 16], pos, color: [255; 4], flip_x: info.flip_x };
+        // The passes of the paints know no blocks.
+        if info.paint.is_some() {
+            whole.each_piece(|c| o.layers[o.layer].push(c));
+        } else {
+            o.layers[o.layer].push(whole);
+        }
     };
     let above = |low: f32, high: f32| {
         let n = low * (1.0 - env.quality) + high * env.quality;
@@ -218,26 +227,12 @@ fn sliced_block(env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &m
     };
     if above(255.0, 30.0) {
         let slices = if info.tile.fullbright_block() { [[1.0; 3]; 9] } else { view.nine_slice(x, y) };
-        const RECTS: [[i32; 4]; 9] = [
-            [0, 0, 4, 4],
-            [4, 0, 8, 4],
-            [12, 0, 4, 4],
-            [0, 4, 4, 8],
-            [4, 4, 8, 8],
-            [12, 4, 4, 8],
-            [0, 12, 4, 4],
-            [4, 12, 8, 4],
-            [12, 12, 4, 4],
-        ];
-        for i in 0..9 {
-            piece(RECTS[i], slices[i], o);
-        }
+        push(Pieces { four: false, colors: slices.map(piece) });
     } else if above(50.0, 2.0) {
         let slices = if info.tile.fullbright_block() { [[1.0; 3]; 4] } else { view.four_slice(x, y) };
-        const RECTS: [[i32; 4]; 4] = [[0, 0, 8, 8], [8, 0, 8, 8], [0, 8, 8, 8], [8, 8, 8, 8]];
-        for i in 0..4 {
-            piece(RECTS[i], slices[i], o);
-        }
+        let mut colors = [[0; 3]; 9];
+        colors.iter_mut().zip(slices).for_each(|(c, s)| *c = piece(s));
+        push(Pieces { four: true, colors });
     } else {
         o.draw(info, pos, [fx, fy, info.width, info.height]);
     }
@@ -297,7 +292,7 @@ impl Out<'_> {
             return;
         }
         let paint = super::paint::cage_top_paint(info.tile.color());
-        self.layers[self.layer].push(DrawCmd { paint, corners: None, size: None, tex: Tex::CageTop(style), src, pos, color: info.color, flip_x: info.flip_x });
+        self.layers[self.layer].push(DrawCmd { pieces: None, paint, corners: None, size: None, tex: Tex::CageTop(style), src, pos, color: info.color, flip_x: info.flip_x });
     }
 
     fn draw_tex(&mut self, tex: Tex, info: &Info, pos: [f32; 2], src: [i32; 4], color: [u8; 4]) {
@@ -306,7 +301,7 @@ impl Out<'_> {
         }
         // The paint is the tile's texture's (`GetTileDrawTexture`): the other textures of a tile (glow masks, the alchemy plant) are unpainted here.
         let paint = if tex == Tex::Tile(info.sheet) { info.paint } else { None };
-        self.layers[self.layer].push(DrawCmd { paint, corners: None, size: None, tex, src, pos, color, flip_x: info.flip_x });
+        self.layers[self.layer].push(DrawCmd { pieces: None, paint, corners: None, size: None, tex, src, pos, color, flip_x: info.flip_x });
     }
 }
 
@@ -696,7 +691,7 @@ fn draw_back_rope(w: &World, x: i32, y: i32, info: &Info, light: [u8; 4], o: &mu
     let rope = *w.tile(x, top);
     let sy = (y + x) % 3 * 18;
     let paint = super::paint::tile_paint(rope.color(), rope.tile_type as i32, 0);
-    o.layers[o.layer].push(DrawCmd {
+    o.layers[o.layer].push(DrawCmd { pieces: None,
         paint,
         corners: None,
         size: None,
@@ -781,7 +776,7 @@ fn draw_minecart_track(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, po
     draw_back_rope(w, x, y, info, info.color, o);
     let mut put = |paint: Option<super::paint::PaintPass>, at: [f32; 2], s: [i32; 4]| {
         if s[2] > 0 && s[3] > 0 {
-            o.layers[o.layer].push(DrawCmd { paint, corners: None, size: None, tex: Tex::Tile(314), src: s, pos: at, color: info.color, flip_x: info.flip_x });
+            o.layers[o.layer].push(DrawCmd { pieces: None, paint, corners: None, size: None, tex: Tex::Tile(314), src: s, pos: at, color: info.color, flip_x: info.flip_x });
         }
     };
     if fy != -1 {

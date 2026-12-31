@@ -210,10 +210,10 @@ impl WaterfallDraw<'_> {
             let time = self.env.anim.time_for_visual_effects;
             let base = crate::draw::liquid::shimmer_vertex_colors(opacity, x, y, time);
             let sparkle = crate::draw::liquid::shimmer_sparkle_colors(opacity, x, y, true, time);
-            self.cmds.push(DrawCmd { tex, src, pos, color: base[0], flip_x, corners: Some(base), size: None, paint: None });
-            self.cmds.push(DrawCmd { tex, src: [src[0], src[1] + 42, src[2], src[3]], pos, color: sparkle[0], flip_x, corners: Some(sparkle), size: None, paint: None });
+            self.cmds.push(DrawCmd { pieces: None, tex, src, pos, color: base[0], flip_x, corners: Some(base), size: None, paint: None });
+            self.cmds.push(DrawCmd { pieces: None, tex, src: [src[0], src[1] + 42, src[2], src[3]], pos, color: sparkle[0], flip_x, corners: Some(sparkle), size: None, paint: None });
         } else {
-            self.cmds.push(DrawCmd { tex, src, pos, color, flip_x, corners: None, size: None, paint: None });
+            self.cmds.push(DrawCmd { pieces: None, tex, src, pos, color, flip_x, corners: None, size: None, paint: None });
         }
     }
 }
@@ -708,7 +708,7 @@ impl AmbientScan {
                 }
                 let at = pos.map(|v| v as f32);
                 let mut one = |(sheet, frame): (u16, i32), color: [u8; 4]| {
-                    d.cmds.push(DrawCmd { tex: Tex::Waterfall(sheet), src: [frame * 18, 0, 16, height], pos: at, color, flip_x: false, corners: None, size: None, paint: None });
+                    d.cmds.push(DrawCmd { pieces: None, tex: Tex::Waterfall(sheet), src: [frame * 18, 0, 16, height], pos: at, color, flip_x: false, corners: None, size: None, paint: None });
                 };
                 if let Some(back) = back {
                     one(back, color_mul(color, weak));

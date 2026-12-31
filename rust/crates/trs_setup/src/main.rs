@@ -94,6 +94,17 @@ fn host_command(host: &Path, world: &Path, saves: &Path) -> Result<String, Strin
     Ok(format!("{} -world {} -savedirectory {}", quoted(host)?, quoted(world)?, quoted(saves)?))
 }
 
+/// The C library's memory in large pages, read by it as a program starts, so the client's game has it too: with large mods about 120 MB less in each of the
+/// two, and a tick is a little faster (plan 90, 6). What the player set stays; other systems do not look at it.
+fn large_pages(set: Option<String>) -> String {
+    const LARGE: &str = "glibc.malloc.hugetlb=1";
+    match set.filter(|s| !s.is_empty()) {
+        None => LARGE.into(),
+        Some(s) if s.contains("glibc.malloc.hugetlb") => s,
+        Some(s) => format!("{s}:{LARGE}"),
+    }
+}
+
 /// `program`: the folder the player knows, for the client to find the mod translator from.
 fn play(data: &Path, programs: &Path, program: &Path) -> Result<(), String> {
     let saves = prepare::saves(data);
@@ -112,6 +123,7 @@ fn play(data: &Path, programs: &Path, program: &Path) -> Result<(), String> {
         .envs([("TRS_MENU", "1"), ("TRS_INPUT", "1"), ("TRS_AUDIO", "1"), ("TRS_WINDOW_MODE", "config")])
         .env("TRS_LAUNCHER", program)
         .env_remove("TRS_CONTENT")
+        .env("GLIBC_TUNABLES", large_pages(std::env::var("GLIBC_TUNABLES").ok()))
         .stdout(Stdio::from(file))
         .stderr(Stdio::from(second))
         .status()
@@ -128,6 +140,13 @@ fn play(data: &Path, programs: &Path, program: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_pages_beside_what_is_set() {
+        assert_eq!(large_pages(None), "glibc.malloc.hugetlb=1");
+        assert_eq!(large_pages(Some("glibc.malloc.tcache_count=3".into())), "glibc.malloc.tcache_count=3:glibc.malloc.hugetlb=1");
+        assert_eq!(large_pages(Some("glibc.malloc.hugetlb=0".into())), "glibc.malloc.hugetlb=0");
+    }
 
     #[test]
     fn folders_with_spaces_are_quoted() {

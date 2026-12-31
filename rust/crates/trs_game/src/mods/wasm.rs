@@ -397,11 +397,7 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         // `with`: the place, the part of the picture, the turn, the origin and the scale.
         draw_sprite |c, place: i32, at: i32, len: i32, with: i32, color: i32, flip: i32| {
             let picture = text(&mut c, at, len)?;
-            let b = bytes(&mut c, with, 44)?;
-            let v: Vec<f32> = b.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
-            if v.iter().any(|v| !v.is_finite()) {
-                return Err(wasmtime::Error::msg("a place that is no number"));
-            }
+            let v = parts::<11>(&mut c, with)?;
             let what = DrawnWhat::Sprite { picture, part: [v[2] as i32, v[3] as i32, v[4] as i32, v[5] as i32], turn: v[6], origin: [v[7], v[8]], flip: flip as u8 & 7 };
             super::show::draw(c.data().game()?, &c.data().of, place, 0, [v[0], v[1]], [v[9], v[10]], color, what).map_err(no)
         };

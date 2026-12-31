@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
-use trs_worldgen::tile::TileRef;
+use trs_worldgen::tile::{Tile, TileRef};
 
 /// Why the host ends: its exit code and the reason.
 pub struct End(pub i32, pub String);
@@ -75,6 +75,37 @@ fn tile(t: TileRef<'_>) -> [u8; 16] {
     b[12..14].copy_from_slice(&d.frame_y.to_le_bytes());
     b[14] = 1;
     b
+}
+
+/// A number for the tiles of a chunk, another one as soon as one of them changes: four sums side by side, 32 bytes at a time.
+struct Marks([u64; 4]);
+impl Default for Marks {
+    fn default() -> Self {
+        Marks([0xcbf29ce484222325, 0x9e3779b97f4a7c15, 0xc2b2ae3d27d4eb4f, 0x165667b19e3779f9])
+    }
+}
+impl Marks {
+    fn add(&mut self, all: &[Tile]) {
+        // SAFETY: a tile is 14 bytes of plain numbers without gaps (`repr(C)`), and nothing writes the grid while this runs: it is not `Sync`.
+        let b = unsafe { std::slice::from_raw_parts(all.as_ptr() as *const u8, std::mem::size_of_val(all)) };
+        let step = |h: &mut u64, v: &[u8]| {
+            *h = (*h ^ u64::from_le_bytes(v.try_into().unwrap())).wrapping_mul(0x9e3779b185ebca87);
+            *h ^= *h >> 32;
+        };
+        let mut parts = b.chunks_exact(32);
+        for p in &mut parts {
+            (0..4).for_each(|k| step(&mut self.0[k], &p[k * 8..k * 8 + 8]));
+        }
+        let rest = parts.remainder();
+        if !rest.is_empty() {
+            let mut last = [0; 32];
+            last[..rest.len()].copy_from_slice(rest);
+            (0..4).for_each(|k| step(&mut self.0[k], &last[k * 8..k * 8 + 8]));
+        }
+    }
+    fn end(&self) -> u64 {
+        self.0.iter().fold(0, |h, v| (h ^ v).wrapping_mul(0x100000001b3).rotate_left(29))
+    }
 }
 
 impl Link {
@@ -154,53 +185,85 @@ impl Link {
         Err(End(PROTOCOL, format!("more than {FRAMES} requests before the input")))
     }
 
-    /// Kind 1: the rectangle. Kind 0x91: those of its chunks that changed since the client got them.
     fn tiles(&mut self, g: &Game, ask: &[u8]) -> Result<(), End> {
-        let [x, y, w, h] = [4, 8, 12, 16].map(|at| i32_at(ask, at));
-        let delta = ask[0] == 0x91;
-        let aligned = x >= 0 && y >= 0 && x % CHUNK == 0 && y % CHUNK == 0;
-        if !(1..=SIDE).contains(&w) || !(1..=SIDE).contains(&h) || w * h > TILES || delta && !aligned {
-            return Err(End(PROTOCOL, format!("a request for the tiles {x},{y} {w}x{h}")));
-        }
-        let (width, height) = (g.grid.width(), g.grid.height());
-        let mut b = vec![0; 4];
-        b.extend([if delta { 0x91 } else { 0x81 }, 0, 0, 0]);
-        [x, y, w, h, width, height].map(|v| b.extend(v.to_le_bytes()));
-        if delta {
-            let mut n = 0u32;
-            for cx in x / CHUNK..((x + w + CHUNK - 1) / CHUNK).min((width + CHUNK - 1) / CHUNK) {
-                for cy in y / CHUNK..((y + h + CHUNK - 1) / CHUNK).min((height + CHUNK - 1) / CHUNK) {
-                    let start = b.len();
+        let b = tiles(&mut self.sent, g, ask)?;
+        self.send(&b)
+    }
+}
+
+/// Kind 1: the rectangle. Kind 0x91: those of its chunks that changed since the client got them (`sent`).
+pub fn tiles(sent: &mut HashMap<(i32, i32), u64>, g: &Game, ask: &[u8]) -> Result<Vec<u8>, End> {
+    let [x, y, w, h] = [4, 8, 12, 16].map(|at| i32_at(ask, at));
+    let delta = ask[0] == 0x91;
+    let aligned = x >= 0 && y >= 0 && x % CHUNK == 0 && y % CHUNK == 0;
+    if !(1..=SIDE).contains(&w) || !(1..=SIDE).contains(&h) || w * h > TILES || delta && !aligned {
+        return Err(End(PROTOCOL, format!("a request for the tiles {x},{y} {w}x{h}")));
+    }
+    let (width, height) = (g.grid.width(), g.grid.height());
+    let mut b = vec![0; 4];
+    b.extend([if delta { 0x91 } else { 0x81 }, 0, 0, 0]);
+    [x, y, w, h, width, height].map(|v| b.extend(v.to_le_bytes()));
+    if delta {
+        let mut n = 0u32;
+        for cx in x / CHUNK..((x + w + CHUNK - 1) / CHUNK).min((width + CHUNK - 1) / CHUNK) {
+            for cy in y / CHUNK..((y + h + CHUNK - 1) / CHUNK).min((height + CHUNK - 1) / CHUNK) {
+                let (rows, columns) = (cy * CHUNK..((cy + 1) * CHUNK).min(height), cx * CHUNK..((cx + 1) * CHUNK).min(width));
+                // The tiles as they lie in memory: they are written out only when something changed.
+                let mut hash = Marks::default();
+                for tx in columns.clone() {
+                    hash.add(&g.grid.column(tx)[rows.start as usize..rows.end as usize]);
+                }
+                let hash = hash.end();
+                if sent.insert((cx, cy), hash) != Some(hash) {
+                    n += 1;
                     b.extend(cx.to_le_bytes());
                     b.extend(cy.to_le_bytes());
-                    let mut hash = 14695981039346656037u64;
-                    for tx in cx * CHUNK..((cx + 1) * CHUNK).min(width) {
-                        for ty in cy * CHUNK..((cy + 1) * CHUNK).min(height) {
-                            let t = tile(g.grid.at(tx, ty));
-                            let v = u128::from_le_bytes(t);
-                            hash = (hash ^ v as u64).wrapping_mul(1099511628211);
-                            hash = (hash ^ (v >> 64) as u64).wrapping_mul(1099511628211);
-                            b.extend(t);
+                    for tx in columns {
+                        for ty in rows.clone() {
+                            b.extend(tile(g.grid.at(tx, ty)));
                         }
                     }
-                    if self.sent.insert((cx, cy), hash) == Some(hash) {
-                        b.truncate(start);
-                    } else {
-                        n += 1;
-                    }
-                }
-            }
-            b[5..8].copy_from_slice(&n.to_le_bytes()[..3]);
-        } else {
-            for tx in x..x + w {
-                for ty in y..y + h {
-                    let inside = tx >= 0 && ty >= 0 && tx < width && ty < height;
-                    b.extend(if inside { tile(g.grid.at(tx, ty)) } else { [0; 16] });
                 }
             }
         }
-        let n = b.len() as u32 - 4;
-        b[..4].copy_from_slice(&n.to_le_bytes());
-        self.send(&b)
+        b[5..8].copy_from_slice(&n.to_le_bytes()[..3]);
+    } else {
+        for tx in x..x + w {
+            for ty in y..y + h {
+                let inside = tx >= 0 && ty >= 0 && tx < width && ty < height;
+                b.extend(if inside { tile(g.grid.at(tx, ty)) } else { [0; 16] });
+            }
+        }
+    }
+    let n = b.len() as u32 - 4;
+    b[..4].copy_from_slice(&n.to_le_bytes());
+    Ok(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_part_of_every_tile_counts() {
+        let of = |all: &[Tile]| {
+            let mut m = Marks::default();
+            m.add(all);
+            m.end()
+        };
+        let all: Vec<Tile> = (0..32).map(|_| Tile::default()).collect();
+        let mut seen = std::collections::HashSet::from([of(&all)]);
+        for t in &all {
+            t.type_.set(1);
+            assert!(seen.insert(of(&all)));
+            t.type_.set(0);
+            t.frame_y.set(18);
+            assert!(seen.insert(of(&all)));
+            t.frame_y.set(0);
+            t.b_tile_header3.set(1);
+            assert!(seen.insert(of(&all)));
+            t.b_tile_header3.set(0);
+        }
+        assert!(!seen.insert(of(&all)));
     }
 }

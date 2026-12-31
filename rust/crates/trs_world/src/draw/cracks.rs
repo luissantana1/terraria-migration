@@ -76,7 +76,7 @@ pub fn draw_cracks(w: &World, env: &DrawEnv, entries: &[CrackIn], wall: bool, ou
     for e in entries {
         let Some(src) = crack_src(w, env, e, wall) else { continue };
         let (x, y) = (e.x, e.y);
-        out.push(DrawCmd { paint: None, tex: Tex::TileCrack, src, pos: [x as f32 * 16.0, y as f32 * 16.0], color: env.light(x, y), flip_x: false, corners: None, size: None });
+        out.push(DrawCmd { pieces: None, paint: None, tex: Tex::TileCrack, src, pos: [x as f32 * 16.0, y as f32 * 16.0], color: env.light(x, y), flip_x: false, corners: None, size: None });
     }
 }
 
@@ -94,7 +94,7 @@ pub fn draw_fresh(w: &World, env: &DrawEnv, hits: &[(bool, CrackIn, u32)], out: 
         }
         let colour = super::color_mul(env.light(e.x, e.y), 0.8);
         let pos = [e.x as f32 * 16.0 + 8.0 - 8.0 * scale, e.y as f32 * 16.0 + 8.0 - 8.0 * scale];
-        let one = |tex, src: [i32; 4], color, paint| DrawCmd { paint, tex, src, pos, color, flip_x: false, corners: None, size: Some([src[2] as f32 * scale, src[3] as f32 * scale]) };
+        let one = |tex, src: [i32; 4], color, paint| DrawCmd { pieces: None, paint, tex, src, pos, color, flip_x: false, corners: None, size: Some([src[2] as f32 * scale, src[3] as f32 * scale]) };
         out.push(one(Tex::Tile(w.look(e.x, e.y).0), [t.frame_x as i32, t.frame_y as i32, 16, 16], colour, super::paint::tile_paint(t.color(), t.tile_type as i32, 0)));
         let [r, g, b, _] = colour;
         out.push(one(Tex::TileCrack, [crack[0] + 2, crack[1] + 2, 12, 12], [r, g, b, 180], None));

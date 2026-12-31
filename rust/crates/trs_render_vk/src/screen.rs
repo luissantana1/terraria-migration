@@ -372,7 +372,7 @@ impl ScreenGpu {
 
     /// Records the full-screen passes (the capture is complete and in SHADER_READ_ONLY_OPTIMAL). Pass k reads `images[k % 2]`
     /// and writes `images[(k + 1) % 2]`, the last writing `real` (left in COLOR_ATTACHMENT_OPTIMAL for the caller's final barrier).
-    pub(crate) fn record(&self, ctx: &Context, cmd: vk::CommandBuffer, prepared: &[PreparedScreen], real: (vk::Image, vk::ImageView), extent: vk::Extent2D, clear: [f32; 4]) {
+    pub(crate) fn record(&self, ctx: &Context, cmd: vk::CommandBuffer, prepared: &[PreparedScreen], real: (vk::Image, vk::ImageView), extent: vk::Extent2D, clear: [f32; 4], clock: &dyn Fn(&'static str)) {
         let dev = &ctx.device;
         let area = vk::Rect2D { offset: vk::Offset2D { x: 0, y: 0 }, extent };
         let viewport = vk::Viewport { x: 0.0, y: 0.0, width: extent.width as f32, height: extent.height as f32, min_depth: 0.0, max_depth: 1.0 };
@@ -414,6 +414,7 @@ impl ScreenGpu {
                 dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, self.layout, 0, &[p.set], &[p.offset]);
                 dev.cmd_draw(cmd, 3, 1, 0, 0);
                 ctx.end_rendering(cmd);
+                clock(trs_render::shaders::SCREEN_PASSES.get(p.slot).map_or("a mod's own filter", |n| n.0));
                 if !last {
                     let to_read = vk::ImageMemoryBarrier::default()
                         .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)

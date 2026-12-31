@@ -435,7 +435,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     let mut effects = match &world {
         Some(v) => Effects::from_env().map(|mut fx| {
-            fx.load_world(&v.world);
+            fx.load_world(&v.world, tile_feed.as_ref());
             fx
         }),
         None => None,
@@ -795,6 +795,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let (mut csv_last, mut csv_tick_wait, mut csv_prev_tick): (Option<Instant>, f64, Option<u32>) = (None, 0.0, None);
     let mut stages = trs_client::stages::Stages::from_env();
     let mut frame_began = Instant::now();
+    let mut spare = trs_client::spare_memory::Spare::default();
     'main: loop {
         stages.frame();
         if frame_began.elapsed() > Duration::from_millis(30) {
@@ -1419,7 +1420,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
                         for block in s.events().iter().filter_map(|e| e.tiles.as_ref()) {
                             f.apply(&mut v.world, block)?;
-                            v.frame_regions(&f.take_frame_regions());
+                            let regions = f.take_frame_regions();
+                            v.frame_regions(&regions);
+                            // What dust and gore fall on, and what hides the sight.
+                            trs_client::native_world::update_collision_grid(&v.world, &regions);
                         }
                         // Plan 72, 10a.4 side block: the world header and scene flags of this tick (every tick, as the file's).
                         if let Some(side) = s.side() {
@@ -1764,6 +1768,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             ui_bridge.forget(&key);
         }
         content.pump(&mut renderer);
+        {
+            let s = renderer.stats();
+            spare.frame(s.uploaded_bytes, s.textures == s.textures_ready);
+        }
         stages.lap("world inputs");
         let (dw, dh) = view_size(&platform, &renderer);
         if (dw, dh) != last_view_logged {
@@ -2026,6 +2034,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }));
             v.wobble.see(&wobbling, frame_ticks);
             stages.lap("background draw");
+            stages.drawn("sky and background", sprites.len());
             // What vanilla draws among the walls and tiles (`DoDraw_WallsTilesNPCs`): each part goes to its place in the view's list.
             let looks = sim.as_ref().and_then(|s| s.looks());
             let steps = if linked { frame_ticks.min(8) } else { 1 };
@@ -2079,6 +2088,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             furniture.prepare(&mut content, &mut renderer);
             mod_show.world(terraria_rs::item::modded::place::BEHIND, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
+            // The sky is drawn only where the ground leaves it free. (Turned over, the view's box is another one: only all or nothing then.)
+            if let Some(b) = &bg {
+                let (which, black) = b.hideable.clone();
+                let seen = v.sky_seen((dw, dh), &content, black);
+                let none = seen[2] <= 0.0 || seen[3] <= 0.0;
+                if none || local_grav_dir == 1.0 {
+                    trs_client::sky_box::cut(&mut sprites[which], seen);
+                }
+                if none {
+                    bg_misc.clear();
+                }
+            }
             for (mut all, at) in slot_misc.into_iter().zip(v.parts_at) {
                 all.iter_mut().for_each(|m| m.shift(at));
                 npc_misc.append(&mut all);
@@ -2102,6 +2123,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 proj_misc.extend(p.take_misc());
             }
             stages.lap("tiles draw"); stages.world();
+            stages.drawn("walls and tiles", sprites.len());
             furniture.draw_leashed(v, (dw, dh), entity_alpha, &mut sprites);
             if let Some(n) = &mut npcs {
                 n.without.clone_from(&mod_show.without[0]);
@@ -2121,6 +2143,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             // Plan 72, 10a.9 leftovers round 4, item 2: the map heads' render targets the last map draw asked for (the CPU target
             // path, `trs_render::target`), made before this frame's map draw.
             stages.lap("npcs draw");
+            stages.drawn("npcs", sprites.len());
             if let (Some(mc), Some(snap)) = (map_client.as_mut(), snap_now) {
                 if !mc.heads_attached {
                     mc.heads.attach(content.asset_root());
@@ -2153,6 +2176,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the projectiles (Main.DoDraw: DrawNPCs, DrawProjectiles, DrawPlayers_AfterProjectiles; 10a.visual round 2: the players were drawn before the projectiles, so a held shortsword covered the front arm).
             stages.lap("projectiles draw");
+            stages.drawn("projectiles", sprites.len());
             if let (Some(snap), Some(l)) = (snap_now, looks) {
                 player_fx.prepare(l, &mut content, &renderer, &|id| renderer.texture_size(id));
                 let (dust, lights) = player_fx.gates(snap, l, v, (dw, dh), steps, &mut sprites);
@@ -2189,6 +2213,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             // The front liquid (and the wires after it) after the players, NPCs, projectiles, gore and dust: Main.DoDraw draws
             // DrawRain, DrawGore, DrawDust, then DrawWaters (63661-63668), so dust under the surface is covered as in vanilla.
             stages.lap("players draw");
+            stages.drawn("players", sprites.len());
             let front_liquid = v.take_front_liquid();
             let mut front_liquid = Some(front_liquid);
             if let Some(n) = &mut npcs {
@@ -2260,6 +2285,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 sprites.push(Sprite::solid(0.0, 0.0, dw as f32, dh as f32, [0.0, 0.0, 0.0, black_fade_in.min(255) as f32 / 255.0]));
             }
             stages.lap("front and dust draw");
+            stages.drawn("water, rain, dust", sprites.len());
             let dt = t0.elapsed();
             world_cpu += dt;
             world_cpu_max = world_cpu_max.max(dt);
@@ -2297,6 +2323,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         npc_misc.extend(mod_show.take_shields());
         // The HUD follows the world's sprites; the flip covers only the world (vanilla draws its UI without the game view matrix).
         let world_sprites = sprites.len();
+        stages.drawn("boxes and mods' own", world_sprites);
         // Plan 72, 10a.11 follow-up 0: the loading contact sheet and its counter are a debug tool (`TRS_DEBUG_SHEETS=1`), not part of the frame.
         if trs_client::switches::debug_sheets_on(env("TRS_DEBUG_SHEETS").as_deref()) {
             content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
@@ -2978,7 +3005,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Ok((mut s, v, feed)) => {
                         s.say_again();
                         effects = Effects::from_env().map(|mut fx| {
-                            fx.load_world(&v.world);
+                            fx.load_world(&v.world, Some(&feed));
                             fx
                         });
                         let mut mc = trs_client::map_client::MapClient::new(v.world.width, v.world.height);
@@ -5219,6 +5246,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         renderer.set_view_flip_upto(world_sprites);
         let csv_r0 = Instant::now();
         stages.lap("ui");
+        stages.drawn("interface", sprites.len());
+        stages.covers(&sprites, (dw as f32, dh as f32));
+        renderer.set_marks(&stages.marks);
         let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &screen_draws })?;
         stages.lap("render");
         if let (Some(probe), Some(link)) = (pace_probe.as_mut(), sim.as_mut()) {
@@ -5368,6 +5398,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         println!("[STAGE] tiles draw: lists {:.3} ms, sprites {:.3} ms on average; {} frames unlike a single thread's", t.lists as f64 / t.frames as f64 / 1e3, t.sprites as f64 / t.frames as f64 / 1e3, t.wrong);
     }
     trs_client::stages::line("graphics card", renderer.card_ms());
+    for (what, all) in renderer.card_parts() {
+        trs_client::stages::line(&format!("  card: {what}"), all);
+    }
     if world_frames > 0 {
         eprintln!(
             "[client] world draw (framing + draw selection + sprites, CPU): mean {:.2} ms, worst {:.2} ms over {} frames, {} sprites last frame",

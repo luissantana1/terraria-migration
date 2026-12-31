@@ -251,7 +251,8 @@ impl UiBridge {
                 }
                 pages.push((tex.id, [page.width, page.height]));
             }
-            entries.push(FontEntry { font: font.clone(), pages });
+            // Without the pictures of the letters: `pages` names them, the text code measures by the glyphs.
+            entries.push(FontEntry { font: trs_assets::font::Font { pages: Vec::new(), glyphs: font.glyphs.clone(), ..*font }, pages });
         }
         let glyph = self.assets.find(GLYPH_KEY).unwrap_or(Tex { id: MISSING_TEXTURE, size: [0, 0] });
         // The English culture: the text does not break between most glyphs (`Language.ActiveCulture`, the 8b5 rule).

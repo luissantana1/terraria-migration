@@ -41,6 +41,8 @@ pub struct Content {
     misc_images: HashMap<String, Option<(MiscImageId, (i32, i32))>>,
     /// How solid the backgrounds and clouds are, a texel in four each way: what hides the sun ([`Content::solidity`]).
     solid: HashMap<TextureId, (usize, Vec<u8>)>,
+    /// Where the sheets of tiles and walls hide the sky ([`crate::sky_box`]).
+    pub hiding: HashMap<TextureId, crate::sky_box::Solid>,
 }
 
 impl Content {
@@ -70,7 +72,7 @@ impl Content {
             load_finished: None,
             glyphs: Vec::new(),
             dye_images: HashMap::new(),
-            misc_images: HashMap::new(), solid: HashMap::new(),
+            misc_images: HashMap::new(), solid: HashMap::new(), hiding: HashMap::new(),
         };
         content.request_font("Fonts/Mouse_Text");
         content
@@ -176,12 +178,15 @@ impl Content {
                 let texels = (0..inner[1]).step_by(4).flat_map(|y| (0..inner[0]).step_by(4).map(move |x| (x, y)));
                 (inner[0].div_ceil(4), texels.map(|(x, y)| t.rgba[((y + pad) * w + x + pad) * 4 + 3]).collect::<Vec<u8>>())
             });
+            let hiding = (key.starts_with("Images/Tiles_") || key.starts_with("Images/Wall_"))
+                .then(|| crate::sky_box::Solid::new(inner[0], inner[1], |x, y| t.rgba[((y + pad) * w + x + pad) * 4 + 3]));
             let data = TextureData { width: t.width, height: t.height, pad: atlas::PAD, rgba: t.rgba };
             self.dims.insert(key, (t.width - 2 * atlas::PAD, t.height - 2 * atlas::PAD));
             match renderer.add_texture(data) {
                 Ok(tex) => {
                     self.sheets[id as usize].1 = Some(tex);
                     self.solid.extend(solid.map(|s| (tex, s)));
+                    self.hiding.extend(hiding.map(|s| (tex, s)));
                 }
                 Err(e) => self.failed.push(format!("{}: {e}", self.sheets[id as usize].0)),
             }
@@ -317,19 +322,21 @@ impl Content {
     /// asked for (plan 72, 10a.5: the production UI bridge gives its font pages to the batch). `None` when the font is not
     /// loaded or the upload fails.
     pub fn font_page(&mut self, index: usize, page: u32, renderer: &mut dyn Renderer) -> Option<TextureId> {
-        Self::upload_font_page(&mut self.font_pages, &self.fonts, index, page, renderer)
+        Self::upload_font_page(&mut self.font_pages, &mut self.fonts, index, page, renderer)
     }
 
-    fn upload_font_page(pages: &mut HashMap<(usize, u32), TextureId>, fonts: &[FontSlot], index: usize, page: u32, renderer: &mut dyn Renderer) -> Option<TextureId> {
+    fn upload_font_page(pages: &mut HashMap<(usize, u32), TextureId>, fonts: &mut [FontSlot], index: usize, page: u32, renderer: &mut dyn Renderer) -> Option<TextureId> {
         if let Some(t) = pages.get(&(index, page)) {
             return Some(*t);
         }
-        let font = fonts.get(index)?.font.as_ref()?.as_ref()?;
-        let texture = font.pages.get(page as usize)?;
+        let font = fonts.get_mut(index)?.font.as_mut()?.as_mut()?;
+        let texture = font.pages.get_mut(page as usize)?;
         let padded = atlas::extrude(texture, atlas::PAD);
         let data = TextureData { width: padded.width, height: padded.height, pad: atlas::PAD, rgba: padded.rgba };
         let t = renderer.add_texture(data).ok()?;
         pages.insert((index, page), t);
+        // The card has it now: nobody asks for the pixels again (800 MB for the letters of all languages).
+        texture.rgba = Vec::new();
         Some(t)
     }
 
@@ -341,7 +348,7 @@ impl Content {
         let border = [0.0, 0.0, 0.0, color[3]];
         for (dx, dy, c) in [(-2.0, 0.0, border), (2.0, 0.0, border), (0.0, -2.0, border), (0.0, 2.0, border), (0.0, 0.0, color)] {
             for g in &self.glyphs {
-                let Some(tex) = Self::upload_font_page(&mut self.font_pages, &self.fonts, 0, g.page, renderer) else { continue };
+                let Some(tex) = Self::upload_font_page(&mut self.font_pages, &mut self.fonts, 0, g.page, renderer) else { continue };
                 let [sx, sy, sw, sh] = g.src.map(|v| v as f32);
                 out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c), shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point });
             }

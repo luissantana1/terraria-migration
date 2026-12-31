@@ -42,7 +42,7 @@ A small mod takes some seconds; Calamity takes about eight minutes (12 cores) an
 
 A mod that is built on a library named in `Translation.InKit` (`src/Glue.cs`; now only `SilkyUIFramework`, which Point Shop needs), or on the game's own window parts (`Terraria.UI`: it has a `UIState` and no items, NPCs, projectiles, tiles, buffs or prefixes of its own, like Recipe Browser), or that puts windows of its own classes among the game's layers (Cheat Sheet; `AsWhole`, `dotnet bin/tmod.dll way LIBRARY.dll` tells), goes another way, because nearly all of it calls windows: the mod's own program runs whole, in a small machine inside its `mod.wasm`.
 
-- `src/Whole.cs` turns the `.dll`'s instructions into that machine's (`program.bin`); `rt/src/whole.rs` runs them. `src/Glue.cs` writes `lib.rs`: which of the game's hooks reach the program.
+- `src/Whole.cs` turns the `.dll`'s instructions into that machine's (`program.bin`); `rt/src/whole.rs` runs them. `src/Real.cs` writes the same program as Rust (`real.rs`, with `rt/src/whole/real.rs`), and that is what runs; only what cannot be written so is run step by step. The feature `interpreted` of `rt` runs all of it step by step, to compare. `src/Glue.cs` writes `lib.rs`: which of the game's hooks reach the program.
 - `kit/` is **our own writing** of what such a program asks for: `Core.cs` (of .NET), `Game.cs` (of tModLoader and the game), `Window.cs` (SilkyUI's windows), `Vanilla.cs` (the game's own window parts, chat marks, recipes, drops, bestiary, …), `Tools.cs` (files and JSON, both kept with the character; the mouse, blows, projectiles, dust, `T[,]`; what they ask of the game comes as lists of numbers from `trs_game/src/mods/facts.rs`). What tModLoader has as a variable must not be a `const` in the kit: it is reported as missing. `[Is("…")]` and `[Has("…")]` say what a class stands for; an `extern` method is one of `rt/src/whole_game.rs`. The library itself is never translated, and nothing of it may be copied here. The windows do the same but may look a little different.
 - What the kit lacks is in `report.md` with who asks for it; reaching it ends that one call and says `MISTAKE`. `dotnet bin/tmod.dll whole LIBRARY.dll OUT` lists what is missing without the rest.
 - Objects nobody knows any more go away a little after each call (`Vm::tidy`). Whatever writes into an object must go through `slots_mut`, `cells_mut` or `changed`, else one that is still known could go; the profile build proves each round (`TIDY … lost` must be 0).
@@ -58,7 +58,7 @@ A mod that is built on a library named in `Translation.InKit` (`src/Glue.cs`; no
 
 ## Baking a mod into the game
 
-The same `code/` is also built as a plain Rust library (`rlib`) and reaches the game only through `trs_mod`. The game cannot take such a library in yet: that is `../plans/83-baked-mods.md`, parts B-1 to B-3. The mod's folder does not have to be translated again for it.
+The same `code/` is also built as a plain Rust library (`rlib`) and reaches the game only through `trs_mod`. The game cannot take such a library in yet: how it will is in `../plans/83-baked-mods.md` (written anew 2026-12-31: a native library a mod, beside `mod.wasm`). The mod's folder does not have to be translated again for it.
 
 ## What it knows, and what not
 

@@ -879,6 +879,10 @@ pub struct Background {
     magma_frame: i32,
     /// So many sprites are there when the sky is drawn, before the hills.
     pub sky_end: usize,
+    /// The sprites of the last draw that the ground may hide, and from where to where (unscaled) the black under the surface lies over them.
+    pub hideable: (std::ops::Range<usize>, Option<[f32; 2]>),
+    /// Which of `draws` that black is.
+    black: Option<usize>,
     magma_counter: i32,
     /// The weather (plan 69, 7f6): the drops, `Main.rand`'s stream and the spawned dust (rain, snow, sand).
     wx: WxState,
@@ -934,6 +938,8 @@ impl Background {
             uw_sizes: vec![(1, 1); UNDERWORLD_SHEETS],
             magma_frame: 0,
             sky_end: 0,
+            hideable: (0..0, None),
+            black: None,
             magma_counter: 0,
             wx: WxState::new(WX_SEED),
             wx_draws: Vec::new(),
@@ -1218,6 +1224,7 @@ impl Background {
             // DrawSurfaceBG_DrawChangeOverlay(12) closes DrawUnderworldBackground (7f4b; flash 0 on the client until its flash exists).
             underworld_flash_overlay(&env, &mut self.draws);
         }
+        self.black = Some(self.draws.len());
         self.draws.extend(black_fill(w.world_surface, w.max_tiles_y, &screen));
         // Lighting.GlobalBrightness during the layers: the first-line value (DrawBackground 53935-53936).
         let num4 = ((tl[1] - (w.world_surface as f32) * 16.0) / 300.0).clamp(0.0, 1.0);
@@ -1287,7 +1294,13 @@ impl Background {
         let sun = crate::sun::points(self.celestial().0);
         let (mut next, mut last) = (0, None);
         sprites.reserve(self.draws.len());
+        let mut under = None;
         for (i, d) in self.draws.iter().enumerate() {
+            if self.black == Some(i) && d.sheet == Sheet::BlackTile {
+                if let Dst::Rect([_, y, _, h]) = d.dst {
+                    under = Some((sprites.len(), [y as f32, (y + h) as f32]));
+                }
+            }
             while next < self.cloud_draws.len() && self.cloud_draws[next].after <= i {
                 if let Some(u) = uni {
                     misc.extend(cloud_misc(&self.cloud_draws[next], content, renderer, size_of, &u, view, zoom, base + sprites.len()));
@@ -1307,6 +1320,7 @@ impl Background {
             }
         }
         self.misc = misc;
+        self.hideable = (base..base + under.map_or(sprites.len(), |u| u.0), under.map(|u| u.1));
         // What hides the sun: the original counts the pixels drawn over the sky.
         self.sun_free = crate::sun::free(self.celestial().0, &sprites[behind..], &self.misc, content).map(|free| free * (1.0 - self.inputs.shimmer_alpha.clamp(0.0, 1.0)));
         // The shimmer's black over the background, with stars of its own (Main.cs 63552-63573; the original draws the water behind the walls

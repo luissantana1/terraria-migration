@@ -99,7 +99,7 @@ pub fn draw_wall_rows(w: &World, env: &DrawEnv, area: Area) -> [Vec<DrawCmd>; 2]
             let src = [t.wall_frame_x(), src_y, 32, 32];
             let lerp_white = |c: [u8; 4]| c.map(|v| (v as f32 + (255.0 - v as f32) * 0.5) as u8);
             let disco = { let d = env.disco(); [d[0], d[1], d[2], 255] };
-            let mut cmd = DrawCmd { paint: super::paint::wall_paint(t.wall_color(), wall as i32), corners: None, size: None, tex: Tex::Wall(w.look(x, y).1), src, pos, color, flip_x: false };
+            let mut cmd = DrawCmd { pieces: None, paint: super::paint::wall_paint(t.wall_color(), wall as i32), corners: None, size: None, tex: Tex::Wall(w.look(x, y).1), src, pos, color, flip_x: false };
             if env.lit() && !env.retro && !main::WALL_LIGHT.has(wall as u32) && wall != 241 && !(88..=93).contains(&wall) && !solid_tile(t) {
                 let mut corners = if wall == 346 || wall == 44 { [disco; 4] } else { env.corner_colors(x, y) };
                 if (341..=345).contains(&wall) {
@@ -122,7 +122,7 @@ pub fn draw_wall_rows(w: &World, env: &DrawEnv, area: Area) -> [Vec<DrawCmd>; 2]
             out.push(cmd);
             if wall == 347 {
                 // The shimmer glitter overlay (GlowMask 361) at 0.7; its sparkle colour comes with liquid effects.
-                out.push(DrawCmd { paint: None, corners: None, size: None, tex: Tex::Glow(361), src, pos, color: color_mul(color, 0.7), flip_x: false });
+                out.push(DrawCmd { pieces: None, paint: None, corners: None, size: None, tex: Tex::Glow(361), src, pos, color: color_mul(color, 0.7), flip_x: false });
             }
             // Outlines where a neighbouring wall does not blend with this one.
             if env.lit() && (color[0] > o_r || color[1] > o_g || color[2] > o_b) {
@@ -130,7 +130,7 @@ pub fn draw_wall_rows(w: &World, env: &DrawEnv, area: Area) -> [Vec<DrawCmd>; 2]
                     let n = w.tile(xx, yy).wall;
                     n > 0 && main::WALL_BLEND.get(n as u32) != main::WALL_BLEND.get(wall as u32)
                 };
-                let outline = |dx: f32, dy: f32, src: [i32; 4]| DrawCmd { paint: None,
+                let outline = |dx: f32, dy: f32, src: [i32; 4]| DrawCmd { pieces: None, paint: None,
                     corners: None,
                     size: None,
                     tex: Tex::WallOutline,

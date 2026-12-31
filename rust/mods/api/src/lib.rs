@@ -106,7 +106,7 @@ extern "C" {
     fn light(x: f32, y: f32, red: f32, green: f32, blue: f32);
     fn sound(sound: i32, x: f32, y: f32, volume: f32, pitch: f32);
     #[link_name = "part"]
-    fn list_part(what: i32, slot: i32, list: i32, i: i32) -> f64;
+    fn ask_part(what: i32, slot: i32, list: i32, i: i32) -> f64;
     #[link_name = "set_part"]
     fn change_part(what: i32, slot: i32, list: i32, i: i32, v: f64);
     #[link_name = "act"]
@@ -205,7 +205,7 @@ extern "C" {
 /// after them), and with the fifth creature that is looked at all of them come, with the values that a search for a target needs. They count until the game has run or the thing was changed.
 /// Who goes down a column of tiles gets a run of them, and what a mark or a list of vanilla says is kept by its name.
 mod lately {
-    use super::{npc, projectile, tile, what, world};
+    use super::{npc, npc_list, projectile, tile, what, world};
     use std::cell::UnsafeCell;
     const fn plain(lists: std::ops::Range<i32>, last: i32) -> usize {
         (last + 1 - (lists.end - lists.start)) as usize
@@ -461,11 +461,40 @@ mod lately {
         let ask = || super::marked_so(kind, name.as_ptr(), name.len() as i32);
         if name.starts_with("Main.") { ask() } else { (*LISTS.0.get()).get(name, kind, 0, ask) }
     }
+    /// What a creature is under, kinds and times: whoever asks for one place of it asks for all of them, and mostly of the same creature again.
+    struct Buffs {
+        now: u32,
+        slot: i32,
+        values: [f64; 2 * MOST_BUFFS],
+    }
+    const MOST_BUFFS: usize = 20;
+    static BUFFS: Cell<Buffs> = Cell(UnsafeCell::new(Buffs { now: 0, slot: -1, values: [0.0; 2 * MOST_BUFFS] }));
+    #[inline]
+    pub unsafe fn part(w: i32, slot: i32, list: i32, i: i32) -> f64 {
+        if w != what::NPC || !matches!(list, npc_list::BUFF_TYPE | npc_list::BUFF_TIME) || !(0..200).contains(&slot) || !(0..MOST_BUFFS as i32).contains(&i) {
+            return super::ask_part(w, slot, list, i);
+        }
+        let b = &mut *BUFFS.0.get();
+        if b.slot != slot || b.now != now() {
+            super::block(what::NPC | 1 << 8, slot, 1, b.values.as_mut_ptr(), NOW.0.get().cast());
+            (b.slot, b.now) = (slot, now());
+        }
+        let v = b.values[i as usize + if list == npc_list::BUFF_TIME { MOST_BUFFS } else { 0 }];
+        #[cfg(feature = "check")]
+        if super::ask_part(w, slot, list, i).to_bits() != v.to_bits() {
+            panic!("buff {list} {i} of {slot} is old");
+        }
+        v
+    }
+
     /// It was changed.
     pub unsafe fn gone(w: i32, slot: i32) {
         let s = slot as u32 as usize;
         match w {
-            what::NPC if s < 200 => (*NPC.0.get()).gone(s),
+            what::NPC if s < 200 => {
+                (*NPC.0.get()).gone(s);
+                (*BUFFS.0.get()).now = 0;
+            }
             what::PROJECTILE if s < 1000 => (*PROJECTILE.0.get()).gone(s),
             what::WORLD => (*WORLD.0.get()).gone(0),
             what::TILE => (*TILE.0.get()).iter_mut().for_each(|r| r.now = 0),
@@ -473,7 +502,7 @@ mod lately {
         }
     }
 }
-use lately::get;
+use lately::{get, part as list_part};
 unsafe fn set(what: i32, slot: i32, field: i32, v: f64) {
     change(what, slot, field, v);
     lately::gone(what, slot);

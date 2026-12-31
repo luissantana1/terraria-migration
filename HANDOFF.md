@@ -1,4 +1,4 @@
-# Handoff: project state (2026-12-30)
+# Handoff: project state (2026-12-31)
 
 ## Start here
 
@@ -10,7 +10,21 @@ half done.
 came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
-**The last thing done:** **plan 89** (2026-12-30, asked for by the user): measured where the time goes in fights with the most enemies. Most to gain: Cheat Sheet and Recipe Browser (2.3 of 10.4 ms with
+**The last thing done:** **after plan 90, B and C** (2026-12-31, asked for by the user; not yet played): the window mods (Cheat Sheet, Recipe Browser, Point Shop) are real Rust now instead of being run step by step, two and a half
+times as fast; `made` is 21: **mods must be translated again.** The card's time is measured by part (end of plan 90), and from that: the filter of
+moving water runs only with water in view, and the sky is drawn only where the ground leaves it free (`sky_box.rs`). The user keeps two others for later: smoother entering of worlds (A) and a faster
+start with mods (D).
+
+**Before it:** **plan 90, the end** (2026-12-31, asked for by the user; not yet played): the launcher asks for memory in large pages (120 MB less in each program; other memory managers were slower), and releases
+can be tuned by recorded scenes: `TUNED=1 tools/build-appimage.sh` (a tick 8 to 14 % shorter). No new AppImage was made. Plan 90 is done; nothing follows by itself.
+
+**Before it:** **plan 90, second part** (2026-12-31, asked for by the user; not yet played): shots go only to creatures near them, Calamity's lists are found at once, mods ask less: 8.8 to 7.7 ms a tick
+with 200 creatures and 200 shots. Keeping finished ground (2) was measured and is not worth it. `made` is 20: **mods must be translated again.**
+
+**Before it:** **plan 90, first part** (2026-12-31, asked for by the user; not yet played): the window takes 438 instead of 2,613 MB with Calamity (the letters lay in memory twice), lit blocks are cut
+by the graphics card (1 ms less a frame), and dust and gore fall on ground that was dug, built or reached later.
+
+**Before it:** **plan 89** (2026-12-30, asked for by the user): measured where the time goes in fights with the most enemies. Most to gain: Cheat Sheet and Recipe Browser (2.3 of 10.4 ms with
 closed windows, and the spikes). The clean-up and the look-ups of the interpreted mods are built since (2026-12-31, `made` 19): 10.4 to 9.5 ms, the slowest 1 % 15.5 to 10.6; mods must be translated again; next there: shots against creatures near them.
 
 **Before it:** **plan 88** (2026-12-30, asked for by the user; not yet played): mods aim as in vanilla, look along a line last, and boss fights can be measured (`--boss`). The boss fights showed two
@@ -73,7 +87,7 @@ for it: round boxes, letters, items and clips of a mod, typing, the wheel, hints
 - what the user finds while playing (this has been most of the work lately);
 - what Calamity still lacks: Moon Lord and some flying and worm enemies in Revengeance, shaders, the mod's own windows and life bars, music and scenes, changed tooltips,
   the jungle temple, Giant Hive tree, astral meteor and hardmode ores, tile entities in buildings, happiness (`mod-translator/README.md`, "What it knows, and what not");
-- baked mods (`plans/83-baked-mods.md`, only planned); mods that run on the server only (14h, optional);
+- baked mods (`plans/83-baked-mods.md`, planned anew 2026-12-31, waits for the user's answers); mods that run on the server only (14h, optional);
 - the Windows package is of 2026-12-27 and has none of the later changes (`tools/build-windows.sh`).
 
 **One repository, public.** The mod translator lies in `mod-translator/`, with its own `CLAUDE.md` (until 2026-12-29 a private repository of its own beside this one; texts and

@@ -556,6 +556,40 @@ fn plain_values_together_are_those_one_by_one() {
         }
         assert!(one_by_one.iter().any(|v| v[6] != 0.0) && one_by_one.iter().any(|v| v[6] == 0.0));
         assert!(reach::search_npcs(g, false, &mut [0; 8]).is_err());
+        // What a creature is under comes at once, and is what each place says by itself.
+        reach::part(g, what::NPC, 1, numbers::npc_list::BUFF_TYPE, 3, Some(24.0)).unwrap();
+        reach::part(g, what::NPC, 1, numbers::npc_list::BUFF_TIME, 3, Some(77.0)).unwrap();
+        for slot in [0, 1, 199] {
+            let alone: Vec<f64> = [numbers::npc_list::BUFF_TYPE, numbers::npc_list::BUFF_TIME]
+                .iter()
+                .flat_map(|l| (0..20).map(|i| reach::part(g, what::NPC, slot, *l, i, None).unwrap()))
+                .collect();
+            let mut all = vec![];
+            reach::block(g, what::NPC | 1 << 8, slot, 1, |v| all.extend_from_slice(v)).unwrap();
+            assert_eq!(all, alone, "of {slot}");
+        }
+        // A shot goes from one creature within its reach to the next: the same ones as when each is looked at.
+        let shot = g.main.projectile.get().at(7).get();
+        for (kind, x, y) in [(1, 0, 0), (1, 3, -9), (76, 0, 0), (1, 5000, 0)] {
+            shot.type_.set(kind);
+            let near = g.main.npc.get().at(one_by_one.iter().position(|v| v[6] != 0.0).unwrap()).get().position.get();
+            let hit = trs_game::state::Rectangle::new(near.x as i32 + x, near.y as i32 + y, 10, 10);
+            let looked: Vec<i32> = (0..200)
+                .filter(|i| {
+                    let n = g.main.npc.get().at(*i as usize).get();
+                    let r = trs_game::state::npc::get_rect(g, &n);
+                    let meets = r.x - 8 < hit.x + 10 && hit.x < r.x + r.width + 8 && r.y - 8 < hit.y + 10 && hit.y < r.y + r.height + 8;
+                    n.active.get() && (kind == 76 || meets)
+                })
+                .collect();
+            let mut went = vec![];
+            let mut at = trs_game::tell::next_in_reach(g, shot.clone(), 0, hit);
+            while at < 200 {
+                went.push(at);
+                at = trs_game::tell::next_in_reach(g, shot.clone(), at + 1, hit);
+            }
+            assert_eq!(went, looked, "of the kind {kind} at {x} {y}");
+        }
         // Tiles, one below the other, past the end of the world too.
         let high = g.main.max_tiles_y.get();
         for (x, y) in [(100, 300), (5, high - 9), (g.main.max_tiles_x.get() + 3, 0)] {

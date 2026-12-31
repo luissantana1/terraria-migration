@@ -10,6 +10,8 @@ trs_mod = { path = "../../rust/mods/api" }
 # Says now and then which methods of a mod that is run whole take the most steps (`--features tmod_rt/profile`).
 [features]
 profile = []
+# A mod that is run whole goes step by step in all its methods, to compare that with its Rust (`real.rs`).
+interpreted = []
 # As trs_mod's, for testing.
 check = ["trs_mod/check"]
 

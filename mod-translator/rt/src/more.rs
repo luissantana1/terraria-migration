@@ -353,17 +353,39 @@ impl<K: Hashed, V: Clone> Dict<K, V> {
     pub fn clear(&self) { *self.holds().borrow_mut() = Slots::default() }
 }
 
-/// A variable of a class that does not fit into `Kept`: one for each slot, made when it is first asked for.
-pub struct Store<T: 'static>(RefCell<HashMap<i32, T, Mix>>, fn() -> T);
+/// A variable of a class that does not fit into `Kept`: one for each slot, made when it is first asked for. Slots of the game lie side by side: a mod asks
+/// for the list of a creature once for each player there can be.
+pub struct Store<T: 'static>(RefCell<Vec<Option<T>>>, RefCell<HashMap<i32, T, Mix>>, fn() -> T);
+const SIDE_BY_SIDE: usize = 1024;
 impl<T: Clone> Store<T> {
-    pub fn new(first: fn() -> T) -> Store<T> { Store(RefCell::default(), first) }
-    pub fn begin(&self, slot: i32) { self.0.borrow_mut().remove(&slot); }
-    pub fn get(&self, slot: i32) -> T {
-        if let Some(v) = self.0.borrow().get(&slot) { return v.clone(); }
-        let v = (self.1)();
-        self.0.borrow_mut().entry(slot).or_insert(v).clone()
+    pub fn new(first: fn() -> T) -> Store<T> { Store(RefCell::default(), RefCell::default(), first) }
+    // What was there goes only when nothing is held any more: its end may ask for this again.
+    pub fn begin(&self, slot: i32) {
+        let was = if slot as u32 as usize >= SIDE_BY_SIDE { self.1.borrow_mut().remove(&slot) } else { self.0.borrow_mut().get_mut(slot as usize).and_then(Option::take) };
+        std::mem::drop(was);
     }
-    pub fn set(&self, slot: i32, v: T) { self.0.borrow_mut().insert(slot, v); }
+    #[inline]
+    pub fn get(&self, slot: i32) -> T {
+        if let Some(Some(v)) = self.0.borrow().get(slot as u32 as usize) { return v.clone(); }
+        self.made(slot)
+    }
+    #[inline(never)]
+    fn made(&self, slot: i32) -> T {
+        if let Some(v) = self.1.borrow().get(&slot) { return v.clone(); }
+        let v = (self.2)();
+        // Making it may have made it.
+        if slot as u32 as usize >= SIDE_BY_SIDE { return self.1.borrow_mut().entry(slot).or_insert(v).clone(); }
+        self.place(slot as usize, |to| to.get_or_insert(v).clone())
+    }
+    fn place<R>(&self, slot: usize, f: impl FnOnce(&mut Option<T>) -> R) -> R {
+        let mut all = self.0.borrow_mut();
+        if all.len() <= slot { all.resize_with(slot + 1, || None); }
+        f(&mut all[slot])
+    }
+    pub fn set(&self, slot: i32, v: T) {
+        let was = if slot as u32 as usize >= SIDE_BY_SIDE { self.1.borrow_mut().insert(slot, v) } else { self.place(slot as usize, |to| to.replace(v)) };
+        std::mem::drop(was);
+    }
 }
 
 // ---- tModLoader's

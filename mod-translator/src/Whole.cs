@@ -4,7 +4,7 @@
 using System; using System.Collections.Generic; using System.Collections.Immutable; using System.IO; using System.Linq; using System.Reflection.Metadata; using System.Reflection.Metadata.Ecma335; using System.Text;
 using ICSharpCode.Decompiler.Disassembler; using ICSharpCode.Decompiler.Metadata; using ICSharpCode.Decompiler.TypeSystem; using ICSharpCode.Decompiler.TypeSystem.Implementation;
 
-class Whole
+partial class Whole
 {
 	enum Op { NOP, LD, LDN, ST, STN, LDA, C32, C64, STR, DUP, POP, BIN, CMP, NEG, NOT, CONV, BR, BRT, BRF, SWITCH, CALL, RET, VCALL, NATIVE, NEWOBJ, NEWVAL, LDF, STF, ADDA, PICK, LDS, STS, LDSA, INIT, NEWARR, LDLEN,
 		LDELEM, STELEM, LDELEMA, ISINST, CAST, BOX, BOXN, UNBOXN, ZERO, LDVF, NEWDEL, DELINV, THROW, RETHROW, LEAVE, ENDFIN, MISS, ARRDATA, CATCH, DEREF, BOXAT, FILTER }
@@ -92,7 +92,7 @@ class Whole
 
 	// ---- Methods
 
-	class M { public int Id, Args, Locals, Back, Most; public bool Alone; public string Key; public IMethod Of; public List<uint> Code = new(); public List<uint[]> Eh = new(); }
+	class M { public int Id, Args, Locals, Back, Most; public bool Alone; public string Key; public IMethod Of; public List<uint> Code = new(); public List<uint[]> Eh = new(); /* Places a `ref` can lead to; what a step gives back, or how much follows it, where the step itself does not say. */ public HashSet<int> Shown = new(); public Dictionary<int, int> Gives = new(); }
 	readonly Dictionary<string, M> byKey = new(); readonly List<M> methods = new(); readonly Queue<M> open = new(); readonly List<string> natives = new(), texts = new(), missing = new();
 	static int Index(List<string> l, string s) { int i = l.IndexOf(s); if (i < 0) { i = l.Count; l.Add(s); } return i; }
 	readonly Dictionary<ITypeDefinition, List<IMethod>> having = new();
@@ -253,6 +253,7 @@ class Whole
 		var locals = new List<(int At, IType T)>(); int begin = at; if (!body.LocalSignature.IsNil) foreach (var l in module.DecodeLocalSignature(body.LocalSignature, context)) { var t = Real(l is PinnedType pin ? pin.ElementType : l); locals.Add((at, t)); at += Slots(t); } int Temp(int n) { int a = at; at += n; return a; }
 		var stack = new List<E>(); int depth = 0, most = 0; void Push(E e) { stack.Add(e); depth += e.N; most = Math.Max(most, depth); } E Pop() { if (stack.Count == 0) throw new NotKnown("its steps are not understood"); var e = stack[^1]; stack.RemoveAt(stack.Count - 1); depth -= e.N; return e; } void PushT(IType t) { if (t.Kind != TypeKind.Void) Push(new E { K = K(t), T = t, N = Slots(t) }); }
 		var words = new Dictionary<int, int>(); var fix = new List<(int Word, int To)>(); var tables = new HashSet<int>(); var shapes = new Dictionary<int, List<E>>(); void Jump(Op o, int to) { fix.Add((code.Count, to)); W(o); shapes.TryAdd(to, stack.ToList()); }
+		void Shows(int a, int n) { for (int i = 0; i < n; i++) g.Shown.Add(a + i); W(Op.LDA, a); }
 		void Load(int a, int n) { if (n == 1) W(Op.LD, a); else { W(Op.LDN, a); X(n); } } void Store(int a, int n) { if (n == 1) W(Op.ST, a); else { W(Op.STN, a); X(n); } }
 		int NumberOf(char k) => k switch { 'i' => 0, 'f' => 2, 'd' => 3, _ => 1 };
 		char Alike() { var (y, x) = (stack[^1], stack[^2]); char a = x.K, b = y.K; if (a == b || NumberOf(a) == 1 && NumberOf(b) == 1) return a; char to = a == 'd' || b == 'd' ? 'd' : a == 'f' || b == 'f' ? 'f' : 'l'; int c1 = to == 'd' ? 9 : to == 'f' ? 8 : 6; if (b != to && NumberOf(b) != NumberOf(to)) W(Op.CONV, NumberOf(b) * 16 + c1); if (a != to && NumberOf(a) != NumberOf(to)) { int t = Temp(1); W(Op.ST, t); W(Op.CONV, NumberOf(a) * 16 + c1); W(Op.LD, t); } return to; }
@@ -265,7 +266,7 @@ class Whole
 		void Call(IMethod raw, bool asks)
 		{
 			var con = only; only = null; var given = raw.Parameters.Select(p => Map(p.Type)).ToList(); int n = given.Sum(Slots); var outs = new List<E>(); for (int i = 0; i < given.Count; i++) outs.Add(Pop()); if (!raw.IsStatic) outs.Add(Pop()); var back = Map(raw.ReturnType); string of = Name(Map(raw.DeclaringType)); bool looks = raw.Name.StartsWith("get_") || raw.Name is "Equals" or "GetHashCode" or "ToString";
-			if (Map(raw.DeclaringType).Kind == TypeKind.Delegate && raw.Name == "Invoke") { W(Op.DELINV, n); PushT(back); return; }
+			if (Map(raw.DeclaringType).Kind == TypeKind.Delegate && raw.Name == "Invoke") { g.Gives[code.Count] = Slots(back); W(Op.DELINV, n); PushT(back); return; }
 			if (raw.Name == "InitializeArray" && lastField != null) { W(Op.POP, 1); Data(lastField); lastField = null; return; }
 			// The kit's own for all objects (`ToString`) is only for those that have none.
 			void Which(IMethod t) { if (t.IsStatic && !raw.IsStatic && (raw.IsVirtual || raw.IsAbstract || raw.IsOverride) && Map(raw.DeclaringType) is not ArrayType && raw.DeclaringTypeDefinition is { IsSealed: false }) { W(Op.VCALL, Asked(raw).Id); X(n); } else Asks(t); }
@@ -278,7 +279,7 @@ class Whole
 			else if (asks) Which(t); else Plainly(t);
 			PushT(back); if (!looks) foreach (var e in outs) Back(e);
 		}
-		void Data(IField f) { var fd = (IField)f.MemberDefinition; var fm = (MetadataModule)fd.ParentModule; var row = fm.MetadataFile.Metadata.GetFieldDefinition((FieldDefinitionHandle)fd.MetadataToken); var elem = stackElem; int size = Code(elem) switch { KnownTypeCode.Boolean or KnownTypeCode.Byte or KnownTypeCode.SByte => 1, KnownTypeCode.Char or KnownTypeCode.Int16 or KnownTypeCode.UInt16 => 2, KnownTypeCode.Int64 or KnownTypeCode.UInt64 or KnownTypeCode.Double => 8, _ => 4 }; var r = fm.MetadataFile.GetSectionData(row.GetRelativeVirtualAddress()).GetReader(); W(Op.ARRDATA, size == 8 ? 2 : 1); for (int i = 0; i < arrayCount; i++) switch (Code(elem)) { case KnownTypeCode.Boolean or KnownTypeCode.Byte: X(r.ReadByte()); break; case KnownTypeCode.SByte: X(r.ReadSByte()); break; case KnownTypeCode.Int16: X(r.ReadInt16()); break; case KnownTypeCode.Char or KnownTypeCode.UInt16: X(r.ReadUInt16()); break; default: X(r.ReadInt32()); if (size == 8) X(r.ReadInt32()); break; } }
+		void Data(IField f) { var fd = (IField)f.MemberDefinition; var fm = (MetadataModule)fd.ParentModule; var row = fm.MetadataFile.Metadata.GetFieldDefinition((FieldDefinitionHandle)fd.MetadataToken); var elem = stackElem; int size = Code(elem) switch { KnownTypeCode.Boolean or KnownTypeCode.Byte or KnownTypeCode.SByte => 1, KnownTypeCode.Char or KnownTypeCode.Int16 or KnownTypeCode.UInt16 => 2, KnownTypeCode.Int64 or KnownTypeCode.UInt64 or KnownTypeCode.Double => 8, _ => 4 }; var r = fm.MetadataFile.GetSectionData(row.GetRelativeVirtualAddress()).GetReader(); g.Gives[code.Count] = arrayCount; W(Op.ARRDATA, size == 8 ? 2 : 1); for (int i = 0; i < arrayCount; i++) switch (Code(elem)) { case KnownTypeCode.Boolean or KnownTypeCode.Byte: X(r.ReadByte()); break; case KnownTypeCode.SByte: X(r.ReadSByte()); break; case KnownTypeCode.Int16: X(r.ReadInt16()); break; case KnownTypeCode.Char or KnownTypeCode.UInt16: X(r.ReadUInt16()); break; default: X(r.ReadInt32()); if (size == 8) X(r.ReadInt32()); break; } }
 		// A variable: its place in the object, or the methods the kit has instead.
 		(int At, IType T, IMethod Get, IMethod Set, IType Owner)? Var(int token)
 		{
@@ -304,7 +305,7 @@ class Whole
 				case ILOpCode.Ldarg_0 or ILOpCode.Ldarg_1 or ILOpCode.Ldarg_2 or ILOpCode.Ldarg_3 or ILOpCode.Ldarg_s or ILOpCode.Ldarg: { var a = args[o <= ILOpCode.Ldarg_3 ? o - ILOpCode.Ldarg_0 : Index1()]; Load(a.At, Slots(a.T)); PushT(a.T); break; }
 				case ILOpCode.Ldloc_0 or ILOpCode.Ldloc_1 or ILOpCode.Ldloc_2 or ILOpCode.Ldloc_3 or ILOpCode.Ldloc_s or ILOpCode.Ldloc: { var a = locals[o <= ILOpCode.Ldloc_3 ? o - ILOpCode.Ldloc_0 : Index1()]; Load(a.At, Slots(a.T)); PushT(a.T); break; }
 				case ILOpCode.Stloc_0 or ILOpCode.Stloc_1 or ILOpCode.Stloc_2 or ILOpCode.Stloc_3 or ILOpCode.Stloc_s or ILOpCode.Stloc: { var a = locals[o <= ILOpCode.Stloc_3 ? o - ILOpCode.Stloc_0 : Index1()]; As(a.T); Pop(); Store(a.At, Slots(a.T)); break; }
-				case ILOpCode.Starg_s or ILOpCode.Starg: { var a = args[Index1()]; As(a.T); Pop(); Store(a.At, Slots(a.T)); break; } case ILOpCode.Ldarga_s or ILOpCode.Ldarga: { var a = args[Index1()]; W(Op.LDA, a.At); PushT(new ByReferenceType(a.T)); break; } case ILOpCode.Ldloca_s or ILOpCode.Ldloca: { var a = locals[Index1()]; W(Op.LDA, a.At); PushT(new ByReferenceType(a.T)); break; }
+				case ILOpCode.Starg_s or ILOpCode.Starg: { var a = args[Index1()]; As(a.T); Pop(); Store(a.At, Slots(a.T)); break; } case ILOpCode.Ldarga_s or ILOpCode.Ldarga: { var a = args[Index1()]; Shows(a.At, Slots(a.T)); PushT(new ByReferenceType(a.T)); break; } case ILOpCode.Ldloca_s or ILOpCode.Ldloca: { var a = locals[Index1()]; Shows(a.At, Slots(a.T)); PushT(new ByReferenceType(a.T)); break; }
 				case ILOpCode.Ldnull: W(Op.C32); X(0); Push(new E { K = 'o', T = c.FindType(KnownTypeCode.Object) }); break; case >= ILOpCode.Ldc_i4_m1 and <= ILOpCode.Ldc_i4_8: arrayCount = (int)o - (int)ILOpCode.Ldc_i4_0; W(Op.C32); X(arrayCount); PushT(c.FindType(KnownTypeCode.Int32)); break;
 				case ILOpCode.Ldc_i4_s: arrayCount = r.ReadSByte(); W(Op.C32); X(arrayCount); PushT(c.FindType(KnownTypeCode.Int32)); break; case ILOpCode.Ldc_i4: arrayCount = r.ReadInt32(); W(Op.C32); X(arrayCount); PushT(c.FindType(KnownTypeCode.Int32)); break;
 				case ILOpCode.Ldc_r4: W(Op.C32); X(r.ReadInt32()); PushT(c.FindType(KnownTypeCode.Single)); break; case ILOpCode.Ldc_i8 or ILOpCode.Ldc_r8: { long v = r.ReadInt64(); W(Op.C64); X((int)v); X((int)(v >> 32)); PushT(c.FindType(o == ILOpCode.Ldc_i8 ? KnownTypeCode.Int64 : KnownTypeCode.Double)); break; }
@@ -335,11 +336,11 @@ class Whole
 				case ILOpCode.Ldflda:
 				{
 					var v = Var(r.ReadInt32()); var e = Pop(); if (v == null) { PushT(new ByReferenceType(lostType)); break; } var (a, t, get, set, _) = v.Value;
-					if (get != null) { int on = Temp(1), n = Slots(t), to = Temp(n); W(Op.ST, on); W(Op.LD, on); Asks(get); Store(to, n); W(Op.LDA, to); Push(new E { K = 'o', T = new ByReferenceType(t), Back = (on, to, n, set) }); break; } W(Op.ADDA, a); Push(new E { K = 'o', T = new ByReferenceType(t), Back = e.Back }); break;
+					if (get != null) { int on = Temp(1), n = Slots(t), to = Temp(n); W(Op.ST, on); W(Op.LD, on); Asks(get); Store(to, n); Shows(to, n); Push(new E { K = 'o', T = new ByReferenceType(t), Back = (on, to, n, set) }); break; } W(Op.ADDA, a); Push(new E { K = 'o', T = new ByReferenceType(t), Back = e.Back }); break;
 				}
 				case ILOpCode.Stfld: { var v = Var(r.ReadInt32()); if (v == null) { Pop(); Pop(); break; } var (a, t, get, set, _) = v.Value; As(t); Pop(); var on = Pop(); if (get != null) { if (set == null) Miss("a change of " + get.Name[4..]); else Asks(set); } else { W(Op.STF, a); X(Slots(t)); Back(on); } break; }
 				case ILOpCode.Ldsfld: { var v = Var(r.ReadInt32()); if (v == null) { PushT(lostType); break; } var (a, t, get, _, on) = v.Value; if (get != null) Plainly(get); else { Begin(on); W(Op.LDS, a); X(Slots(t)); } PushT(t); break; }
-				case ILOpCode.Ldsflda: { var v = Var(r.ReadInt32()); if (v == null) { PushT(new ByReferenceType(lostType)); break; } var (a, t, get, set, on) = v.Value; if (get != null) { int n = Slots(t), to = Temp(n); Plainly(get); Store(to, n); W(Op.LDA, to); Push(new E { K = 'o', T = new ByReferenceType(t), Back = (-1, to, n, set) }); break; } Begin(on); W(Op.LDSA, a); PushT(new ByReferenceType(t)); break; }
+				case ILOpCode.Ldsflda: { var v = Var(r.ReadInt32()); if (v == null) { PushT(new ByReferenceType(lostType)); break; } var (a, t, get, set, on) = v.Value; if (get != null) { int n = Slots(t), to = Temp(n); Plainly(get); Store(to, n); Shows(to, n); Push(new E { K = 'o', T = new ByReferenceType(t), Back = (-1, to, n, set) }); break; } Begin(on); W(Op.LDSA, a); PushT(new ByReferenceType(t)); break; }
 				case ILOpCode.Stsfld: { var v = Var(r.ReadInt32()); if (v == null) { Pop(); break; } var (a, t, get, set, on) = v.Value; As(t); Pop(); if (get != null) { if (set == null) Miss("a change of " + get.Name[4..]); else Plainly(set); } else { Begin(on); W(Op.STS, a); X(Slots(t)); } break; }
 				case ILOpCode.Newarr: { var t = TypeAt(r.ReadInt32()); Pop(); stackElem = t; var a = new ArrayType(c, t); W(Op.NEWARR, Made(a).Id); PushT(a); break; } case ILOpCode.Ldlen: { var e = Pop(); W(Op.LDLEN, e.T is ArrayType a ? Slots(a.ElementType) : 1); PushT(c.FindType(KnownTypeCode.IntPtr)); break; }
 				case ILOpCode.Ldelem: { var t = TypeAt(r.ReadInt32()); Pop(); Pop(); W(Op.LDELEM, Slots(t)); PushT(t); break; } case ILOpCode.Ldelema: { var t = TypeAt(r.ReadInt32()); Pop(); Pop(); W(Op.LDELEMA, Slots(t)); PushT(new ByReferenceType(t)); break; } case ILOpCode.Stelem: { var t = TypeAt(r.ReadInt32()); As(t); Pop(); Pop(); Pop(); W(Op.STELEM, Slots(t)); break; }

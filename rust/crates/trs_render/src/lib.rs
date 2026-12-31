@@ -92,6 +92,13 @@ pub enum SpriteSampler {
 /// AnisotropicClamp max-anisotropy 4`). The Vulkan sampler asks for it, clamped to the device's limit.
 pub const ANISOTROPIC_CLAMP_MAX_ANISOTROPY: f32 = 4.0;
 
+/// What a [`ShaderId::BLOCK`] sprite has in the place of its corner colours: the colours of its nine pieces, row by row, or of four; its place
+/// in screen pixels before the zoom; the zoom. A colour is one number, which a float holds exactly.
+pub fn block_corners(colors: &[[u8; 3]; 9], four: bool, place: [f32; 2], zoom: f32) -> [[f32; 4]; 4] {
+    let c = colors.map(|[r, g, b]| u32::from_le_bytes([r, g, b, 0]) as f32);
+    [[c[0], c[1], c[2], c[3]], [c[4], c[5], c[6], c[7]], [c[8], if four { 4.0 } else { 9.0 }, zoom, 0.0], [place[0], place[1], 0.0, 0.0]]
+}
+
 /// One dye pass's constant registers: 16 float4s (`c0`-`c15`).
 pub type DyeBlock = [[f32; 4]; 16];
 

@@ -15,7 +15,8 @@ PORT=${TRS_CAPTURE_PORT:-27197}
 SCRIPT=$MT/tools/capture/$(case "$SCENE" in cave) echo cave;; death) echo death;; census) echo census;; arena) echo arena;; *) echo surface;; esac).script   # forest = the surface script away from the graveyard
 [ -n "${SCRIPT_OVERRIDE:-}" ] && SCRIPT=$SCRIPT_OVERRIDE   # a trimmed script for quick runs
 [ -e "$SCRIPT" ] || { echo "no script $SCRIPT"; exit 2; }
-for f in "$MT/rust/target/release/trs_client" "$MT/rust/target/release/trs_host"; do
+CLIENT="${TRS_CLIENT_BIN:-$MT/rust/target/release/trs_client}"   # TRS_CLIENT_BIN, TRS_HOST_BIN: other builds of them
+for f in "$CLIENT" "${TRS_HOST_BIN:-$MT/rust/target/release/trs_host}"; do
   [ -e "$f" ] || { echo "missing $f (build first)"; exit 2; }
 done
 mkdir -p "$OUT" && rm -f "$OUT"/*.png "$OUT/ticks.csv" || exit 2
@@ -34,6 +35,6 @@ env "${CLOCK[@]}" TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$
   TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_ACH_TICK=30 TRS_LINKED_KIT=capture TRS_SCRIPT_WARMUP=450 TRS_LINKED_KILL_TICK="$KILL" TRS_LINKED_EVENTS="$EVENTS" \
   TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=${TRS_FPS_CAP:-0} \
   TRS_HOST_CMD="$HOST_CMD" \
-  "$MT/rust/target/release/trs_client" > "$OUT/client.log" 2>&1
+  "$CLIENT" > "$OUT/client.log" 2>&1
 echo "client exited with code $? (log $OUT/client.log)"
 ls "$OUT" | head -50

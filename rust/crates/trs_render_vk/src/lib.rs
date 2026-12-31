@@ -83,6 +83,8 @@ const OFFSCREEN_FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;
 static SPRITE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.vert.spv"));
 // The dye passes' vertex stage: the same geometry, with the texcoord over the whole texture and the block index in v_params_b (7g3 d).
 static SPRITE_DYE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite_dye.vert.spv"));
+/// The blocks of the ground, cut into their pieces.
+static BLOCK_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/block.vert.spv"));
 static SPRITE_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.frag.spv"));
 /// The plain sprite pass with LinearClamp (plan 70, 8b1), `shaders/sprite_linear.frag`.
 static SPRITE_LINEAR_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite_linear.frag.spv"));
@@ -106,12 +108,14 @@ fn pass_code() -> Vec<(ShaderId, &'static [u8])> {
         passes.push((ShaderId::dye(i as u16), *code));
     }
     passes.push((ShaderId::ITEM_GLOW, ITEM_GLOW_FRAG));
+    passes.push((ShaderId::BLOCK, SPRITE_FRAG));
     passes
 }
 
 /// The compiled shaders, for the SPIR-V checks in the tests.
-pub fn shader_binaries() -> [(&'static str, &'static [u8]); 8] {
+pub fn shader_binaries() -> [(&'static str, &'static [u8]); 9] {
     [
+        ("block.vert", BLOCK_VERT),
         ("sprite.vert", SPRITE_VERT),
         ("sprite_dye.vert", SPRITE_DYE_VERT),
         ("sprite.frag", SPRITE_FRAG),
@@ -349,6 +353,9 @@ enum Target {
     Offscreen(Offscreen),
 }
 
+/// Readings of the card's clock in one frame: the start, the end, and one after each part.
+const CLOCKS: u32 = 48;
+
 struct Frame {
     pool: vk::CommandPool,
     cmd: vk::CommandBuffer,
@@ -357,6 +364,8 @@ struct Frame {
     /// The graphics card's clock at the start and the end of the frame (`TRS_STAGES=1`; null otherwise).
     clock: vk::QueryPool,
     clocked: bool,
+    /// What came to its end at each further reading of that clock (`card_parts`).
+    clock_names: std::cell::RefCell<Vec<&'static str>>,
     instances: Buffer,
     /// Texture uploads for this frame, up to the budget.
     staging: Buffer,
@@ -386,6 +395,7 @@ impl Frame {
             fence: vk::Fence::null(),
             clock: vk::QueryPool::null(),
             clocked: false,
+            clock_names: Default::default(),
             instances: Buffer { raw: vk::Buffer::null(), alloc: None },
             staging: Buffer { raw: vk::Buffer::null(), alloc: None },
             dyes: Buffer { raw: vk::Buffer::null(), alloc: None },
@@ -408,7 +418,7 @@ impl Frame {
             }
             .map_err(|e| fail(format!("fence: {e}")))?;
             if std::env::var("TRS_STAGES").is_ok_and(|v| v == "1") && ctx.timestamp_ms > 0.0 {
-                this.clock = unsafe { dev.create_query_pool(&vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::TIMESTAMP).query_count(2), None) }
+                this.clock = unsafe { dev.create_query_pool(&vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::TIMESTAMP).query_count(CLOCKS), None) }
                     .map_err(|e| fail(format!("clock: {e}")))?;
             }
             Ok(())
@@ -555,9 +565,10 @@ impl SpritePipeline {
         };
         let vert = shader_module(ctx, SPRITE_VERT);
         let dye_vert = shader_module(ctx, SPRITE_DYE_VERT);
-        let made = match (&vert, &dye_vert) {
-            (Ok(v), Ok(d)) => Self::build_passes(ctx, layout, dye_layout, *v, *d, format),
-            (Err(e), _) | (_, Err(e)) => Err(fail(e.0.clone())),
+        let block_vert = shader_module(ctx, BLOCK_VERT);
+        let made = match (&vert, &dye_vert, &block_vert) {
+            (Ok(v), Ok(d), Ok(b)) => Self::build_passes(ctx, layout, dye_layout, [*v, *d, *b], format),
+            (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => Err(fail(e.0.clone())),
         };
         unsafe {
             if let Ok(v) = vert {
@@ -565,6 +576,9 @@ impl SpritePipeline {
             }
             if let Ok(d) = dye_vert {
                 dev.destroy_shader_module(d, None);
+            }
+            if let Ok(b) = block_vert {
+                dev.destroy_shader_module(b, None);
             }
         }
         match made {
@@ -580,7 +594,7 @@ impl SpritePipeline {
     }
 
     /// The plain sprite pipelines (`sprite.frag`) and one set per built-in pass; all or nothing.
-    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, dye_layout: vk::PipelineLayout, vert: vk::ShaderModule, dye_vert: vk::ShaderModule, format: vk::Format) -> Result<([vk::Pipeline; BLEND_MODES], [vk::Pipeline; BLEND_MODES], [vk::Pipeline; BLEND_MODES], Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])>)> {
+    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, dye_layout: vk::PipelineLayout, [vert, dye_vert, block_vert]: [vk::ShaderModule; 3], format: vk::Format) -> Result<([vk::Pipeline; BLEND_MODES], [vk::Pipeline; BLEND_MODES], [vk::Pipeline; BLEND_MODES], Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])>)> {
         let plain = Self::build_with(ctx, layout, vert, SPRITE_FRAG, format)?;
         let linear = match Self::build_with(ctx, layout, vert, SPRITE_LINEAR_FRAG, format) {
             Ok(p) => p,
@@ -602,7 +616,7 @@ impl SpritePipeline {
         };
         let mut passes: Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])> = Vec::new();
         for (id, code) in pass_code() {
-            let (l, v) = if id.is_dye() { (dye_layout, dye_vert) } else { (layout, vert) };
+            let (l, v) = if id.is_dye() { (dye_layout, dye_vert) } else { (layout, if id == ShaderId::BLOCK { block_vert } else { vert }) };
             match Self::build_with(ctx, l, v, code, format) {
                 Ok(p) => passes.push((id, p)),
                 Err(e) => {
@@ -781,10 +795,11 @@ pub(crate) fn submit_once(ctx: &Context, record: impl FnOnce(vk::CommandBuffer))
     result
 }
 
-/// The unit quad as two triangles, in a device-local buffer filled through a staging buffer.
+/// The unit quad as two triangles, once for every piece of a block (`block.vert`; all others draw the first), in a device-local buffer filled through a staging buffer.
 fn upload_quad(ctx: &mut Context) -> Result<Buffer> {
     const QUAD: [[f32; 2]; 6] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-    let bytes: &[u8] = unsafe { std::slice::from_raw_parts(QUAD.as_ptr().cast(), std::mem::size_of_val(&QUAD)) };
+    let all = [QUAD; 9];
+    let bytes: &[u8] = unsafe { std::slice::from_raw_parts(all.as_ptr().cast(), std::mem::size_of_val(&all)) };
     let size = bytes.len() as u64;
     let mut staging = Buffer::new(ctx, size, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, "quad staging")?;
     staging.mapped()[..bytes.len()].copy_from_slice(bytes);
@@ -828,6 +843,9 @@ pub struct VulkanRenderer {
     frames: Vec<Frame>,
     frame: usize,
     card_ms: Vec<f64>,
+    /// `card_parts`, and for the frame that is made now where each part of the sprites ends (`set_marks`).
+    card_parts: Vec<(&'static str, Vec<f64>)>,
+    marks: Vec<(usize, &'static str)>,
     pipeline: SpritePipeline,
     atlas: Atlas,
     quad: Buffer,
@@ -988,7 +1006,7 @@ impl VulkanRenderer {
         };
         stats.width = extent.width;
         stats.height = extent.height;
-        Self { ctx, light: None, target, frames, frame: 0, card_ms: Vec::new(), pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), view_flip: false, view_flip_sprites: usize::MAX, screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
+        Self { ctx, light: None, target, frames, frame: 0, card_ms: Vec::new(), card_parts: Vec::new(), marks: Vec::new(), pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), view_flip: false, view_flip_sprites: usize::MAX, screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
     }
 
     pub fn device_name(&self) -> &str {
@@ -1030,6 +1048,16 @@ impl VulkanRenderer {
         Ok(())
     }
 
+    /// The card's clock now, if it is asked for: `what` has been drawn.
+    fn clock_after(&self, cmd: vk::CommandBuffer, what: &'static str) {
+        let f = &self.frames[self.frame];
+        let mut names = f.clock_names.borrow_mut();
+        if f.clock != vk::QueryPool::null() && names.len() as u32 + 2 < CLOCKS {
+            unsafe { self.ctx.device.cmd_write_timestamp(cmd, vk::PipelineStageFlags::BOTTOM_OF_PIPE, f.clock, 2 + names.len() as u32) };
+            names.push(what);
+        }
+    }
+
     /// The sprite runs of instances `lo..hi` (and the misc draws when `with_misc`) into the open rendering of `extent`.
     /// A frame with screen filters draws the world part into the capture and the HUD part (after the sprite `view_flip_sprites`)
     /// over the filtered result, as vanilla draws its interface after `Filters.Scene.Apply`.
@@ -1062,6 +1090,9 @@ impl VulkanRenderer {
                 misc_order.sort_by_key(|i| self.misc_draws[*i].after_sprites.min(n_sprites));
                 let position = |m: &misc::Prepared| self.inst_at[m.after_sprites.min(n_sprites)];
                 let mut next = 0usize;
+                // Where a part of the frame ends, for the card's clock: runs are split there too.
+                let mark_at = |k: usize| self.marks.get(k).map_or(u32::MAX, |m| self.inst_at[m.0.min(n_sprites)]);
+                let mut mark = if lo == 0 { 0 } else { self.marks.partition_point(|m| self.inst_at[m.0.min(n_sprites)] <= lo) };
                 let draw_misc = |m: &misc::Prepared| {
                     dev.cmd_set_scissor(cmd, 0, &[area]);
                     let g = self.misc.as_ref().expect("misc draws exist only with the misc resources");
@@ -1096,6 +1127,11 @@ impl VulkanRenderer {
                             next += 1;
                         }
                         let cut = if next < misc_order.len() && position(&self.misc_draws[misc_order[next]]) < end { position(&self.misc_draws[misc_order[next]]) } else { end };
+                        while mark_at(mark) <= start {
+                            self.clock_after(cmd, self.marks[mark].1);
+                            mark += 1;
+                        }
+                        let cut = cut.min(mark_at(mark));
                         dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, pipelines[blend_index(run.blend)]);
                         let layout = if run.pass.is_dye() { self.pipeline.dye_layout } else { self.pipeline.layout };
                         dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 0, &[self.atlas.set(run.page)], &[]);
@@ -1108,7 +1144,7 @@ impl VulkanRenderer {
                             None => area,
                         };
                         dev.cmd_set_scissor(cmd, 0, &[scissor]);
-                        dev.cmd_draw(cmd, 6, cut - start, 0, start);
+                        dev.cmd_draw(cmd, if run.pass == ShaderId::BLOCK { 54 } else { 6 }, cut - start, 0, start);
                         start = cut;
                         if start >= end {
                             break;
@@ -1118,6 +1154,10 @@ impl VulkanRenderer {
                 while next < misc_order.len() {
                     draw_misc(&self.misc_draws[misc_order[next]]);
                     next += 1;
+                }
+                while mark_at(mark) <= hi {
+                    self.clock_after(cmd, self.marks[mark].1);
+                    mark += 1;
                 }
             }
         }
@@ -1141,7 +1181,7 @@ impl VulkanRenderer {
                 .map_err(|e| fail(format!("begin frame: {e}")))?;
             let clock = self.frames[self.frame].clock;
             if clock != vk::QueryPool::null() {
-                self.ctx.device.cmd_reset_query_pool(cmd, clock, 0, 2);
+                self.ctx.device.cmd_reset_query_pool(cmd, clock, 0, CLOCKS);
                 // After the wait for the window's image, which is at this stage: waiting for the screen is not work.
                 self.ctx.device.cmd_write_timestamp(cmd, vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT, clock, 0);
             }
@@ -1150,6 +1190,7 @@ impl VulkanRenderer {
             if let Some(m) = &mut self.misc {
                 m.record_streams(&self.ctx, cmd, self.frame);
             }
+            self.clock_after(cmd, "pictures brought to the card");
         }
         let dev = &self.ctx.device;
         unsafe {
@@ -1216,7 +1257,7 @@ impl VulkanRenderer {
             final_barrier(target);
             if !self.screen_draws.is_empty() {
                 let g = self.screen.as_ref().expect("screen draws exist only with the screen resources");
-                g.record(&self.ctx, cmd, &self.screen_draws, (real.image, real.view), real.extent, scene.clear_color);
+                g.record(&self.ctx, cmd, &self.screen_draws, (real.image, real.view), real.extent, scene.clear_color, &|what| self.clock_after(cmd, what));
                 if split < n_inst {
                     // The HUD over the filtered frame (the last filter pass left the target in the attachment layout).
                     let wait = vk::MemoryBarrier::default().src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE).dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_READ | vk::AccessFlags::COLOR_ATTACHMENT_WRITE);
@@ -1255,9 +1296,19 @@ impl VulkanRenderer {
         let fence = self.frames[fi].fence;
         unsafe { self.ctx.device.wait_for_fences(&[fence], true, u64::MAX) }.map_err(|e| fail(format!("wait frame: {e}")))?;
         if std::mem::take(&mut self.frames[fi].clocked) {
-            let mut at = [0u64; 2];
+            let names = self.frames[fi].clock_names.take();
+            let mut at = vec![0u64; 2 + names.len()];
             if unsafe { self.ctx.device.get_query_pool_results(self.frames[fi].clock, 0, &mut at, vk::QueryResultFlags::TYPE_64) }.is_ok() {
                 self.card_ms.push(at[1].saturating_sub(at[0]) as f64 * self.ctx.timestamp_ms);
+                let mut last = at[0];
+                for (what, now) in names.into_iter().zip(&at[2..]) {
+                    let ms = now.saturating_sub(last) as f64 * self.ctx.timestamp_ms;
+                    last = last.max(*now);
+                    match self.card_parts.iter_mut().find(|p| p.0 == what) {
+                        Some(p) => p.1.push(ms),
+                        None => self.card_parts.push((what, vec![ms])),
+                    }
+                }
             }
         }
 
@@ -1606,6 +1657,16 @@ impl VulkanRenderer {
     /// How long the graphics card took for each frame so far, in ms (`TRS_STAGES=1`; empty otherwise).
     pub fn card_ms(&self) -> &[f64] {
         &self.card_ms
+    }
+
+    /// The same for each part of a frame, in the order they are drawn: what `set_marks` named, and each full-screen filter.
+    pub fn card_parts(&self) -> &[(&'static str, Vec<f64>)] {
+        &self.card_parts
+    }
+    /// For the next frame: after how many sprites each part of it ends. Only read by the card's clock.
+    pub fn set_marks(&mut self, marks: &[(usize, &'static str)]) {
+        self.marks.clear();
+        self.marks.extend_from_slice(marks);
     }
 
     /// Where a texture's first (unpadded) texel sits in the atlas: (page, x, y) in atlas pixels. The device samples at

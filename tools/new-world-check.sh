@@ -17,7 +17,7 @@ HOST="${TRS_HOST_BIN:-$M/rust/target/release/trs_host} -world $SB/Worlds/$W -sav
 cd "$RT" || exit 2
 env TRS_MENU=1 TRS_SPLASH=quick TRS_SCRIPT_WARMUP=30 TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_SAVE_DIR="$SB" TRS_CONFIG="$SB/config.json" TRS_INPUT=1 TRS_WINDOW=${WINDOW:-1280x720} TRS_FPS_CAP=60 TRS_HOST_PORT=$PORT \
   TRS_HOST_CMD="$HOST" \
-  timeout 400 "$M/rust/target/release/trs_client" > "$OUT/client.log" 2>&1
+  timeout 400 "${TRS_CLIENT_BIN:-$M/rust/target/release/trs_client}" > "$OUT/client.log" 2>&1
 echo "client ended with $?"; grep -aE 'new world|no new world|host opens|did not open|live world|character selected|error|\[menu\] end' "$OUT/client.log" | head -30
 ls "$SB/Worlds" | diff "$OUT/before.txt" - | grep '^>'
 [ $# -eq 0 ] || exit 0

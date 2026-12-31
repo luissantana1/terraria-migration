@@ -101,8 +101,8 @@ static class NetSource
 		// D7: a refused chest takes away what the player's computer had put there, but not a chest that is there.
 		("MessageBuffer.cs", 3, "\t\t\t\tif (num35 == -1)\n\t\t\t\t{\n\t\t\t\t\tWorldGen.KillTile(num32, num33);\n", "\t\t\t\tif (num35 == -1)\n\t\t\t\t{\n\t\t\t\t\tif (!ChestStands(num32, num33)) WorldGen.KillTile(num32, num33);\n"),
 		("MessageBuffer.cs", 1, "\tpublic void GetData(", "\tprivate static bool ChestStands(int x, int y) { int wide = Main.tile[x, y].type == 88 ? 3 : 2; for (int i = 0; i < 8000; i++) { Chest c = Main.chest[i]; if (c != null && x >= c.x && x < c.x + wide && y >= c.y && y < c.y + 2) return true; } return false; }\n\tpublic void GetData("),
-		// Most pairs of a shot and an NPC are far apart: that is asked first (12b).
-		("Projectile.cs", 1, "\t\t\tif (nPC.active)\n\t\t\t{\n\t\t\t\tbool flag2 = (!usesLocalNPCImmunity", "\t\t\tif (nPC.active && Terraria.Host.HostWrite.InReach(this, nPC, projRectangle))\n\t\t\t{\n\t\t\t\tbool flag2 = (!usesLocalNPCImmunity"),
+		// Most pairs of a shot and an NPC are far apart: the loop goes to the next that is near (12b, plan 90).
+		("Projectile.cs", 1, "for (int i = 0; (i < Main.maxNPCs) & keepIterating; i++)\n\t\t{\n\t\t\tNPC nPC = Main.npc[i];\n\t\t\tif (nPC.active)\n\t\t\t{\n\t\t\t\tbool flag2 = (!usesLocalNPCImmunity", "for (int i = Terraria.Host.HostWrite.NextInReach(this, 0, projRectangle); (i < Main.maxNPCs) & keepIterating; i = Terraria.Host.HostWrite.NextInReach(this, i + 1, projRectangle))\n\t\t{\n\t\t\tNPC nPC = Main.npc[i];\n\t\t\tif (nPC.active)\n\t\t\t{\n\t\t\t\tbool flag2 = (!usesLocalNPCImmunity"),
 	};
 
 	public static string Fit(string file, string text, bool state)

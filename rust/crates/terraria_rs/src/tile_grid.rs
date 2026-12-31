@@ -66,6 +66,35 @@ pub(crate) fn grid() -> &'static Mutex<Option<Grid>> {
 
 /// Allocates or clears the Rust-owned grid and returns a stable pointer to its first record.
 /// The vector is never resized while C# holds this pointer.
+/// So many places without a tile. The system gives memory only for what is written: a window knows a small part of its world.
+fn no_tiles(len: usize) -> Vec<TileRecord> {
+    let layout = std::alloc::Layout::array::<TileRecord>(len).expect("a world fits into memory");
+    if layout.size() == 0 {
+        return Vec::new();
+    }
+    // SAFETY: room for `len` records from the allocator of `Vec`; a record is numbers only, and all zero is its default.
+    unsafe {
+        let p = std::alloc::alloc_zeroed(layout) as *mut TileRecord;
+        if p.is_null() {
+            std::alloc::handle_alloc_error(layout);
+        }
+        Vec::from_raw_parts(p, len, len)
+    }
+}
+
+/// Writes the tiles of a rectangle (ends exclusive, cut to the world). False without a grid.
+pub fn write_tiles(x0: i32, y0: i32, x1: i32, y1: i32, tile: impl Fn(i32, i32) -> TileRecord) -> bool {
+    let mut lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_mut() else { return false };
+    let (y0, y1) = (y0.max(0), y1.min(g.height as i32));
+    for x in x0.max(0)..x1.min(g.width as i32) {
+        for y in y0..y1 {
+            g.records[x as usize * g.height + y as usize] = tile(x, y);
+        }
+    }
+    true
+}
+
 pub fn trs_tile_grid_allocate(
     width: i32,
     height: i32,
@@ -86,7 +115,7 @@ pub fn trs_tile_grid_allocate(
         *lock = Some(Grid {
             width: width as usize,
             height: height as usize,
-            records: vec![TileRecord::default(); len],
+            records: no_tiles(len),
             solid: Vec::new(),
             solid_top: Vec::new(),
             platforms: Vec::new(),
