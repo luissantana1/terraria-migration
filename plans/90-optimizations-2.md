@@ -155,3 +155,20 @@ Left: in an empty test world without an underworld Cheat Sheet's "Hell" runs out
 - **The water filter also runs when no water is in view**, where it changes nothing (a test says so). Leaving it out then would save 1.5 ms of 5.5; without any filter the detour over a second picture goes too.
 - The sky is painted in full layers over each other (the gradient, walls of clouds, mountains, trees), and the ground then covers much of it. Leaving out what lies behind solid ground could save up to 1 to 2 ms where
   little sky is seen, but needs care with light and see-through edges.
+
+### Built from it (2026-12-31, asked for by the user)
+
+- `FilterWaterDistortion` is not drawn without water in view (`filters.rs`): 1.5 ms less, and where no other filter runs the detour over a second picture goes too.
+- The sky and the hills are cut to the smallest box around the cells of the view that no solid tile, wall or black strip hides, nor the black under the surface (`trs_client/src/sky_box.rs`); with no such cell none of it is
+  drawn, clouds and mods' skies included. `Content::hiding` knows of each sheet of tiles and walls where it is solid. Painted and see-through ones do not count. With gravity turned over it is all or nothing.
+- What stays as in the original: a cave above the surface line of the world without a wall behind it shows the sky. Under that line the original draws no sky (up to some rows), so there was little to save there.
+
+| the card, ms a frame | before | now |
+|---|---|---|
+| On the surface: sky and background | 2.57 | 1.60 |
+| Closed pockets at six depths: sky and background | 2.37 | 1.30 |
+| Deep cave, whole frame (median) | 2.44 | 0.95 |
+
+On the processor it costs about 0.02 ms a frame.
+**Check:** a build that paints all that is left out in pink (not kept): no pink in 40 pictures (surface, forest, cave, pockets at six depths, those also zoomed in). Two runs of the old version differ as much as old and new.
+Not checked in a running game: water in view, gravity turned over.

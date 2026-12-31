@@ -78,16 +78,9 @@ pub struct FilterLayer {
     pub moon_target: Option<[f32; 2]>,
     /// The scene metrics' facts the filters read (visual follow-up, vanilla-capture compare): the zones and the graveyard tile count.
     pub facts: SceneFacts,
-    /// The water distortion pass's two stand-ins (visual follow-up, item 10): the "no distortion" image and an empty water target.
-    water_standins: Option<(MiscImageId, MiscImageId)>,
     /// The waves and the water of this frame ([`crate::water::Waves::frame`]); `None` without water in view.
     pub water: Option<crate::water::Images>,
 }
-
-/// `WaterShaderData._noDistortionTexture`: one pixel `new Color(0.5f, 0.5f, 0f, 1f)` (FNA's float constructor truncates: 127).
-pub const NO_DISTORTION_PIXEL: [u8; 4] = [127, 127, 0, 255];
-/// `Main.waterTarget` where no liquid is in view: transparent black (the pass reads its alpha as the water mask).
-pub const NO_WATER_PIXEL: [u8; 4] = [0, 0, 0, 0];
 
 impl FilterLayer {
     /// The closest NPCs of the towers 493, 507, 422, 517 and the Moon Lord 398 (plan 69, L4 part 3), in that order.
@@ -100,17 +93,11 @@ impl FilterLayer {
             return None;
         }
         eprintln!("[client] screen filters on (TRS_FILTERS=1): the registry's 27 filters and 2 overlays, quiet scene metrics");
-        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water_standins: None, water: None })
+        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water: None })
     }
 
     /// Loads the images the visible filters use (`Images/Misc/noise` and the others), once each.
     pub fn prepare(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
-        if self.water_standins.is_none() {
-            let mut one = |rgba: [u8; 4]| renderer.add_misc_image(trs_render::TextureData { width: 1, height: 1, pad: 0, rgba: rgba.to_vec() }).ok();
-            if let (Some(a), Some(b)) = (one(NO_DISTORTION_PIXEL), one(NO_WATER_PIXEL)) {
-                self.water_standins = Some((a, b));
-            }
-        }
         let wanted: Vec<String> = self.scene.filters.iter().filter(|f| f.is_visible()).flat_map(|f| f.shader.images.iter().flatten().cloned()).collect();
         for name in wanted {
             if self.images.contains_key(&name) {
@@ -261,7 +248,10 @@ impl FilterLayer {
             let mut images = [None, None, None];
             let mut sampler = MiscSampler::LinearWrap;
             // `WaterShaderData.Apply`: image 1 is the distortion target (`_noDistortionTexture` without ripples), image 2 `Main.waterTarget`.
-            // Without water in view a neutral pair makes the pass the identity.
+            // Without water in view it would change nothing: it is left out.
+            if s.pass == "FilterWaterDistortion" && self.water.is_none() {
+                continue;
+            }
             let mut at = (match s.kind {
                 trs_present::filter_state::ShaderKind::MoonLord { aim_at_player: true } => v.camera,
                 trs_present::filter_state::ShaderKind::MoonLord { .. } => self.moon_target.unwrap_or_default(),
@@ -272,9 +262,6 @@ impl FilterLayer {
                     (images[1], images[2]) = (Some(w.waves.0), Some(w.water.0));
                     (image_size[2], image_size[3]) = (w.waves.1, w.water.1);
                     at = ([tl[0] - w.water.2[0], tl[1] - w.water.2[1]], [tl[0] - w.waves.2[0], tl[1] - w.waves.2[1]]);
-                } else if let Some((nodist, nowater)) = self.water_standins {
-                    images[1] = Some(nodist);
-                    images[2] = Some(nowater);
                 }
             }
             if let Some(name) = &s.images[0] {
@@ -324,21 +311,23 @@ impl FilterLayer {
 mod tests {
     use super::*;
 
-    /// Visual follow-up, item 10: the water distortion pass reads sampler 2 (the distortion target) and sampler 3 (`Main.waterTarget`).
-    /// Unbound they read as the white stand-in, which the pass takes for "all water, strong distortion" and lifts the frame toward
-    /// blue (a noon sky pixel of (68, 72, 245) came out (83, 87, 255)). The draw carries the neutral pair instead.
+    /// `WaterShaderData._noDistortionTexture`: one pixel `new Color(0.5f, 0.5f, 0f, 1f)` (FNA's float constructor truncates: 127).
+    const NO_DISTORTION_PIXEL: [u8; 4] = [127, 127, 0, 255];
+    /// `Main.waterTarget` where no liquid is in view: transparent black (the pass reads its alpha as the water mask).
+    const NO_WATER_PIXEL: [u8; 4] = [0, 0, 0, 0];
+
+    /// Without water in view the pass would change nothing (the test below): it is not drawn. With water it has the waves and the water.
     #[test]
-    fn the_water_pass_gets_the_neutral_distortion_and_an_empty_water_target() {
-        assert_eq!(NO_DISTORTION_PIXEL, [127, 127, 0, 255]);
-        assert_eq!(NO_WATER_PIXEL[3], 0);
-        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water_standins: Some((MiscImageId(7), MiscImageId(8))), water: None };
+    fn the_water_pass_is_drawn_only_with_water_in_view() {
+        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water: None };
         let v = WorldView::new(trs_world::World::new(40, 40), 1);
         layer.advance(&v, (1920, 1018), Duration::from_millis(100));
-        let draws = layer.draws(&v, (1920, 1018), 0.0);
         let water = screen_pass_index("FilterWaterDistortion").unwrap();
+        assert!(layer.draws(&v, (1920, 1018), 0.0).iter().all(|d| d.pass != water));
+        layer.water = Some(crate::water::Images { waves: (MiscImageId(7), [1.0; 2], [0.0; 2]), water: (MiscImageId(8), [1.0; 2], [0.0; 2]) });
+        let draws = layer.draws(&v, (1920, 1018), 0.0);
         let d = draws.iter().find(|d| d.pass == water).expect("the water pass is in the visible chain by default (WaveQuality 2)");
-        assert_eq!(d.images[1], Some(MiscImageId(7)));
-        assert_eq!(d.images[2], Some(MiscImageId(8)));
+        assert_eq!((d.images[1], d.images[2]), (Some(MiscImageId(7)), Some(MiscImageId(8))));
     }
 
     /// The pass on the CPU reference (`screen_draw::run_pixel_tinted`, the same code the device pass is checked against) over a noon sky

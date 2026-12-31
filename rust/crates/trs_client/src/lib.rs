@@ -106,6 +106,7 @@ pub mod slot_host;
 pub mod smooth;
 pub mod stages;
 pub mod sound_effects;
+pub mod sky_box;
 pub mod sun;
 pub mod shake;
 pub mod switches;

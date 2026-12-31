@@ -11,7 +11,8 @@ came, in no world, because the condition looks into the piggy bank: mods now rea
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
 **The last thing done:** **after plan 90, B and C** (2026-12-31, asked for by the user; not yet played): the window mods (Cheat Sheet, Recipe Browser, Point Shop) are real Rust now instead of being run step by step, two and a half
-times as fast; `made` is 21: **mods must be translated again.** The card's time is measured by part (end of plan 90); nothing of that is built. The user keeps two others for later: smoother entering of worlds (A) and a faster
+times as fast; `made` is 21: **mods must be translated again.** The card's time is measured by part (end of plan 90), and from that: the filter of
+moving water runs only with water in view, and the sky is drawn only where the ground leaves it free (`sky_box.rs`). The user keeps two others for later: smoother entering of worlds (A) and a faster
 start with mods (D).
 
 **Before it:** **plan 90, the end** (2026-12-31, asked for by the user; not yet played): the launcher asks for memory in large pages (120 MB less in each program; other memory managers were slower), and releases

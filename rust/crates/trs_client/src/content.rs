@@ -41,6 +41,8 @@ pub struct Content {
     misc_images: HashMap<String, Option<(MiscImageId, (i32, i32))>>,
     /// How solid the backgrounds and clouds are, a texel in four each way: what hides the sun ([`Content::solidity`]).
     solid: HashMap<TextureId, (usize, Vec<u8>)>,
+    /// Where the sheets of tiles and walls hide the sky ([`crate::sky_box`]).
+    pub hiding: HashMap<TextureId, crate::sky_box::Solid>,
 }
 
 impl Content {
@@ -70,7 +72,7 @@ impl Content {
             load_finished: None,
             glyphs: Vec::new(),
             dye_images: HashMap::new(),
-            misc_images: HashMap::new(), solid: HashMap::new(),
+            misc_images: HashMap::new(), solid: HashMap::new(), hiding: HashMap::new(),
         };
         content.request_font("Fonts/Mouse_Text");
         content
@@ -176,12 +178,15 @@ impl Content {
                 let texels = (0..inner[1]).step_by(4).flat_map(|y| (0..inner[0]).step_by(4).map(move |x| (x, y)));
                 (inner[0].div_ceil(4), texels.map(|(x, y)| t.rgba[((y + pad) * w + x + pad) * 4 + 3]).collect::<Vec<u8>>())
             });
+            let hiding = (key.starts_with("Images/Tiles_") || key.starts_with("Images/Wall_"))
+                .then(|| crate::sky_box::Solid::new(inner[0], inner[1], |x, y| t.rgba[((y + pad) * w + x + pad) * 4 + 3]));
             let data = TextureData { width: t.width, height: t.height, pad: atlas::PAD, rgba: t.rgba };
             self.dims.insert(key, (t.width - 2 * atlas::PAD, t.height - 2 * atlas::PAD));
             match renderer.add_texture(data) {
                 Ok(tex) => {
                     self.sheets[id as usize].1 = Some(tex);
                     self.solid.extend(solid.map(|s| (tex, s)));
+                    self.hiding.extend(hiding.map(|s| (tex, s)));
                 }
                 Err(e) => self.failed.push(format!("{}: {e}", self.sheets[id as usize].0)),
             }

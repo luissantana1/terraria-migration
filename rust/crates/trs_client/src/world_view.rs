@@ -562,6 +562,13 @@ impl WorldView {
         self.timings.sprite_count += out.len() as u64;
     }
 
+    /// The box around what the walls and tiles of the last [`WorldView::draw`] leave free of the sky ([`crate::sky_box::seen`]).
+    pub fn sky_seen(&self, view: (u32, u32), content: &Content, black: Option<[f32; 2]>) -> [f32; 4] {
+        let cam = self.top_left(view).map(f32::floor);
+        let solid = |t: Tex| self.textures.get(&t).copied().flatten().and_then(|id| content.hiding.get(&id));
+        crate::sky_box::seen(&self.cmds, &solid, cam, [view.0 as f32 / self.zoom, view.1 as f32 / self.zoom], self.zoom, black)
+    }
+
     /// Fills `cmds` and `trees` with what `area` shows, and says where the walls begin and end, where the queued specials belong, and where what lies before the solid tiles and those end. The rows are drawn in `parts` parts side by
     /// side and put together in their order: the lists do not depend on `parts` or on the number of threads.
     fn lists(&mut self, area: Area, liquid_area: Area, parts: usize) -> [usize; 5] {

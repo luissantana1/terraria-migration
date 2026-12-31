@@ -2056,6 +2056,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             furniture.prepare(&mut content, &mut renderer);
             mod_show.world(terraria_rs::item::modded::place::BEHIND, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
+            // The sky is drawn only where the ground leaves it free. (Turned over, the view's box is another one: only all or nothing then.)
+            if let Some(b) = &bg {
+                let (which, black) = b.hideable.clone();
+                let seen = v.sky_seen((dw, dh), &content, black);
+                let none = seen[2] <= 0.0 || seen[3] <= 0.0;
+                if none || local_grav_dir == 1.0 {
+                    trs_client::sky_box::cut(&mut sprites[which], seen);
+                }
+                if none {
+                    bg_misc.clear();
+                }
+            }
             for (mut all, at) in slot_misc.into_iter().zip(v.parts_at) {
                 all.iter_mut().for_each(|m| m.shift(at));
                 npc_misc.append(&mut all);
