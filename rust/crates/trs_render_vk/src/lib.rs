@@ -83,6 +83,8 @@ const OFFSCREEN_FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;
 static SPRITE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.vert.spv"));
 // The dye passes' vertex stage: the same geometry, with the texcoord over the whole texture and the block index in v_params_b (7g3 d).
 static SPRITE_DYE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite_dye.vert.spv"));
+/// The blocks of the ground, cut into their pieces.
+static BLOCK_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/block.vert.spv"));
 static SPRITE_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.frag.spv"));
 /// The plain sprite pass with LinearClamp (plan 70, 8b1), `shaders/sprite_linear.frag`.
 static SPRITE_LINEAR_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite_linear.frag.spv"));
@@ -106,12 +108,14 @@ fn pass_code() -> Vec<(ShaderId, &'static [u8])> {
         passes.push((ShaderId::dye(i as u16), *code));
     }
     passes.push((ShaderId::ITEM_GLOW, ITEM_GLOW_FRAG));
+    passes.push((ShaderId::BLOCK, SPRITE_FRAG));
     passes
 }
 
 /// The compiled shaders, for the SPIR-V checks in the tests.
-pub fn shader_binaries() -> [(&'static str, &'static [u8]); 8] {
+pub fn shader_binaries() -> [(&'static str, &'static [u8]); 9] {
     [
+        ("block.vert", BLOCK_VERT),
         ("sprite.vert", SPRITE_VERT),
         ("sprite_dye.vert", SPRITE_DYE_VERT),
         ("sprite.frag", SPRITE_FRAG),
@@ -555,9 +559,10 @@ impl SpritePipeline {
         };
         let vert = shader_module(ctx, SPRITE_VERT);
         let dye_vert = shader_module(ctx, SPRITE_DYE_VERT);
-        let made = match (&vert, &dye_vert) {
-            (Ok(v), Ok(d)) => Self::build_passes(ctx, layout, dye_layout, *v, *d, format),
-            (Err(e), _) | (_, Err(e)) => Err(fail(e.0.clone())),
+        let block_vert = shader_module(ctx, BLOCK_VERT);
+        let made = match (&vert, &dye_vert, &block_vert) {
+            (Ok(v), Ok(d), Ok(b)) => Self::build_passes(ctx, layout, dye_layout, [*v, *d, *b], format),
+            (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => Err(fail(e.0.clone())),
         };
         unsafe {
             if let Ok(v) = vert {
@@ -565,6 +570,9 @@ impl SpritePipeline {
             }
             if let Ok(d) = dye_vert {
                 dev.destroy_shader_module(d, None);
+            }
+            if let Ok(b) = block_vert {
+                dev.destroy_shader_module(b, None);
             }
         }
         match made {
@@ -580,7 +588,7 @@ impl SpritePipeline {
     }
 
     /// The plain sprite pipelines (`sprite.frag`) and one set per built-in pass; all or nothing.
-    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, dye_layout: vk::PipelineLayout, vert: vk::ShaderModule, dye_vert: vk::ShaderModule, format: vk::Format) -> Result<([vk::Pipeline; BLEND_MODES], [vk::Pipeline; BLEND_MODES], [vk::Pipeline; BLEND_MODES], Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])>)> {
+    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, dye_layout: vk::PipelineLayout, [vert, dye_vert, block_vert]: [vk::ShaderModule; 3], format: vk::Format) -> Result<([vk::Pipeline; BLEND_MODES], [vk::Pipeline; BLEND_MODES], [vk::Pipeline; BLEND_MODES], Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])>)> {
         let plain = Self::build_with(ctx, layout, vert, SPRITE_FRAG, format)?;
         let linear = match Self::build_with(ctx, layout, vert, SPRITE_LINEAR_FRAG, format) {
             Ok(p) => p,
@@ -602,7 +610,7 @@ impl SpritePipeline {
         };
         let mut passes: Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])> = Vec::new();
         for (id, code) in pass_code() {
-            let (l, v) = if id.is_dye() { (dye_layout, dye_vert) } else { (layout, vert) };
+            let (l, v) = if id.is_dye() { (dye_layout, dye_vert) } else { (layout, if id == ShaderId::BLOCK { block_vert } else { vert }) };
             match Self::build_with(ctx, l, v, code, format) {
                 Ok(p) => passes.push((id, p)),
                 Err(e) => {
@@ -781,10 +789,11 @@ pub(crate) fn submit_once(ctx: &Context, record: impl FnOnce(vk::CommandBuffer))
     result
 }
 
-/// The unit quad as two triangles, in a device-local buffer filled through a staging buffer.
+/// The unit quad as two triangles, once for every piece of a block (`block.vert`; all others draw the first), in a device-local buffer filled through a staging buffer.
 fn upload_quad(ctx: &mut Context) -> Result<Buffer> {
     const QUAD: [[f32; 2]; 6] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-    let bytes: &[u8] = unsafe { std::slice::from_raw_parts(QUAD.as_ptr().cast(), std::mem::size_of_val(&QUAD)) };
+    let all = [QUAD; 9];
+    let bytes: &[u8] = unsafe { std::slice::from_raw_parts(all.as_ptr().cast(), std::mem::size_of_val(&all)) };
     let size = bytes.len() as u64;
     let mut staging = Buffer::new(ctx, size, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, "quad staging")?;
     staging.mapped()[..bytes.len()].copy_from_slice(bytes);
@@ -1108,7 +1117,7 @@ impl VulkanRenderer {
                             None => area,
                         };
                         dev.cmd_set_scissor(cmd, 0, &[scissor]);
-                        dev.cmd_draw(cmd, 6, cut - start, 0, start);
+                        dev.cmd_draw(cmd, if run.pass == ShaderId::BLOCK { 54 } else { 6 }, cut - start, 0, start);
                         start = cut;
                         if start >= end {
                             break;

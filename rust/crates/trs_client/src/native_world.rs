@@ -14,6 +14,7 @@ use std::cell::Cell;
 use std::ptr;
 
 use terraria_rs::sim::snapshot::EntitySnap;
+use crate::tile_feed::FrameRegion;
 use terraria_rs::tile_grid::{self, TileRecord, RECORD_SIZE};
 use trs_present::dust::{Color, DustWorld, NpcView, PlayerView, ProjectileView, TileFlags, Vec2};
 use trs_present::gore::GoreWorld;
@@ -108,16 +109,20 @@ fn light_to_color(l: [f32; 3]) -> Color {
     Color::new(byte(l[0]), byte(l[1]), byte(l[2]), 255)
 }
 
-/// Fills the native collision grid from `world` and sets its rule tables (`Main.tileSolid`, `tileSolidTop`,
-/// `tileNoAttach`, `TileID.Sets.Platforms`, the closed doors). Call once per world load, before any collision.
+/// Makes the native collision grid for `world`, with all its tiles.
 pub fn load_collision_grid(world: &World) -> Result<(), i32> {
-    let (w, h) = (world.width as i32, world.height as i32);
-    let mut ptr: *mut TileRecord = ptr::null_mut();
-    check(tile_grid::trs_tile_grid_allocate(w, h, RECORD_SIZE, &mut ptr))?;
-    for x in 0..w {
-        for y in 0..h {
+    start_collision_grid(world)?;
+    let all = FrameRegion { x0: 0, y0: 0, x1: world.width as i32, y1: world.height as i32, reset: true };
+    update_collision_grid(world, &[all]);
+    Ok(())
+}
+
+/// Takes over the tiles of `regions`: what the host sent since the last time (`TileFeed::take_frame_regions`).
+pub fn update_collision_grid(world: &World, regions: &[FrameRegion]) {
+    for r in regions {
+        tile_grid::write_tiles(r.x0, r.y0, r.x1, r.y1, |x, y| {
             let t = world.tile(x, y);
-            let rec = TileRecord {
+            TileRecord {
                 tile_type: t.tile_type,
                 wall: t.wall,
                 liquid: t.liquid,
@@ -129,11 +134,17 @@ pub fn load_collision_grid(world: &World) -> Result<(), i32> {
                 frame_y: t.frame_y,
                 present: 1,
                 reserved: 0,
-            };
-            // SAFETY: `trs_tile_grid_allocate` returned `w * h` records; the index is below `w * h`.
-            unsafe { *ptr.add(x as usize * h as usize + y as usize) = rec };
-        }
+            }
+        });
     }
+}
+
+/// An empty grid of the world's size with its rule tables (`Main.tileSolid`, `tileSolidTop`,
+/// `tileNoAttach`, `TileID.Sets.Platforms`, the closed doors). Call once per world load, before any collision.
+pub fn start_collision_grid(world: &World) -> Result<(), i32> {
+    let (w, h) = (world.width as i32, world.height as i32);
+    let mut ptr: *mut TileRecord = ptr::null_mut();
+    check(tile_grid::trs_tile_grid_allocate(w, h, RECORD_SIZE, &mut ptr))?;
     let table = |set: &trs_world::idset::IdSet| -> Vec<u8> { (0..VANILLA_TILE_COUNT).map(|i| (set.get(i) != 0) as u8).collect() };
     let solid = table(&main::TILE_SOLID);
     let solid_top = table(&main::TILE_SOLID_TOP);
@@ -357,6 +368,11 @@ mod tests {
         let na = NativeWorld::new(&world, light_map(4, 4, [0.0; 3]));
         let v = na.tile_collision(Vec2::new(160.0, 472.0), Vec2::new(0.0, 16.0), 8, 8, false, false, 1);
         assert_eq!(v, Vec2::new(0.0, 0.0));
+        // The floor dug away under it, as the feed tells it: it falls. Tests share the one grid, so this stays in this test.
+        let dug = world_with_floor(100, 100, 40);
+        update_collision_grid(&dug, &[FrameRegion { x0: 0, y0: 20, x1: 32, y1: 36, reset: false }]);
+        assert_eq!(na.tile_collision(Vec2::new(160.0, 472.0), Vec2::new(0.0, 16.0), 8, 8, false, false, 1), Vec2::new(0.0, 16.0));
+        assert_eq!(na.tile_collision(Vec2::new(800.0, 472.0), Vec2::new(0.0, 16.0), 8, 8, false, false, 1), Vec2::new(0.0, 0.0));
         // A box in the air keeps its velocity.
         let free = na.tile_collision(Vec2::new(160.0, 200.0), Vec2::new(0.0, 16.0), 8, 8, false, false, 1);
         assert_eq!(free, Vec2::new(0.0, 16.0));

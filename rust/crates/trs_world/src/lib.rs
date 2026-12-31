@@ -90,13 +90,36 @@ pub struct HeaderBg {
     pub set_bg: Option<[u8; 13]>,
 }
 
+/// So many empty places. The system gives the memory of each only when something is written there: a player sees a small part of a world,
+/// and what he never came near takes nothing.
+pub(crate) fn empty<T: Empty>(n: usize) -> Vec<T> {
+    let layout = std::alloc::Layout::array::<T>(n).expect("a world fits into memory");
+    if layout.size() == 0 {
+        return Vec::new();
+    }
+    // SAFETY: the memory has the size and alignment of `n` values, all bits zero is one of them (`Empty`), and it comes from the allocator of `Vec`.
+    unsafe {
+        let p = std::alloc::alloc_zeroed(layout) as *mut T;
+        if p.is_null() {
+            std::alloc::handle_alloc_error(layout);
+        }
+        Vec::from_raw_parts(p, n, n)
+    }
+}
+/// # Safety
+/// Plain numbers only, and `default()` has all of them zero.
+pub(crate) unsafe trait Empty: Copy + Default {}
+// SAFETY: all fields are numbers, and the derived default is zero (test `empty_places_are_the_default_ones`).
+unsafe impl Empty for Tile {}
+unsafe impl Empty for map_colour::MapTile {}
+
 impl World {
     pub fn new(width: usize, height: usize) -> Self {
         Self {
             name: String::new(),
             width,
             height,
-            tiles: vec![Tile::default(); width * height],
+            tiles: empty(width * height),
             version: 0,
             world_surface: height as f64 * 0.3,
             rock_layer: height as f64 * 0.4,
@@ -153,5 +176,17 @@ impl World {
 
     pub fn tile_mut(&mut self, x: i32, y: i32) -> &mut Tile {
         &mut self.tiles[x as usize * self.height + y as usize]
+    }
+}
+
+#[cfg(test)]
+mod empty_tests {
+    use super::*;
+
+    #[test]
+    fn empty_places_are_the_default_ones() {
+        assert!(empty::<Tile>(1000).iter().all(|t| *t == Tile::default()));
+        assert!(empty::<map_colour::MapTile>(1000).iter().all(|t| *t == map_colour::MapTile::default()));
+        assert!(empty::<Tile>(0).is_empty());
     }
 }

@@ -317,19 +317,21 @@ impl Content {
     /// asked for (plan 72, 10a.5: the production UI bridge gives its font pages to the batch). `None` when the font is not
     /// loaded or the upload fails.
     pub fn font_page(&mut self, index: usize, page: u32, renderer: &mut dyn Renderer) -> Option<TextureId> {
-        Self::upload_font_page(&mut self.font_pages, &self.fonts, index, page, renderer)
+        Self::upload_font_page(&mut self.font_pages, &mut self.fonts, index, page, renderer)
     }
 
-    fn upload_font_page(pages: &mut HashMap<(usize, u32), TextureId>, fonts: &[FontSlot], index: usize, page: u32, renderer: &mut dyn Renderer) -> Option<TextureId> {
+    fn upload_font_page(pages: &mut HashMap<(usize, u32), TextureId>, fonts: &mut [FontSlot], index: usize, page: u32, renderer: &mut dyn Renderer) -> Option<TextureId> {
         if let Some(t) = pages.get(&(index, page)) {
             return Some(*t);
         }
-        let font = fonts.get(index)?.font.as_ref()?.as_ref()?;
-        let texture = font.pages.get(page as usize)?;
+        let font = fonts.get_mut(index)?.font.as_mut()?.as_mut()?;
+        let texture = font.pages.get_mut(page as usize)?;
         let padded = atlas::extrude(texture, atlas::PAD);
         let data = TextureData { width: padded.width, height: padded.height, pad: atlas::PAD, rgba: padded.rgba };
         let t = renderer.add_texture(data).ok()?;
         pages.insert((index, page), t);
+        // The card has it now: nobody asks for the pixels again (800 MB for the letters of all languages).
+        texture.rgba = Vec::new();
         Some(t)
     }
 
@@ -341,7 +343,7 @@ impl Content {
         let border = [0.0, 0.0, 0.0, color[3]];
         for (dx, dy, c) in [(-2.0, 0.0, border), (2.0, 0.0, border), (0.0, -2.0, border), (0.0, 2.0, border), (0.0, 0.0, color)] {
             for g in &self.glyphs {
-                let Some(tex) = Self::upload_font_page(&mut self.font_pages, &self.fonts, 0, g.page, renderer) else { continue };
+                let Some(tex) = Self::upload_font_page(&mut self.font_pages, &mut self.fonts, 0, g.page, renderer) else { continue };
                 let [sx, sy, sw, sh] = g.src.map(|v| v as f32);
                 out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c), shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point });
             }

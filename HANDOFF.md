@@ -1,4 +1,4 @@
-# Handoff: project state (2026-12-30)
+# Handoff: project state (2026-12-31)
 
 ## Start here
 
@@ -10,7 +10,10 @@ half done.
 came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
 Calamity stops ("a List that is null", its list of minibosses with a life bar).
 
-**The last thing done:** **plan 89** (2026-12-30, asked for by the user): measured where the time goes in fights with the most enemies. Most to gain: Cheat Sheet and Recipe Browser (2.3 of 10.4 ms with
+**The last thing done:** **plan 90, first part** (2026-12-31, asked for by the user; not yet played): the window takes 438 instead of 2,613 MB with Calamity (the letters lay in memory twice), lit blocks are cut
+by the graphics card (1 ms less a frame), and dust and gore fall on ground that was dug, built or reached later. **Next, on the user's word:** 1, 2, 3, 4 of plan 90, then 6 and 7.
+
+**Before it:** **plan 89** (2026-12-30, asked for by the user): measured where the time goes in fights with the most enemies. Most to gain: Cheat Sheet and Recipe Browser (2.3 of 10.4 ms with
 closed windows, and the spikes). The clean-up and the look-ups of the interpreted mods are built since (2026-12-31, `made` 19): 10.4 to 9.5 ms, the slowest 1 % 15.5 to 10.6; mods must be translated again; next there: shots against creatures near them.
 
 **Before it:** **plan 88** (2026-12-30, asked for by the user; not yet played): mods aim as in vanilla, look along a line last, and boss fights can be measured (`--boss`). The boss fights showed two

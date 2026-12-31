@@ -435,7 +435,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     let mut effects = match &world {
         Some(v) => Effects::from_env().map(|mut fx| {
-            fx.load_world(&v.world);
+            fx.load_world(&v.world, tile_feed.as_ref());
             fx
         }),
         None => None,
@@ -795,6 +795,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let (mut csv_last, mut csv_tick_wait, mut csv_prev_tick): (Option<Instant>, f64, Option<u32>) = (None, 0.0, None);
     let mut stages = trs_client::stages::Stages::from_env();
     let mut frame_began = Instant::now();
+    let mut spare = trs_client::spare_memory::Spare::default();
     'main: loop {
         stages.frame();
         if frame_began.elapsed() > Duration::from_millis(30) {
@@ -1387,7 +1388,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
                         for block in s.events().iter().filter_map(|e| e.tiles.as_ref()) {
                             f.apply(&mut v.world, block)?;
-                            v.frame_regions(&f.take_frame_regions());
+                            let regions = f.take_frame_regions();
+                            v.frame_regions(&regions);
+                            // What dust and gore fall on, and what hides the sight.
+                            trs_client::native_world::update_collision_grid(&v.world, &regions);
                         }
                         // Plan 72, 10a.4 side block: the world header and scene flags of this tick (every tick, as the file's).
                         if let Some(side) = s.side() {
@@ -1732,6 +1736,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             ui_bridge.forget(&key);
         }
         content.pump(&mut renderer);
+        {
+            let s = renderer.stats();
+            spare.frame(s.uploaded_bytes, s.textures == s.textures_ready);
+        }
         stages.lap("world inputs");
         let (dw, dh) = view_size(&platform, &renderer);
         if (dw, dh) != last_view_logged {
@@ -2947,7 +2955,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Ok((mut s, v, feed)) => {
                         s.say_again();
                         effects = Effects::from_env().map(|mut fx| {
-                            fx.load_world(&v.world);
+                            fx.load_world(&v.world, Some(&feed));
                             fx
                         });
                         let mut mc = trs_client::map_client::MapClient::new(v.world.width, v.world.height);

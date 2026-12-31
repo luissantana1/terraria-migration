@@ -1054,6 +1054,7 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     // How much of it is as it was the last time, by its kind; and how long the state takes to read.
     let mut sent: std::collections::BTreeMap<u8, (Vec<u8>, usize, usize)> = Default::default();
     let mut reads = vec![];
+    let (mut chunks, mut scans, mut tiles) = (std::collections::HashMap::new(), vec![], 0xcbf29ce484222325u64);
     let kinds = of_crowd(&h.g);
     let mut seen = Seen::default();
     let foe = foe.map(|f| h.g.mods.loaded.number(crate::mods::load::What::Npc, &f).unwrap_or_else(|| panic!("there is no NPC {f}")));
@@ -1094,6 +1095,15 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
                 }
             }
         }
+        // The tiles around him, as a window of 1920 x 1080 asks for them.
+        let at = h.me().position.get();
+        let [cx, cy] = [(at.x as i32 / 16 - 60).max(0) / 32 - 2, (at.y as i32 / 16 - 34).max(0) / 32 - 2].map(|c| c.max(0) * 32);
+        let mut ask = vec![0x91, 0, 0, 0];
+        [cx, cy, (h.g.grid.width() - cx).min(288), (h.g.grid.height() - cy).min(224)].map(|v| ask.extend(v.to_le_bytes()));
+        let t = Instant::now();
+        let b = link::tiles(&mut chunks, &h.g, &ask).unwrap_or_else(|e| panic!("{}", e.1));
+        scans.push(t.elapsed().as_secs_f64() * 1e3);
+        tiles = b.iter().fold(tiles, |p, v| (p ^ *v as u64).wrapping_mul(0x100000001b3));
         // Walks to the right, a jump now and then.
         let held: u32 = if i % 60 < 20 { 0b11000 } else { 0b01000 };
         up.input[4..8].copy_from_slice(&held.to_le_bytes());
@@ -1108,6 +1118,7 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     if foe.is_some() {
         println!("[BOSS] {seen:?}");
     }
+    println!("[TILES] what changed around him: {}, sent {tiles:016x}", of(&scans));
     println!("[PRINT] {print:016x}");
     let p = h.me();
     println!("{} stands at {:?}, life {}", path(&p.name.get()), p.position.get(), p.stat_life.get());

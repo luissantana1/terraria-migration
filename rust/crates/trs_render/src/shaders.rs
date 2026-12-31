@@ -204,6 +204,9 @@ impl ShaderId {
     /// The crafted item's glow, the id after the misc passes. `params`: the colour (0-2) and the saturation (3).
     pub const ITEM_GLOW: ShaderId = ShaderId(MISC_BASE + MISC_PASSES as u16);
 
+    /// A lit block of the ground that the card cuts into its nine or four pieces (`block_corners`): the plain look of each.
+    pub const BLOCK: ShaderId = ShaderId(OWN_BASE - 1);
+
     /// vanilla's `TileShader` pass `i` (0-43): the id after `HorizonClouds`. Panics for `i` outside 0-43.
     pub fn tile(i: u16) -> ShaderId {
         assert!((i as usize) < TILE_PASSES, "TileShader pass {i} is not built (0-43)");

@@ -150,6 +150,15 @@ impl TileFeed {
         std::mem::take(&mut self.regions)
     }
 
+    /// The chunks the host has sent so far.
+    pub fn seen(&self) -> Vec<FrameRegion> {
+        let all = (0..self.chunks_x).flat_map(|cx| (0..self.chunks_y).map(move |cy| (cx, cy)));
+        all.filter(|(cx, cy)| self.chunk_seen(*cx, *cy))
+            .map(|(cx, cy)| (cx * CHUNK, cy * CHUNK))
+            .map(|(x0, y0)| FrameRegion { x0, y0, x1: (x0 + CHUNK).min(self.width), y1: (y0 + CHUNK).min(self.height), reset: false })
+            .collect()
+    }
+
     fn chunk_seen(&self, cx: i32, cy: i32) -> bool {
         self.refreshed[(cx * self.chunks_y + cy) as usize] != 0
     }

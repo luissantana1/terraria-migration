@@ -81,6 +81,7 @@ pub struct WorldView {
     /// `TRS_PAINT=1`: painted tiles and walls are drawn through their TileShader passes (plan 69, 7g2 e). Off, every draw is
     /// the plain sprite, as before 7g2.
     paint_passes: bool,
+    whole_blocks: bool,
     /// The tree tops, branches and palm tops of this frame (plan 72, 10a.4), drawn after the solid tiles.
     trees: Vec<TreeDraw>,
     /// The sun behind the leaves this frame ([`crate::sun::Leaves`]), and the pieces it lights in the list of the last [`Self::draw`].
@@ -221,6 +222,7 @@ impl WorldView {
             wires: None,
             underground_bg: false,
             paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
+            whole_blocks: std::env::var("TRS_BLOCKS").as_deref() != Ok("0"),
             trees: Vec::new(),
             timings: DrawTimings::default(),
             pool: draw_pool(),
@@ -442,7 +444,7 @@ impl WorldView {
             let top = (self.world.world_surface as f32 * 16.0).max(tl[1]);
             let bottom = tl[1] + vh + 32.0;
             if top < bottom {
-                self.cmds.push(DrawCmd {
+                self.cmds.push(DrawCmd { pieces: None,
                     paint: None,
                     tex: Tex::BlackTile,
                     src: [0, 0, 16, 16],
@@ -482,6 +484,21 @@ impl WorldView {
         let mut front: Vec<Sprite> = Vec::new();
         // Most draws have the texture of the one before.
         let mut same: Option<(Tex, TextureId)> = None;
+        let paint_passes = self.paint_passes;
+        // `TRS_BLOCKS=0`: each piece of a block by itself, to compare.
+        let whole_blocks = self.whole_blocks;
+        let plain = |c: DrawCmd, tex: TextureId| {
+            let [sx, sy, sw, sh] = c.src.map(|v| v as f32);
+            let src = if c.flip_x { [sx + sw, sy, -sw, sh] } else { [sx, sy, sw, sh] };
+            let color = c.color.map(|v| v as f32 / 255.0);
+            let corners = c.corners.map(|cs| cs.map(|k| k.map(|v| v as f32 / 255.0)));
+            let [dw, dh] = c.size.unwrap_or([sw, sh]);
+            let (shader, params) = match (paint_passes, c.paint) {
+                (true, Some(p)) => paint_sprite(p),
+                _ => (trs_render::ShaderId::NONE, [0.0; 8]),
+            };
+            Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color, shader, params, dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point }
+        };
         out.reserve(self.cmds.len());
         for i in 0..=self.cmds.len() {
             for (k, at) in [before_walls, after_walls, after_soft].into_iter().enumerate() {
@@ -521,20 +538,19 @@ impl WorldView {
                     id
                 }
             };
-            let [sx, sy, sw, sh] = c.src.map(|v| v as f32);
-            let src = if c.flip_x { [sx + sw, sy, -sw, sh] } else { [sx, sy, sw, sh] };
-            let color = c.color.map(|v| v as f32 / 255.0);
-            let corners = c.corners.map(|cs| cs.map(|k| k.map(|v| v as f32 / 255.0)));
-            let [dw, dh] = c.size.unwrap_or([sw, sh]);
-            let (shader, params) = match (self.paint_passes, c.paint) {
-                (true, Some(p)) => paint_sprite(p),
-                _ => (trs_render::ShaderId::NONE, [0.0; 8]),
-            };
-            let sprite = Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color, shader, params, dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point };
-            if to_front {
-                front.push(sprite);
-            } else {
-                out.push(sprite);
+            let list = if to_front { &mut front } else { &mut *out };
+            match c.pieces {
+                Some(p) if whole_blocks => {
+                    let place = [c.pos[0] - cam[0], c.pos[1] - cam[1]];
+                    list.push(Sprite {
+                        shader: trs_render::ShaderId::BLOCK,
+                        corners: Some(trs_render::block_corners(&p.colors, p.four, place, z)),
+                        flip_x: c.flip_x,
+                        ..plain(DrawCmd { flip_x: false, ..c }, tex)
+                    });
+                }
+                Some(_) => c.each_piece(|c| list.push(plain(c, tex))),
+                None => list.push(plain(c, tex)),
             }
         }
         self.front_liquid = front;

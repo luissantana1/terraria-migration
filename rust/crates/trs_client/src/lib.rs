@@ -118,6 +118,7 @@ pub mod ui_sheets;
 pub mod sound_effects_gen;
 pub mod proj_ported_draw;
 pub mod senders;
+pub mod spare_memory;
 pub mod projectiles;
 pub mod route_live;
 pub mod player_effects;

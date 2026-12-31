@@ -32,7 +32,7 @@ use trs_world::draw::Area;
 use trs_world::World;
 
 use crate::content::Content;
-use crate::native_world::{load_collision_grid, LightCall, NativeWorld, Presentation};
+use crate::native_world::{load_collision_grid, start_collision_grid, update_collision_grid, LightCall, NativeWorld, Presentation};
 use crate::npcs::PendingEffect;
 use crate::tile_particles::{self, Facts};
 use crate::world_view::WorldView;
@@ -157,10 +157,15 @@ impl Effects {
         }
     }
 
-    /// Fills the collision grid from the loaded world (once per world load).
-    pub fn load_world(&mut self, world: &World) {
+    /// Makes the collision grid (once per world load): of the parts `feed` has got, the later ones follow by `update_collision_grid`;
+    /// without a feed of the whole world.
+    pub fn load_world(&mut self, world: &World, feed: Option<&crate::tile_feed::TileFeed>) {
         self.particles.clear();
-        if let Err(code) = load_collision_grid(world) {
+        let made = match feed {
+            Some(f) => start_collision_grid(world).map(|()| update_collision_grid(world, &f.seen())),
+            None => load_collision_grid(world),
+        };
+        if let Err(code) = made {
             eprintln!("[client] collision grid: error {code}");
         }
     }

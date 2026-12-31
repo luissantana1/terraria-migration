@@ -51,7 +51,7 @@ fn wire_bit(t: &Tile, ch: usize) -> bool {
 pub fn draw_wires(w: &World, env: &DrawEnv, area: Area, i: &WireIn, out: &mut Vec<DrawCmd>) {
     let show_wires = !i.hide_wires;
     let actuator_alpha = if i.hide_wires { 0.5 } else { 1.0 };
-    let cmd = |tex: Tex, src: [i32; 4], pos: [f32; 2], color: [u8; 4]| DrawCmd { paint: None, tex, src, pos, color, flip_x: false, corners: None, size: None };
+    let cmd = |tex: Tex, src: [i32; 4], pos: [f32; 2], color: [u8; 4]| DrawCmd { pieces: None, paint: None, tex, src, pos, color, flip_x: false, corners: None, size: None };
     for y in area.y0..area.y1 {
         for x in area.x0..area.x1 {
             let t = w.tile(x, y);

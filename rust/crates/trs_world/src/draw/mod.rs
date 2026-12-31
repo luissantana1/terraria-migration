@@ -141,6 +141,28 @@ pub struct DrawCmd {
     pub size: Option<[f32; 2]>,
     /// The TileShader pass the texture is painted with (plan 69, 7g2 e): `None` for unpainted draws, the plain path.
     pub paint: Option<PaintPass>,
+    /// A lit block, `src` its whole 16 by 16 pixels: the pieces it is drawn in ([`DrawCmd::each_piece`]), instead of `color`.
+    pub pieces: Option<Pieces>,
+}
+
+/// The colours of a block's pieces, row by row: nine (4, 8 and 4 pixels wide and high), or `four` of 8 by 8.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pieces {
+    pub four: bool,
+    pub colors: [[u8; 3]; 9],
+}
+
+impl DrawCmd {
+    /// The draws of vanilla: one for each piece of a block, itself otherwise.
+    pub fn each_piece(&self, mut draw: impl FnMut(DrawCmd)) {
+        let Some(p) = self.pieces else { return draw(*self) };
+        let (n, cuts): (usize, &[[i32; 2]]) = if p.four { (2, &[[0, 8], [8, 8]]) } else { (3, &[[0, 4], [4, 8], [12, 4]]) };
+        for (k, [r, g, b]) in p.colors.into_iter().take(n * n).enumerate() {
+            let ([x, w], [y, h]) = (cuts[k % n], cuts[k / n]);
+            let src = [self.src[0] + x, self.src[1] + y, w, h];
+            draw(DrawCmd { pieces: None, src, pos: [self.pos[0] + x as f32, self.pos[1] + y as f32], color: [r, g, b, 255], ..*self });
+        }
+    }
 }
 
 /// The visible tile range, ends exclusive, as `TileDrawing.GetScreenDrawArea` computes it from the camera.
@@ -202,7 +224,7 @@ impl BlackStrips {
     /// `EndStrip()`.
     pub fn flush(&mut self, out: &mut Vec<DrawCmd>) {
         if self.start_x != self.end_x {
-            out.push(DrawCmd { paint: None,
+            out.push(DrawCmd { pieces: None, paint: None,
                 tex: Tex::BlackTile,
                 src: [0, 0, 16, 16],
                 pos: [(self.start_x << 4) as f32, (self.y << 4) as f32],
@@ -311,5 +333,27 @@ impl DrawEnv {
     /// Whether a light map is in use (`Lighting.NotRetro` paths that need one).
     pub fn lit(&self) -> bool {
         self.light.is_some()
+    }
+}
+
+#[cfg(test)]
+mod piece_tests {
+    use super::*;
+
+    #[test]
+    fn the_pieces_of_a_block_cover_it_once() {
+        let colors = std::array::from_fn(|k| [k as u8; 3]);
+        for (four, n) in [(false, 9), (true, 4)] {
+            let block = DrawCmd { pieces: Some(Pieces { four, colors }), tex: Tex::Tile(1), src: [18, 36, 16, 16], pos: [160.0, 320.0], color: [255; 4], flip_x: false, corners: None, size: None, paint: None };
+            let (mut covered, mut all) = ([0; 256], 0);
+            block.each_piece(|c| {
+                assert_eq!((c.pieces, c.color), (None, [all as u8, all as u8, all as u8, 255]));
+                let (x, y) = (c.src[0] - 18, c.src[1] - 36);
+                assert_eq!(c.pos, [160.0 + x as f32, 320.0 + y as f32]);
+                (0..c.src[3]).for_each(|j| (0..c.src[2]).for_each(|i| covered[((y + j) * 16 + x + i) as usize] += 1));
+                all += 1;
+            });
+            assert_eq!((all, covered), (n, [1; 256]));
+        }
     }
 }

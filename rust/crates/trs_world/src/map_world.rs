@@ -124,7 +124,7 @@ pub fn clamp_to_world(r: MapRect, max_x: i32, max_y: i32) -> MapRect {
 impl WorldMap {
     /// `new WorldMap(maxWidth, maxHeight)`: every tile empty (type 0, light 0, no flags).
     pub fn new(max_tiles_x: usize, max_tiles_y: usize) -> Self {
-        Self { width: max_tiles_x, height: max_tiles_y, tiles: vec![MapTile::default(); max_tiles_x * max_tiles_y] }
+        Self { width: max_tiles_x, height: max_tiles_y, tiles: crate::empty(max_tiles_x * max_tiles_y) }
     }
 
     pub fn width(&self) -> usize {
