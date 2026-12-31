@@ -100,6 +100,9 @@ pub struct HudState {
     pub bars_drawn: u64,
     /// The buff slot under the mouse this frame (`DrawBuffIcon`'s `num`), set by the resource bars layer (plan 72 round 4 item 4).
     pub buff_hover: Option<usize>,
+    /// The one that was clicked with the right button in this frame (`TryRemovingBuff`); and the pointer is on one, so the click is not for the world.
+    pub buff_remove: Option<usize>,
+    pub on_buff: bool,
     /// `CommonResourceBarMethods.DrawLifeMouseOver` and `DrawManaMouseOver`: the numbers of the bar under the mouse.
     pub bar_text: Option<String>,
     /// `SmartCursorIsUsed` and `Player.hasRainbowCursor`, for the pointer's picture.
@@ -119,7 +122,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { cursor_override: None, bar_text: None, buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None, smart_cursor: false, rainbow_cursor: false, gamepad_cursor: Default::default() }
+        HudState { cursor_override: None, bar_text: None, buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None, buff_remove: None, on_buff: false, smart_cursor: false, rainbow_cursor: false, gamepad_cursor: Default::default() }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -189,6 +192,7 @@ pub fn draw_resource_bars(
     let no_handler = |_: i32| None;
     let out = resource_bars_layer(batch, assets, fonts, set, &bp, &ui, labels, &mut state.buff_alpha, &no_handler)?;
     state.buff_hover = out.buffs.and_then(|b| usize::try_from(b.hover_slot).ok());
+    (state.buff_remove, state.on_buff) = out.buffs.map_or((None, false), |b| (b.remove_request, b.mouse_interface));
     state.bar_text = match out.hover {
         h if h.mana => Some(format!("{}/{}", bp.mana, bp.mana_max2)),
         h if h.life => Some(format!("{}/{}", bp.life, bp.life_max2)),

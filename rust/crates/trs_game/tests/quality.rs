@@ -204,12 +204,12 @@ fn between_the_hotbar_and_the_bag() {
         give(g, &bag.at(10).get(), 4, 1);
         give(g, &bag.at(30).get(), 9, 9990);
         bag.at(2).get().favorited.set(true);
-        // Onto its kind, the rest into the first empty slot, with its mark.
+        // Onto its kind, the rest into the last empty slot, with its mark.
         assert!(run(g, &p, 34, [2, 0, 0]));
-        assert_eq!((is(2), is(11), is(30)), ((0, 0), (9, 41), (9, 9999)));
-        assert!(bag.at(11).get().favorited.get());
-        assert!(run(g, &p, 34, [11, 0, 0]));
-        assert_eq!((is(0), is(11)), ((9, 41), (0, 0)));
+        assert_eq!((is(2), is(49), is(30)), ((0, 0), (9, 41), (9, 9999)));
+        assert!(bag.at(49).get().favorited.get());
+        assert!(run(g, &p, 34, [49, 0, 0]));
+        assert_eq!((is(0), is(49)), ((9, 41), (0, 0)));
         // Not with something in the hand, not without room, and never coins, ammunition or nothing.
         give(g, &g.main.mouse_item.get(), 3, 1);
         run(g, &p, 34, [0, 0, 0]);
@@ -372,13 +372,15 @@ fn an_item_is_used_from_the_bag() {
         let p = g.main.player.get().at(0).get();
         g.main.player_inventory.set(true);
         let bag = p.inventory.get();
-        // Wood, a sword, a bomb and nothing: not used, nothing chosen.
-        for (slot, kind) in [(12, 9), (13, 4), (14, 166)] {
-            give(g, &bag.at(slot).get(), kind, 1);
+        // Wood is not used but taken into the hand, one by one, as by a right click; nothing is chosen. With nothing there nothing happens.
+        give(g, &bag.at(12).get(), 9, 5);
+        for n in 1..3 {
+            assert!(run(g, &p, 37, [0, 12, 0]));
+            let hand = g.main.mouse_item.get();
+            assert_eq!((hand.type_.get(), hand.stack.get(), bag.at(12).get().stack.get()), (9, n, 5 - n));
         }
-        for slot in 12..16 {
-            assert!(!run(g, &p, 37, [0, slot, 0]), "slot {slot}");
-        }
+        g.main.mouse_item.set(trs_game::state::item::new(g));
+        assert!(!run(g, &p, 37, [0, 15, 0]));
         let state = || p.selected_item_state.get();
         assert_eq!((state().selected, state().buffered), (0, -1));
         // An ironskin potion is the chosen one for one use, and then the hotbar's slot again.
@@ -400,6 +402,15 @@ fn an_item_is_used_from_the_bag() {
         give(g, &bag.at(21).get(), 89, 1);
         assert!(run(g, &p, 37, [0, 21, 0]));
         assert_eq!(p.armor.get().at(0).get().type_.get(), 89);
+        // A staff is used too, and its minion comes to him, wherever the pointer is.
+        give(g, &bag.at(22).get(), 1309, 1);
+        g.main.mouse_x.set(-900);
+        assert!(run(g, &p, 37, [0, 22, 0]));
+        trs_game::quality::player_start(g, &p);
+        update();
+        let (at, him) = (trs_game::state::main::get_mouse_world(g), p.position.get());
+        assert!((at.x - him.x - p.width.get() as f32 / 2.0).abs() <= 2.0 && (at.y - him.y - p.height.get() as f32 / 2.0).abs() <= 2.0);
+        assert_eq!(state().selected, 22);
     });
 }
 
@@ -517,12 +528,12 @@ fn potions() {
         assert_eq!(time(), 100, "vanilla's runs out");
 
         set("lasting_potions", "true");
-        assert!(!drink(&heal) && !drink(&iron) && drink(&bomb), "bombs are used up");
+        assert!(drink(&heal) && !drink(&iron) && drink(&bomb), "bombs are used up, and what heals");
         mods::player_tick(g, p.clone());
         assert_eq!(time(), iron.buff_time.get());
         p.potion_delay.set(0);
         player::quick_heal(g, &p);
-        assert_eq!((heal.stack.get(), p.stat_life.get()), (1, 200));
+        assert_eq!((heal.stack.get(), p.stat_life.get()), (0, 200));
         // From the piggy bank only with its own option.
         (give(g, &bank(0), 28, 1), give(g, &bank(1), 292, 1), give(g, &bank(2), 110, 1));
         (item::turn_to_air(g, &heal), item::turn_to_air(g, &iron));
@@ -534,11 +545,23 @@ fn potions() {
         set("lasting_bank", "true");
         player::quick_heal(g, &p);
         mods::player_tick(g, p.clone());
-        assert_eq!((p.stat_life.get(), time(), bank(0).stack.get()), (250, bank(1).buff_time.get(), 1));
+        assert_eq!((p.stat_life.get(), time(), bank(0).stack.get()), (250, bank(1).buff_time.get(), 0));
         (0..44).for_each(|n| (p.buff_time.get().at(n).set(0), p.buff_type.get().at(n).set(0)).0);
         player::quick_buff(g, &p);
         assert!(time() > 1000 && bank(1).stack.get() == 1);
         assert_eq!(player::quick_mana_get_item_to_use(g, &p).type_.get(), 110);
+        // Three of a kind are needed: those of the bag and of the piggy bank count together.
+        set("lasting_count", "3");
+        for (n, enough) in [(1, false), (2, true)] {
+            give(g, &iron, 292, n);
+            (0..44).for_each(|n| p.buff_time.get().at(n).set(p.buff_time.get().at(n).get().min(100)));
+            mods::player_tick(g, p.clone());
+            assert_eq!((drink(&iron), time() > 100), (!enough, enough), "{n}");
+        }
+        // A wormhole potion of the piggy bank is taken from there.
+        give(g, &bank(3), 2997, 1);
+        player::take_unity_potion(g, &p);
+        assert_eq!(bank(3).stack.get(), 0);
         // It does nothing without the first one.
         set("lasting_potions", "false");
         assert!(player::quick_mana_get_item_to_use(g, &p).is_null());
@@ -562,6 +585,27 @@ fn recall() {
         (p.item_time.set(vanilla.0 / 2), p.item_animation.set(vanilla.0 / 2));
         mods::player_start(g, p.clone());
         assert_eq!((p.item_time.get(), p.item_animation.get()), (0, 0));
+    });
+}
+
+#[test]
+fn an_effect_is_taken_away() {
+    deep("effects", |g, _| {
+        let p = g.main.player.get().at(0).get();
+        let (kinds, times) = (p.buff_type.get(), p.buff_time.get());
+        // Ironskin, poison, and the baby slime of a staff.
+        for (n, kind) in [5, 20, 64].into_iter().enumerate() {
+            (kinds.at(n).set(kind), times.at(n).set(600));
+        }
+        let has = || (0..4).map(|n| kinds.at(n).get()).collect::<Vec<_>>();
+        let remove = |kind: i32| trs_game::commands::run(g, &p, 41, [kind, 0, 0]);
+        assert!(!remove(20), "a harmful one stays");
+        assert!(!remove(0) && !remove(7), "he does not have it");
+        assert_eq!(has(), [5, 20, 64, 0]);
+        assert!(remove(64));
+        assert_eq!(has(), [5, 20, 0, 0]);
+        assert!(remove(5));
+        assert_eq!(has(), [20, 0, 0, 0]);
     });
 }
 

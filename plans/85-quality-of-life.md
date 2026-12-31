@@ -7,7 +7,7 @@ Asked for by the user on 2026-12-30: a page under the settings with options to s
 | Fast Housing | Townspeople are put home at any time of the day | As vanilla does at night: only while neither they nor their house is on somebody's screen |
 | Fast Recall | Recall potion, potion of return, magic and ice mirror, phones, conches work at once | The use starts one tick before its effect and ends after it |
 | No Tombstones | None from players or townspeople | |
-| Lasting Potions | Nothing that is drunk or eaten is used up, and its effect does not run out while one is carried | It has to be drunk once; one is enough; dying or a right click ends it as in vanilla. Potion sickness stays |
+| Lasting Potions | What is drunk or eaten for an effect is not used up, and the effect does not run out while enough are carried. Not what gives back life or mana (user, 2026-12-31) | It has to be drunk once; how many of a kind are needed is a setting (1 to 999, 1 at first; user, 2026-12-31), with fewer it is vanilla's; dying or a right click ends it as in vanilla. Potion sickness stays |
 | ... from the Piggy Bank | Those in the piggy bank count too, for quick heal, mana and buff as well | Cannot be switched on without the one before |
 | Informational Bank Items | Watches, compass, depth meter, radar, phones and the wire and ruler displays work from the piggy bank | What does something (paint sprayer, encumbering stone, guides to friendship, lucky clover) does not |
 | Stack All Items | Things of one kind stack whatever their modifiers are | Vanilla (1.4.5) stacks everything to 9999 already, only not with different modifiers, so that is the limit it lifts; the whole stack gets the better modifier. Items of mods with a limit of their own go to 9999 too. Coins stay at 100 |

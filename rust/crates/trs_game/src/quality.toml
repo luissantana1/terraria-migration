@@ -22,13 +22,22 @@ shared = true
 [[setting]]
 name = "lasting_potions"
 title = "Lasting Potions"
-tooltip = "Potions, food and drinks of all kinds are not used up, and what they do lasts as long as you carry one."
+tooltip = "Potions, food and drinks with an effect are not used up, and the effect lasts as long as you carry enough of them. Not those that give back life or mana."
 default = false
+
+[[setting]]
+name = "lasting_count"
+title = "How Many You Need"
+tooltip = "So many of one kind you have to carry. With fewer they are used up and run out as usual."
+default = 1
+min = 1
+max = 999
+step = 1
 
 [[setting]]
 name = "lasting_bank"
 title = "From the Piggy Bank"
-tooltip = "Those in the piggy bank count too, also for quick heal, quick mana and quick buff. Needs Lasting Potions."
+tooltip = "Those in the piggy bank count too. Quick heal, quick mana and quick buff take from there as well. Needs Lasting Potions."
 default = false
 
 [[setting]]

@@ -55,7 +55,7 @@ pub enum Order {
 }
 /// The line at the bottom of the screen: keys and what they do now; the empty ones at its end are none.
 pub type Line = [(&'static str, &'static str); 14];
-/// Uses the item under the highlight from where it lies (user).
+/// The right click of the bag (user): uses the item under the highlight from where it lies, puts it on or opens it, and takes one of what cannot be used. `ACT` is the other one.
 pub const USE: &str = "U";
 /// Opens and closes the crafting window over the bag.
 pub const CRAFT: &str = "M";
@@ -67,6 +67,9 @@ pub const WEAR: &str = "P";
 pub const HOUSE: &str = "H";
 /// The letters of the slots of what is worn and of the houses, after `CHOOSE`: all but `WEAR` and `HOUSE`, which are the tabs'.
 pub const GEAR_HINTS: [&str; 24] = ["F", "D", "S", "A", "G", "R", "E", "W", "Q", "T", "V", "C", "X", "Z", "B", "J", "K", "L", "U", "I", "O", "N", "M", "Y"];
+/// On the recipes, after `CHOOSE`: the letters of the recipes, for the left hand, and those of the categories over them, for the right.
+pub const RECIPE_HINTS: [&str; 15] = ["F", "D", "S", "A", "G", "R", "E", "W", "Q", "T", "V", "C", "X", "Z", "B"];
+pub const CATEGORY_HINTS: [&str; trs_ui::creative_item_filters::WINDOW_FILTERS.len()] = ["H", "J", "K", "L", "U", "I", "O", "P", "N", "M", "Y"];
 /// On the recipes the category before and after, on what is worn its other page; elsewhere they are rows (`ROWS`).
 pub const TABS: [&str; 2] = ["Q", "E"];
 /// So long the letter of a row, pressed alone, waits for its number.
@@ -181,6 +184,8 @@ pub struct KeyboardMode {
     wearable: bool,
     page: Option<i32>,
     tab: Option<bool>,
+    /// The category whose letter was pressed.
+    category: Option<usize>,
     /// `ACT` was pressed: for the next frame, and in this one.
     act: bool,
     acts: bool,
@@ -248,6 +253,8 @@ pub struct KeyboardMode {
     no_room: Option<Instant>,
     /// `OPEN` was pressed in the world; the letters that show there; what was chosen; its key, as long as it is down.
     asked: bool,
+    /// It was with Shift: they are for the icons of the effects.
+    on_buffs: bool,
     hints: Vec<(&'static str, Thing)>,
     picked: Option<Thing>,
     hint_key: Option<&'static str>,
@@ -264,6 +271,8 @@ pub enum What {
     Npc(i32, bool),
     /// An option of who is spoken to, or of a sign: the `kind` of its `Choice`. Its place is of the interface, not of the world.
     Talk(i32),
+    /// The kind of an effect, whose icon lies on the interface too: it is taken away.
+    Buff(i32),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Thing {
@@ -353,6 +362,16 @@ pub fn furniture(world: &trs_world::World, position: [f32; 2], size: [f32; 2]) -
     }
     all
 }
+/// The icons of the effects, in their order: the kinds in his slots (0: none). Which of them can be taken away the game knows.
+pub fn buffs(kinds: &[i32]) -> Vec<Thing> {
+    let shown = kinds.iter().filter(|k| **k > 0).enumerate();
+    shown
+        .map(|(n, &kind)| {
+            let corner = trs_ui::inworld::buff_place(n as i32).map(|v| v as f32);
+            Thing { what: What::Buff(kind), corner, size: [32.0; 2], at: corner.map(|v| v + 16.0), far: n as f32 }
+        })
+        .collect()
+}
 /// The options under what someone says, or a sign, in their order: the `kind` and the place of each.
 pub fn talk(options: &[(i32, [i32; 4])]) -> Vec<Thing> {
     options
@@ -398,7 +417,7 @@ pub fn grid_shown(g: &GridPlace) -> (usize, usize) {
 pub fn grid_cells(g: &GridPlace) -> (usize, usize) {
     let (first, rows) = grid_shown(g);
     let from = first * g.wide.max(1);
-    (from, g.count.saturating_sub(from).min(rows * g.wide.max(1)).min(HINTS.len() * HINTS.len()))
+    (from, g.count.saturating_sub(from).min(rows * g.wide.max(1)).min(RECIPE_HINTS.len() * RECIPE_HINTS.len()))
 }
 /// `Item.CanBeEquipped`, or a dye; more than one of a kind is not put on (`quality::use_from`).
 pub fn wearable(i: &ItemRecord) -> bool {
@@ -407,7 +426,7 @@ pub fn wearable(i: &ItemRecord) -> bool {
         && i.stack == 1
         && (i.head_slot >= 0 || i.body_slot >= 0 || i.leg_slot >= 0 || i.accessory != 0 || i.dye > 0 || i.mount_type >= 0 || i.shoot > 0 && proj_hook(i.shoot) || i.buff_type > 0 && (vanity_pet(i.buff_type) || light_pet(i.buff_type)))
 }
-/// The letters of the place `n` of `count` that show, as places among the `all` letters there are (`HINTS`, `GEAR_HINTS`): one as far as they go, the last ones two. No single letter
+/// The letters of the place `n` of `count` that show, as places among the `all` letters there are (`RECIPE_HINTS`, `GEAR_HINTS`): one as far as they go, the last ones two. No single letter
 /// begins another's.
 pub fn grid_hint(n: usize, count: usize, all: usize) -> (usize, Option<usize>) {
     let single = all - count.saturating_sub(all).div_ceil(all - 1).min(all);
@@ -438,7 +457,7 @@ impl KeyboardMode {
             self.orders.clear();
             self.uses.clear();
             self.makes.clear();
-            (self.craft, self.find, self.wear, self.page, self.tab) = (false, false, false, None, None);
+            (self.craft, self.find, self.wear, self.page, self.tab, self.category) = (false, false, false, None, None, None);
             return (None, false);
         }
         if self.direct && self.until.is_some_and(|t| now > t) {
@@ -604,7 +623,7 @@ impl KeyboardMode {
         }
         if name == USE && self.open && pressed && !repeat && !writing {
             self.lead();
-            if self.slot < SLOTS || (CHEST..BUTTONS).contains(&self.slot) && !self.in_shop() {
+            if self.slot < TRASH || (CHEST..BUTTONS).contains(&self.slot) && !self.in_shop() {
                 self.uses.push(self.context(self.slot).into());
             }
             // It puts on, so it takes off too.
@@ -679,6 +698,13 @@ impl KeyboardMode {
             if matches!(name, "Escape" | "Mouse1" | "Mouse2") {
                 return false;
             }
+            // A category: its recipes, from the first on.
+            if let Some(n) = CATEGORY_HINTS.iter().position(|h| *h == name).filter(|_| self.slot >= RECIPES && self.choosing == Some(None)) {
+                self.category = Some(n);
+                self.go_to(RECIPES);
+                self.choosing = None;
+                return true;
+            }
             let Some(key) = names.iter().position(|h| *h == name) else { return true };
             let all = names.len();
             let chosen = self.choosing.flatten();
@@ -732,7 +758,7 @@ impl KeyboardMode {
     }
     /// Where each place has its own letters: these, the first place that shows, and how many do.
     fn lettered(&self) -> Option<(&'static [&'static str], usize, usize)> {
-        const ALL: &[&str] = &HINTS;
+        const ALL: &[&str] = &RECIPE_HINTS;
         const GEAR_ALL: &[&str] = &GEAR_HINTS;
         if self.worn() {
             return Some((GEAR_ALL, GEAR, self.gear.len()));
@@ -784,7 +810,9 @@ impl KeyboardMode {
     /// A key in the world. True: it counts for nothing else here.
     fn hint(&mut self, name: &str) -> bool {
         if self.hints.is_empty() {
-            self.asked |= name == OPEN;
+            if name == OPEN {
+                (self.asked, self.on_buffs) = (true, self.shift);
+            }
             return name == OPEN;
         }
         // Escape is taken by `no_choice`.
@@ -802,6 +830,10 @@ impl KeyboardMode {
     /// The letters in the world are asked for or show: `things` needs to know what is there.
     pub fn asks(&self) -> bool {
         self.asked || !self.hints.is_empty()
+    }
+    /// They are for the icons of the effects, not for the world: `buffs`.
+    pub fn on_buffs(&self) -> bool {
+        self.on_buffs
     }
     /// What can be used now, once a frame. `None`: a window is open, or the mode is off.
     pub fn things(&mut self, now: Option<Vec<Thing>>) {
@@ -1052,6 +1084,10 @@ impl KeyboardMode {
     /// The recipes of the next category (true) or of the one before.
     pub fn tab(&mut self) -> Option<bool> {
         self.tab.take()
+    }
+    /// The category whose letter was pressed; that of the one that shows shows all recipes again, as a click on it.
+    pub fn category(&mut self) -> Option<usize> {
+        self.category.take()
     }
     /// A step on what is worn or on the houses: to the nearest slot in the same row or column. `over`: at the edge it goes to the other end.
     fn step_gear(&mut self, key: u32, over: bool) {
@@ -1893,15 +1929,21 @@ mod tests {
         k.recipes(Some(grid), Some(14));
         press(&mut k, CHOOSE);
         assert_eq!(k.highlight(now, false, false).unwrap().labels.unwrap().grid, Some(grid));
-        // 20 show: a letter each.
+        // 20 show: more than there are letters for recipes, but the first ones have one each.
         assert_eq!(grid_cells(&grid), (10, 20));
-        press(&mut k, HINTS[12]);
+        press(&mut k, RECIPE_HINTS[12]);
         assert_eq!((k.recipe(), k.makes(), k.choosing()), (Some((22, 44.0)), vec![], false), "it only goes there");
-        // A letter that none has does nothing, and those of the bag's buttons neither.
+        // The categories have the other letters; without `CHOOSE` they are none.
         press(&mut k, CHOOSE);
-        press(&mut k, HINTS[25]);
+        press(&mut k, CATEGORY_HINTS[10]);
+        assert_eq!((k.category(), k.category(), k.choosing(), k.recipe().unwrap().0), (Some(10), None, false, 0));
+        press(&mut k, CATEGORY_HINTS[8]);
+        assert_eq!(k.category(), None);
+        assert!(HINTS.iter().all(|h| RECIPE_HINTS.contains(h) != CATEGORY_HINTS.contains(h)));
+        // Those of the bag's buttons do not press them.
+        press(&mut k, CHOOSE);
         press(&mut k, BAG_KEYS[1]);
-        assert_eq!((k.orders(), k.choosing(), k.recipe().unwrap().0), (vec![], false, 10 + HINTS.iter().position(|h| *h == BAG_KEYS[1]).unwrap()));
+        assert_eq!((k.orders(), k.choosing(), k.recipe().unwrap().0), (vec![], false, 10 + RECIPE_HINTS.iter().position(|h| *h == BAG_KEYS[1]).unwrap()));
         // More than there are letters: the last ones have two, and all are different.
         let many = GridPlace { first: [30.0, 440.0], count: 100, list: [440.0, 660.0], view: 0.0, ..grid };
         assert_eq!(grid_cells(&many), (0, 50));
@@ -1910,10 +1952,11 @@ mod tests {
         all.dedup();
         assert_eq!((all.len(), grid_hint(25, 26, 26), grid_hint(675, 676, 26)), (50, (25, None), (25, Some(25))));
         k.recipes(Some(many), None);
-        ["Space", HINTS[25], HINTS[3]].map(|n| press(&mut k, n));
-        assert_eq!((k.recipe().unwrap().0, k.choosing()), (28, false));
+        // 12 have one letter. Between the two of the others no category is chosen.
+        ["Space", RECIPE_HINTS[12], CATEGORY_HINTS[0], RECIPE_HINTS[3]].map(|n| press(&mut k, n));
+        assert_eq!((k.recipe().unwrap().0, k.choosing(), k.category()), (15, false, None));
         // A number is the hotbar's, also after the first of two.
-        ["Space", HINTS[25], "D1"].map(|n| press(&mut k, n));
+        ["Space", RECIPE_HINTS[12], "D1"].map(|n| press(&mut k, n));
         assert_eq!((k.slot, k.recipe(), k.swaps()), (0, None, vec![]));
         k.other_side();
         press(&mut k, "E");
@@ -2179,7 +2222,7 @@ mod tests {
             k.slot = slot;
             k.key(USE, true, false, false);
         }
-        assert!(k.uses().is_empty());
+        assert_eq!(k.uses(), [[1, COINS as i32], [2, AMMO as i32]]);
         k.window(Some((7, 40)), 0);
         k.slot = CHEST + 4;
         k.key(USE, true, false, false);
@@ -2365,8 +2408,19 @@ mod tests {
             }
             assert!(!k.picks() && k.picked().is_none());
         }
+        // With Shift it is for the icons of the effects.
+        press(&mut k, "LeftShift");
+        press(&mut k, OPEN);
+        k.key("LeftShift", false, false, false);
+        assert!(k.on_buffs());
+        k.things(Some(buffs(&[5, 64, 0, 20])));
+        assert_eq!(k.hints().iter().map(|h| (h.0, h.1.what, h.1.corner)).collect::<Vec<_>>(), [("F", What::Buff(5), [32.0, 76.0]), ("D", What::Buff(64), [70.0, 76.0]), ("S", What::Buff(20), [108.0, 76.0])]);
+        press(&mut k, "D");
+        assert_eq!(k.picked().map(|t| t.what), Some(What::Buff(64)));
+        k.key("D", false, false, false);
         // The options of a talk, from left to right.
         press(&mut k, OPEN);
+        assert!(!k.on_buffs());
         k.things(Some(talk(&[(7, [30, 100, 40, 22]), (3, [100, 100, 40, 22])])));
         press(&mut k, "D");
         assert_eq!(k.picked().map(|t| t.what), Some(What::Talk(3)));

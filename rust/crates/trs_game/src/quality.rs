@@ -4,7 +4,7 @@
 
 use crate::game::Game;
 use crate::mods::settings::{self, Key, Setting};
-use crate::state::{achievements_helper, chest, collision, crafting_requests, host_write, item, item_slot, main, net_message, npc, player, player_input_fast_use_item_memory, player_item_space_status, player_selected_item_state, tile, world_gen};
+use crate::state::{achievements_helper, bits_byte, chest, collision, crafting_requests, host_write, item, item_slot, main, mount, net_message, npc, player, player_input_fast_use_item_memory, player_item_space_status, player_selected_item_state, tile, world_gen};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::LazyLock;
@@ -17,7 +17,8 @@ pub const TITLE: &str = "Quality of Life";
 pub const NEEDS: (&str, &str) = ("quality_of_life:lasting_bank", "quality_of_life:lasting_potions");
 
 /// What belongs to an option: the menu shows it behind the option's own button.
-const PARTS: [(&str, &str); 10] = [
+const PARTS: [(&str, &str); 11] = [
+    ("lasting_count", "lasting_potions"),
     ("lasting_bank", "lasting_potions"),
     ("magnet_range", "magnet"),
     ("vein_most", "vein"),
@@ -49,7 +50,8 @@ struct On {
     housing: bool,
     recall: bool,
     no_tombstones: bool,
-    lasting: bool,
+    /// So many of a kind he has to carry; 0: off.
+    lasting: i32,
     bank_potions: bool,
     bank_items: bool,
     stack: bool,
@@ -94,7 +96,7 @@ pub fn changed(g: &Game) {
         housing: is("fast_housing"),
         recall: is("fast_recall"),
         no_tombstones: is("no_tombstones"),
-        lasting: is("lasting_potions"),
+        lasting: if is("lasting_potions") { (of("lasting_count") as i32).max(1) } else { 0 },
         bank_potions: is("lasting_potions") && is("lasting_bank"),
         bank_items: is("bank_items"),
         stack: is("stack_all"),
@@ -123,7 +125,7 @@ pub fn quality(g: &Game, what: i32) -> i32 {
     let on = on(g);
     match what {
         0 => on.no_tombstones as i32,
-        1 => on.lasting as i32,
+        1 => keeps_wormhole(g) as i32,
         2 => on.bank_potions as i32,
         _ => on.magnet,
     }
@@ -209,27 +211,64 @@ pub fn goes_home(g: &Game, _n: Ref<npc::Object>, x: i32, y: i32, home_x: i32, ho
 
 /// Those that do something of their own at the end of their use.
 const POTIONS: [i32; 5] = [2350, 2351, 2756, 2997, 4870];
+/// Not those that give back life or mana: they are used up as ever (user, 2026-12-31).
 fn is_potion(i: &Item) -> bool {
-    POTIONS.contains(&i.type_.get()) || i.consumable.get() && (i.heal_life.get() > 0 || i.heal_mana.get() > 0 || i.buff_type.get() > 0 && !i.summon.get())
+    POTIONS.contains(&i.type_.get()) || i.consumable.get() && i.heal_life.get() <= 0 && i.heal_mana.get() <= 0 && i.buff_type.get() > 0 && !i.summon.get()
 }
-#[inline]
-pub fn uses_up(g: &Game, _p: Player, i: Item) -> bool {
-    !(on(g).lasting && is_potion(&i))
-}
-fn in_bank(b: &Ref<chest::Object>) -> Vec<Item> {
-    (0..b.max_items.get()).map(|n| b.item.get().at(n as usize).get()).filter(|i| !i.is_null() && i.type_.get() > 0 && i.stack.get() > 0).collect()
-}
-/// What the potions he carries do does not run out.
-fn last(g: &Game, p: &Player) {
-    let mut all: Vec<Item> = (0..58).map(|n| p.inventory.get().at(n).get()).collect();
+/// All that counts as carried.
+fn carried(g: &Game, p: &Player) -> Vec<Item> {
+    let mut all: Vec<Item> = (0..58).map(|n| p.inventory.get().at(n).get()).filter(|i| i.stack.get() > 0).collect();
     if player::use_void_bag(g, p) {
         all.extend(in_bank(&p.bank4.get()));
     }
     if on(g).bank_potions {
         all.extend(in_bank(&p.bank.get()));
     }
+    all
+}
+/// Whether there are as many of this kind as the setting asks for (user, 2026-12-31).
+fn enough(g: &Game, all: &[Item], kind: i32) -> bool {
+    let most = on(g).lasting;
+    most > 0 && all.iter().filter(|i| i.type_.get() == kind).map(|i| i.stack.get() as i64).sum::<i64>() >= most as i64
+}
+/// He goes to another player with a wormhole potion: whether vanilla takes none from the bag. The piggy bank it does not know, so one from there is taken here.
+fn keeps_wormhole(g: &Game) -> bool {
+    const KIND: i32 = 2997;
+    let p = main::get_local_player(g);
+    let one = |i: &Item| i.type_.get() == KIND && i.stack.get() > 0;
+    if enough(g, &carried(g, &p), KIND) {
+        return true;
+    }
+    if !on(g).bank_potions || (0..58).any(|n| one(&p.inventory.get().at(n).get())) {
+        return false;
+    }
+    let Some(i) = in_bank(&p.bank.get()).into_iter().find(one) else { return false };
+    i.stack.set(i.stack.get() - 1);
+    if i.stack.get() <= 0 {
+        item::turn_to_air(g, &i);
+    }
+    true
+}
+#[inline]
+pub fn uses_up(g: &Game, p: Player, i: Item) -> bool {
+    if on(g).lasting == 0 || !is_potion(&i) {
+        return true;
+    }
+    let mut all = carried(g, &p);
+    // It may be drunk from the pointer.
+    if !all.iter().any(|o| o.same(&i)) {
+        all.push(i.clone());
+    }
+    !enough(g, &all, i.type_.get())
+}
+fn in_bank(b: &Ref<chest::Object>) -> Vec<Item> {
+    (0..b.max_items.get()).map(|n| b.item.get().at(n as usize).get()).filter(|i| !i.is_null() && i.type_.get() > 0 && i.stack.get() > 0).collect()
+}
+/// What the potions he carries enough of do does not run out.
+fn last(g: &Game, p: &Player) {
+    let all = carried(g, p);
     let (kinds, times) = (p.buff_type.get(), p.buff_time.get());
-    for i in all.iter().filter(|i| i.stack.get() > 0 && i.buff_type.get() > 0 && is_potion(i)) {
+    for i in all.iter().filter(|i| i.buff_type.get() > 0 && is_potion(i) && enough(g, &all, i.type_.get())) {
         let full = if i.buff_time.get() > 0 { i.buff_time.get() } else { 3600 };
         for n in 0..kinds.len() as usize {
             if kinds.at(n).get() == i.buff_type.get() && (1..full).contains(&times.at(n).get()) {
@@ -362,7 +401,7 @@ pub fn hotbar_swap(g: &Game, p: &Ref<player::Object>, inv: &Arr<Item>, context: 
 }
 
 /// The mode for the keyboard alone (plan 86): the item in a slot of the hotbar goes to the rows under it, one from there to the hotbar. First onto stacks of its kind, what is
-/// left into the first empty slot, else it stays. `false`: no such slot, or nothing in it.
+/// left into an empty slot, in the hotbar the first one, in the bag the last one, as what is picked up (user); else it stays. `false`: no such slot, or nothing in it.
 pub fn other_side(g: &Game, p: &Ref<player::Object>, slot: i32) -> bool {
     let bag = p.inventory.get();
     let to = match slot {
@@ -391,10 +430,12 @@ pub fn other_side(g: &Game, p: &Ref<player::Object>, slot: i32) -> bool {
             b.favorited.set(b.favorited.get() || a.favorited.get());
         }
     }
+    let mut empty = to.filter(|n| item::get_is_air(g, &bag.at(*n).get()));
+    let free = if slot < 10 { empty.next_back() } else { empty.next() };
     let mut moved = a.stack.get() != before;
     if a.stack.get() <= 0 {
         bag.at(slot).set(item::new(g));
-    } else if let Some(n) = to.into_iter().find(|n| item::get_is_air(g, &bag.at(*n).get())) {
+    } else if let Some(n) = free {
         a.new_and_shiny.set(false);
         bag.at(slot).set(item::new(g));
         bag.at(n).set(a);
@@ -507,12 +548,41 @@ pub fn make(g: &Game, p: &Ref<player::Object>, recipe: i32, n: i32, chests: bool
     made
 }
 
+// ---- Effects
+
+/// `Main.TryRemovingBuff`: what a right click on the icon of an effect does. A summon goes with its effect, who rides gets off, a pet is hidden so that it does not come back at
+/// once. `false`: he does not have it, or it is a harmful one, or one of a thing that is worn (60 and 151).
+pub fn remove_buff(g: &Game, p: &Ref<player::Object>, kind: i32) -> bool {
+    let kinds = p.buff_type.get();
+    let Some(slot) = (0..kinds.len()).find(|n| kind > 0 && kinds.at(*n as usize).get() == kind) else { return false };
+    if g.main.debuff.get().at(kind as usize).get() || matches!(kind, 60 | 151) {
+        return false;
+    }
+    let ridden = p.mount.get();
+    let rides = mount::get_active2(g, &ridden) && ridden.data.get().buff.get() == kind;
+    if rides {
+        mount::dismount(g, &ridden, p.clone(), false);
+    }
+    for n in 0..2 {
+        if p.misc_equips.get().at(n).get().buff_type.get() == kind {
+            let mut hidden = p.hide_misc.get();
+            bits_byte::set_item(g, &mut hidden, n as i32, true);
+            p.hide_misc.set(hidden);
+        }
+    }
+    crate::effects::sound_of_near(g, 12, -1, -1, 1, 1.0, 0.0);
+    if !rides {
+        player::del_buff(g, p, slot as i32);
+    }
+    true
+}
+
 // ---- Using from the bag
 
 /// What becomes of an item that is to be used from where it lies.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Use {
-    /// A right click does it: it is worn, or a bag.
+    /// A right click does it: it is worn, or a bag; of all that is not used it takes one into the hand (user).
     Click,
     /// Its use has begun.
     Started,
@@ -528,21 +598,37 @@ fn needs_no_aim(i: &Item) -> bool {
         && i.shoot.get() <= 0
         && (i.consumable.get() || i.buff_type.get() > 0 || recalls_at(i).is_some())
 }
+/// It calls a minion or a sentry: it needs no aim either, for that comes to where he stands (`at_him`). Not a whip.
+fn summons(i: &Item) -> bool {
+    i.use_style.get() != 0 && i.summon.get() && (i.buff_type.get() > 0 || i.sentry.get())
+}
+/// The pointer is on him, a little to the side he looks to: what is summoned from the bag comes there, and not where the pointer lies over the bag.
+fn at_him(g: &Game, p: &Player) {
+    let (m, at, corner) = (&g.main, p.position.get(), g.main.screen_position.get());
+    let [x, y] = [at.x + p.width.get() as f32 / 2.0 + p.direction.get() as f32, at.y + p.height.get() as f32 / 2.0];
+    // Upside down the game mirrors it (`Main.MouseWorld`).
+    let y = if p.grav_dir.get() == -1.0 { corner.y + m.screen_height.get() as f32 - y } else { y - corner.y };
+    m.mouse_x.set((x - corner.x) as i32);
+    m.mouse_y.set(y as i32);
+}
 /// The item in a slot is put on, opened or used once (user, 2026-12-30, for the mode of the keyboard alone). To be used it is for that time the chosen one, as if the hotbar had it, and
 /// the game's own quick use of the gamepad presses the button (`FastUseItemMemory`). Only from the bag: what lies in a chest is never in the hand.
 pub fn use_from(g: &Game, p: &Ref<player::Object>, i: &Item, context: i32, slot: i32) -> Use {
     if !g.main.player_inventory.get() || item::get_is_air(g, i) || p.dead.get() {
         return Use::No;
     }
+    let opens = context == 0 && g.item_id_sets.openable_bag.get().at(i.type_.get() as usize).get();
+    let worn = i.stack.get() == 1 && (item::can_be_equipped(g, i) || i.dye.get() as i32 > 0);
+    let used = context == 0 && (0..50).contains(&slot) && (needs_no_aim(i) || summons(i));
+    if !opens && !worn && !used {
+        // With the same in the hand already it takes one more.
+        return if main::local_player_has_pending_inventory_actions(g) { Use::No } else { Use::Click };
+    }
     if !free_hand(g, p) {
         return Use::No;
     }
-    let opens = context == 0 && g.item_id_sets.openable_bag.get().at(i.type_.get() as usize).get();
-    if opens || i.stack.get() == 1 && (item::can_be_equipped(g, i) || i.dye.get() as i32 > 0) {
+    if opens || worn {
         return Use::Click;
-    }
-    if context != 0 || !(0..50).contains(&slot) || !needs_no_aim(i) {
-        return Use::No;
     }
     use_once(g, p, slot);
     Use::Started
@@ -574,6 +660,10 @@ fn use_once(g: &Game, p: &Player, slot: i32) {
 fn use_ends(g: &Game, p: &Player) {
     let mut state = p.selected_item_state.get();
     if player_selected_item_state::get_has_buffered_change(g, &mut state) {
+        // It begins in this tick.
+        if summons(&p.inventory.get().at(state.buffered as usize).get()) {
+            at_him(g, p);
+        }
         return;
     }
     if let Some(back) = g.mods.quality.back.take().filter(|b| *b != state.selected) {
@@ -792,7 +882,7 @@ pub fn player_tick(g: &Game, p: &Player) {
     if !mine(g, p) {
         return;
     }
-    if on.lasting {
+    if on.lasting > 0 {
         last(g, p);
     }
     if on.vein && !g.mods.quality.vein.borrow().next.is_empty() {

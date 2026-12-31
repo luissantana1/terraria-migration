@@ -394,12 +394,14 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
         39 => return crate::quality::make(g, p, a, b, c == 1) > 0,
         // The same mode: it locks on to an enemy, or no longer.
         40 => g.lock_on.set(a == 1),
+        // The icon of an effect was clicked.
+        41 => return crate::quality::remove_buff(g, p, a),
         // The same mode: an item is used from where it lies.
         37 => {
-            let Some(inv) = slots(g, p, a).filter(|inv| matches!(a, 0 | 3 | 4 | 32) && (0..inv.len()).contains(&b)) else { return false };
+            let Some(inv) = slots(g, p, a).filter(|inv| matches!(a, 0..=4 | 32) && (0..inv.len()).contains(&b)) else { return false };
             let item = inv.at(b as usize).get();
             return match crate::quality::use_from(g, p, &item, a, b) {
-                // A fresh right click puts it on or opens it.
+                // A fresh right click puts it on, opens it or takes one of it.
                 crate::quality::Use::Click => run(g, p, 4, [a, b, 3]),
                 crate::quality::Use::Started => true,
                 crate::quality::Use::No => false,

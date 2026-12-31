@@ -77,6 +77,9 @@ pub const REQ_MOUSE_INTERFACE: u32 = 1 << 17;
 /// stress ball's use-item branch reads it (`TriggersSet.cs` 848-852). A reading: read with [`PlayerInput::block_mouse`]. Bit 18
 /// was free.
 pub const REQ_BLOCK_MOUSE: u32 = 1 << 18;
+/// The keyboard alone (plan 86, 2026-12-31): its keys found the tile themselves, so the smart cursor, on or off, finds none in this tick. A reading; bit 7 says how the
+/// client has the smart cursor, for when that is over.
+pub const REQ_OWN_TILE: u32 = 1 << 19;
 
 
 /// One player's input for one tick.
@@ -341,7 +344,8 @@ mod tests {
         let others = REQ_QUICK_BUFF | REQ_LOADOUT_1 | REQ_LOADOUT_2 | REQ_LOADOUT_3 | REQ_NEXT_LOADOUT | REQ_PREVIOUS_LOADOUT
             | REQ_USING_GAMEPAD | REQ_SMART_CURSOR_IS_USED | REQ_TOOL_MODE_MASK | REQ_HOTBAR_LOCK_TOGGLE | REQ_SHIFT_HELD
             | REQ_CONTROL_HELD;
-        assert_eq!((REQ_MOUSE_INTERFACE | REQ_BLOCK_MOUSE) & others, 0);
+        assert_eq!((REQ_MOUSE_INTERFACE | REQ_BLOCK_MOUSE | REQ_OWN_TILE) & others, 0);
+        assert_eq!(REQ_OWN_TILE & (REQ_MOUSE_INTERFACE | REQ_BLOCK_MOUSE), 0);
         assert!(!PlayerInput::default().mouse_interface() && !PlayerInput::default().block_mouse());
         assert!(PlayerInput { requests: REQ_MOUSE_INTERFACE, ..PlayerInput::default() }.mouse_interface());
         assert!(!PlayerInput { requests: REQ_MOUSE_INTERFACE, ..PlayerInput::default() }.block_mouse());

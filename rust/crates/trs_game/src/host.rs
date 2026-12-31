@@ -114,6 +114,8 @@ pub struct Host {
     scene: scene::Scene,
     /// A button was held at the last input.
     pressed: bool,
+    /// The keyboard finds the tile itself, and the smart cursor waits (`own_tile`).
+    own_tile: bool,
     times: Times,
     /// The connection to a server; none: the player is alone.
     joined: Option<Joined>,
@@ -177,7 +179,7 @@ impl Host {
         achievements::load(&g);
         achievements::load_file(&g);
         g.tell.on.set(true);
-        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], all_items: false, more: vec![], sent_first: false, worn_sets: [-1; 3], station: Default::default(), sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
+        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], all_items: false, more: vec![], sent_first: false, worn_sets: [-1; 3], station: Default::default(), sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, own_tile: false, times: Default::default(), joined: None, lost: None })
     }
 
     /// The character joins the server at `address`; the client hears how it goes until the world is there. Err: the client has been told why, or is gone.
@@ -311,6 +313,24 @@ impl Host {
 
     // ---- what comes in
 
+    /// While the client's keys found the tile themselves (bit 19) the smart cursor is off, so that it does not take another; then it is as the client has it (bit 7). Its own key
+    /// is the client's meanwhile, and where it switches until it is let go: else one press would count twice. What is left of the keys.
+    fn own_tile(&mut self, buttons: u32, asks: u32) -> u32 {
+        const SMART: u32 = 1 << 10;
+        let m = &self.g.main;
+        if asks >> 19 & 1 != 0 {
+            self.own_tile = true;
+            m.smart_cursor_wanted_mouse.set(false);
+            return buttons & !SMART;
+        }
+        if !self.own_tile {
+            return buttons;
+        }
+        m.smart_cursor_wanted_mouse.set(asks >> 7 & 1 != 0);
+        self.own_tile = m.c_smart_cursor_mode_is_toggle_and_not_hold.get() && buttons & SMART != 0;
+        if self.own_tile { buttons & !SMART } else { buttons }
+    }
+
     fn input(&mut self, up: &link::Up, aim: Option<&link::Aim>) {
         host_write::forget_pointer(&self.g, self.me());
         for a in &up.actions {
@@ -322,9 +342,10 @@ impl Host {
                 println!("[PROFILE] action {} refused: {e}", a[1]);
             }
         }
-        let (g, p) = (&self.g, self.me());
         let b = &up.input;
         let (buttons, asks, lights) = (link::i32_at(b, 4) as u32, link::i32_at(b, 8) as u32, b[12]);
+        let buttons = self.own_tile(buttons, asks);
+        let (g, p) = (&self.g, self.me());
         self.pressed = buttons != 0;
         let held: Vec<&str> = BUTTONS.iter().chain([&MAP_STYLE]).filter(|(i, _)| buttons >> i & 1 != 0).map(|b| b.1).collect();
         let held: Vec<&str> = held.into_iter().chain(ASKS.iter().filter(|(i, _)| asks >> i & 1 != 0).map(|b| b.1)).collect();

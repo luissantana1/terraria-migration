@@ -3,7 +3,7 @@
 //! Point-sampled batch, all under the UI matrix. The sections are the ones `tests/bars.rs` compares per call with vanilla.
 //!
 //! Not in this layer yet (named in `inworld.rs`): the golf power draw (`DrawInterface_Resources_GolfPower`, a hook), the hover
-//! texts of the bars and buffs (8e1 mouse text), the buff removal request (no command) and the buff text handlers (their input).
+//! texts of the bars and buffs (8e1 mouse text) and the buff text handlers (their input).
 
 use trs_render::ui::{UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};

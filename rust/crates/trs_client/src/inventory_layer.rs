@@ -352,7 +352,7 @@ pub fn grid_hover_slot(mouse: [i32; 2], ignore: bool) -> Option<usize> {
 }
 
 /// The mode for the keyboard alone: a bright frame around a button of the chest (a slot is filled instead, `SlotFrame::lit`), the shade over the other side, and the word beside the title while there is one.
-fn draw_highlight(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, h: &crate::keyboard_mode::Highlight, button: Option<f32>, worn: &[trs_ui::equip::EquipSlotPos], tab: [f32; 2]) -> Result<(), trs_render::ui::UiError> {
+fn draw_highlight(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, h: &crate::keyboard_mode::Highlight, button: Option<f32>, worn: &[trs_ui::equip::EquipSlotPos], tab: [f32; 2], categories: &[[f32; 2]]) -> Result<(), trs_render::ui::UiError> {
     const DARK: [u8; 4] = [20, 16, 0, 255];
     const BRIGHT: [u8; 4] = [255, 231, 69, 255];
     let px = assets.get("Images/MagicPixel");
@@ -377,7 +377,7 @@ fn draw_highlight(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, h: &c
         frame(2.0, 3.0, BRIGHT)?;
     }
     if let Some(l) = h.labels {
-        draw_labels(batch, px, fonts, l, worn, tab)?;
+        draw_labels(batch, px, fonts, l, worn, tab, categories)?;
     }
     let word: Vec<u16> = h.word.encode_utf16().collect();
     trs_ui::textdraw::draw_string(batch, fonts, trs_ui::textdraw::FontId::MouseText, &word, [400.0, TITLE_POS[1]], BRIGHT, [0.0, 0.0], [1.0, 1.0])
@@ -400,11 +400,11 @@ pub fn draw_places(batch: &mut UiBatch, px: trs_ui::draw::Tex, fonts: &TextFonts
 }
 
 /// The letters of the rows and the numbers of the columns, beside the slots (the hotbar has its numbers already). What is waited for is bright.
-fn draw_labels(batch: &mut UiBatch, px: trs_ui::draw::Tex, fonts: &TextFonts, l: crate::keyboard_mode::Labels, worn: &[trs_ui::equip::EquipSlotPos], tab: [f32; 2]) -> Result<(), trs_render::ui::UiError> {
+fn draw_labels(batch: &mut UiBatch, px: trs_ui::draw::Tex, fonts: &TextFonts, l: crate::keyboard_mode::Labels, worn: &[trs_ui::equip::EquipSlotPos], tab: [f32; 2], categories: &[[f32; 2]]) -> Result<(), trs_render::ui::UiError> {
     use crate::keyboard_mode::{place, ROWS};
     use trs_ui::inworld::{chest_slot_origin, CHEST_SCALE};
     const CHEST_TOP: i32 = 258;
-    use crate::keyboard_mode::{grid_cells, CELL, GEAR_HINTS, HINTS, HOUSE, WEAR};
+    use crate::keyboard_mode::{grid_cells, CATEGORY_HINTS, CELL, GEAR_HINTS, HOUSE, RECIPE_HINTS, WEAR};
     if l.grid.is_none() {
         draw_label(batch, px, fonts, tab, WEAR, [255, 231, 69, 255])?;
         // The icon of the houses is 48 further left.
@@ -415,7 +415,11 @@ fn draw_labels(batch: &mut UiBatch, px: trs_ui::draw::Tex, fonts: &TextFonts, l:
     }
     // On the recipes and on what is worn: each that shows has its one or two letters in the corner. After the first of two only those that go on.
     if l.grid.is_some() || l.gear {
-        let names: &[&str] = if l.gear { &GEAR_HINTS } else { &HINTS };
+        let names: &[&str] = if l.gear { &GEAR_HINTS } else { &RECIPE_HINTS };
+        // The categories over the recipes, not between the two letters of a recipe.
+        for (name, [x, y]) in CATEGORY_HINTS.iter().zip(categories).filter(|_| l.grid.is_some() && l.row.is_none()) {
+            draw_label(batch, px, fonts, [x + 9.0, y + 10.0], name, [255, 231, 69, 255])?;
+        }
         let corners: Vec<[f32; 2]> = match l.grid {
             Some(g) => {
                 let ((from, count), wide) = (grid_cells(&g), g.wide.max(1));
@@ -1606,7 +1610,7 @@ pub fn draw_inventory(
     if let Some(h) = &g.highlight {
         let button = h.button.zip(cont).map(|(id, c)| trs_ui::inworld::chest_button_width(fonts, c.lang, id));
         // In the corner of the icon of the equipment's page (`draw_page_icons`: 80 from the right, 32 over the slots).
-        draw_highlight(batch, assets, fonts, h, button, &out.equip_slots, [(g.screen_width - 80) as f32 + 4.0, y_pos as f32 + 4.0]).map_err(ui)?;
+        draw_highlight(batch, assets, fonts, h, button, &out.equip_slots, [(g.screen_width - 80) as f32 + 4.0, y_pos as f32 + 4.0], &state.crafting_window.corners).map_err(ui)?;
         // Those of the two buttons beside the bag, in their order: around them there is no room for one each.
         let colour = if h.labels.is_some() { [255, 231, 69, 255] } else { [255; 4] };
         for (n, key) in crate::keyboard_mode::BAG_KEYS.iter().enumerate().filter(|_| h.bag_keys && g.chest == -1 && g.npc_shop == 0) {

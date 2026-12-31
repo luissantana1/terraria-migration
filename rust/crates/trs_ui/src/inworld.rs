@@ -1658,7 +1658,7 @@ pub fn mp_player_names(
 //
 // Named, not ported here (plan 70, 8c2a part 2): `TryToHover` and the mouse over texts (`CommonResourceBarMethods`,
 // `MouseTextHackZoom`, layers 42 and 35: 8e1), the hover text of a buff (`MouseTextHackZoom`, 8e1), the buff removal
-// (`TryRemovingBuff`: a request in `BuffsOut::remove_request`, the sim command is missing), `Main.mouseInterface` (a request
+// (`TryRemovingBuff`: a request in `BuffsOut::remove_request`), `Main.mouseInterface` (a request
 // flag in `BuffsOut::mouse_interface`), `ClearBuffs` (client state `buffString`, `bannerMouseOver`, `recStart`: 8e1), the
 // golf draws (`DrawInterface_Resources_GolfPower`, a hook), the set selection and cycling (8c2b, client settings), and the
 // buff text handlers (`BuffID.Sets.BuffTextHandlers`: their text is `handler_text`; they read owned projectile counts the
@@ -2365,8 +2365,8 @@ pub fn breath_bubbles(batch: &mut UiBatch, assets: &Assets, p: &BarPlayer, ui: &
 
 /// The result of the buff row: `hover_slot` is `drawBuffText` (the slot under the mouse, -1 for none, as
 /// `DrawInterface_Resources_Buffs` returns it to its hover text, which is 8e1's); `mouse_interface` is the write to
-/// `player.mouseInterface`; `remove_request` is the slot whose click vanilla would remove (`TryRemovingBuff`), which the sim
-/// does not take yet (no command in the player module).
+/// `player.mouseInterface`; `remove_request` is the slot whose click vanilla removes (`TryRemovingBuff`; the command
+/// `BUFF_REMOVE`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BuffsOut {
     pub hover_slot: i32,
@@ -2457,6 +2457,11 @@ pub(crate) fn draw_buff_icon(
         draw_buff_text = -1;
     }
     Ok(draw_buff_text)
+}
+
+/// Where the icon of the `n`th effect that shows lies: rows of 11.
+pub fn buff_place(n: i32) -> [i32; 2] {
+    [32 + n % 11 * 38, 76 + n / 11 * 50]
 }
 
 /// `Main.DrawInterface_Resources_Buffs` (Main.cs 44110): the buff icons in rows of 11 (`x` 32 + 38 per column, `y` 76 and +50 per

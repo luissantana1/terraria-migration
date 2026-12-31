@@ -1872,7 +1872,7 @@ mod tests {
         // The one that needs another.
         let bank = "From the Piggy Bank";
         c.set_one(&mods, quality::NAME, "quality_of_life:lasting_potions", 1);
-        assert_eq!((c.mods.want.as_ref().unwrap().0.title.as_str(), c.mods.want.as_ref().unwrap().0.cards.len()), ("Lasting Potions", 1));
+        assert_eq!((c.mods.want.as_ref().unwrap().0.title.as_str(), c.mods.want.as_ref().unwrap().0.cards.len()), ("Lasting Potions", 2));
         assert_eq!((card(&c, bank).buttons.len(), card(&c, bank).state.0.as_str()), (0, "Needs Lasting Potions"));
         c.set_one(&mods, quality::NAME, "quality_of_life:lasting_potions", 0);
         assert_eq!((card(&c, bank).buttons.len(), card(&c, bank).state.0.as_str()), (1, "Off"));

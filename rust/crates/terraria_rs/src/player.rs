@@ -171,6 +171,9 @@ pub const PLAYER_LOCAL_CMD_TURN_ROWS: u16 = 38;
 pub const PLAYER_LOCAL_CMD_MAKE: u16 = 39;
 /// Kind 40 `LOCK_ON` (asked for by the user, 2026-12-30): `ints[0]` 1: the client is told of the enemies it can lock on to with every tick (kind 0x98); 0: no longer.
 pub const PLAYER_LOCAL_CMD_LOCK_ON: u16 = 40;
+/// Kind 41 `BUFF_REMOVE` (`Main.TryRemovingBuff`, the right click on its icon): the effect of the kind `ints[0]` ends, unless it is a harmful one
+/// (`trs_game::quality::remove_buff`).
+pub const PLAYER_LOCAL_CMD_BUFF_REMOVE: u16 = 41;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 

@@ -71,6 +71,8 @@ pub struct CraftingWindow {
     changed: bool,
     clock_ms: f64,
     pressed: bool,
+    /// The corners of the categories, as they were just drawn.
+    pub corners: Vec<[f32; 2]>,
 }
 
 impl CraftingWindow {
@@ -174,6 +176,14 @@ impl CraftingWindow {
         f.active.clear();
         f.active.extend(to.checked_sub(1));
         self.changed = true;
+    }
+
+    /// The keyboard alone: this category, as a click on it.
+    pub fn pick(&mut self, n: usize) {
+        if let Some(f) = self.filters.as_mut() {
+            f.click(n);
+            self.changed = true;
+        }
     }
 
     fn build(&mut self, assets: &Assets, place: Place) {
@@ -301,12 +311,14 @@ impl CraftingWindow {
         }
         out.sounds.extend(p.ui.tree.sounds.drain(..));
         // The categories lie above the panel.
+        self.corners.clear();
         let (sheet, icons) = (assets.get(TABS_CYAN), assets.get(ICONS));
         if let Some(f) = self.filters.as_ref().filter(|_| sheet.size != [0, 0] && icons.size != [0, 0]) {
             for (i, &node) in p.tabs.tabs.iter().enumerate() {
                 let hovered = p.ui.tree.get(node).is_mouse_hovering;
                 let (frame, colour) = creative_filters::tab_visual(sheet.size, f.is_active(i), hovered);
                 let (at, icon) = (p.ui.tree.dimensions(node), p.ui.tree.dimensions(p.tabs.icons[i]));
+                self.corners.push([at.x, at.y]);
                 batch.draw_at(sheet.id, sheet.size, Some([frame.x, frame.y, frame.width, frame.height]), [at.x, at.y], [255; 4], 0.0, [0.0; 2], [1.0; 2], 0, 0.0)?;
                 batch.draw_at(icons.id, icons.size, Some(icon_frame_rect(icons.size, WINDOW_FILTERS[i])), [icon.x, icon.y], colour, 0.0, [0.0; 2], [1.0; 2], 0, 0.0)?;
                 if hovered {
@@ -355,7 +367,9 @@ mod tests {
         w.turn(false);
         assert_eq!(w.filters.as_ref().unwrap().active, [w.filters.as_ref().unwrap().available.len() - 1]);
         w.turn(true);
-        w.filters.as_mut().unwrap().click(0);
+        w.pick(3);
+        w.pick(0);
+        assert_eq!(w.filters.as_ref().unwrap().active, [0]);
         assert!(!w.fits(1) && w.fits(2), "weapons");
         w.open();
         assert!(w.fits(1) && w.fits(2) && w.search.is_empty(), "opened again it shows everything");

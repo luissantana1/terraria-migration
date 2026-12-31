@@ -906,6 +906,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(next) = keyboard_mode.tab() {
                 inv_state.crafting_window.turn(next);
             }
+            if let Some(n) = keyboard_mode.category() {
+                map_sounds.push(12);
+                inv_state.crafting_window.pick(n);
+            }
             if let Some(page) = keyboard_mode.page() {
                 inv_state.equip_page_selected = page;
             }
@@ -944,7 +948,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         let mut things = None;
         if let (true, Some(v), Some(sn)) = (keyboard_world && menu.keyboard_only() && keyboard_mode.asks(), world.as_ref(), sim.as_ref().and_then(|s| s.snapshot())) {
-            things = trs_client::hud_inputs::local_player(&sn.players, &sn.entities).filter(|(p, _)| p.dead == 0).map(|(_, r)| {
+            things = trs_client::hud_inputs::local_player(&sn.players, &sn.entities).filter(|(p, _)| p.dead == 0).map(|(p, r)| {
+                if keyboard_mode.on_buffs() {
+                    let kinds = p.buff_type.0;
+                    return trs_client::keyboard_mode::buffs(&kinds.iter().map(|k| *k as i32).collect::<Vec<_>>());
+                }
                 // Who talks to someone, or reads a sign, chooses among its options only.
                 if (sn.ui.talk_npc != -1 || sn.ui.sign_index != -1) && !talk_options.is_empty() {
                     return trs_client::keyboard_mode::talk(&talk_options);
@@ -967,6 +975,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // `NPC_TALK`, `ELDER_SLIME_FREE`: the game asks the rest itself.
                 trs_client::keyboard_mode::What::Npc(n, slime) => inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: if slime { 15 } else { 14 }, reserved: 0, ints: [n, 0, 0] }),
                 trs_client::keyboard_mode::What::Talk(kind) => talk_pick = Some(kind),
+                trs_client::keyboard_mode::What::Buff(kind) => inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_BUFF_REMOVE, reserved: 0, ints: [kind, 0, 0] }),
             }
         }
         // The square its keys aim with.
@@ -994,7 +1003,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let on = |bit: u32| i32::from(keys & bit != 0);
             let bag = sim.as_ref().and_then(|s| s.snapshot()).and_then(trs_client::inventory_layer::phase_table);
             let size = [r.width as f32, r.height as f32];
-            let hand = bag.and_then(|t| t.inventory.get(p.selected_item.max(0) as usize).map(|s| s.item)).filter(|i| i.stack > 0);
+            let hand = bag.as_ref().and_then(|t| t.inventory.get(p.selected_item.max(0) as usize).map(|s| s.item)).filter(|i| i.stack > 0);
             let side = keyboard_mode.aim.held_side();
             let walks = if side != 0 { side } else { on(IN_RIGHT) - on(IN_LEFT) };
             let mut stand = trs_client::keyboard_aim::Stand {
@@ -1012,9 +1021,29 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 item: hand.map_or(0, |i| i.type_),
                 footing: world.as_ref().is_none_or(|v| trs_client::keyboard_aim::footing(&v.world, [r.x, r.y], size, r.velocity_x, side, p.grav_dir < 0.0)),
                 spots: None,
+                near: None,
+                auto: None,
+                hooked: p.grappling0 >= 0,
             };
-            if let Some(v) = world.as_ref().filter(|_| hand.is_some_and(|i| trs_client::keyboard_aim::builds(i.create_tile))) {
-                stand.spots = Some(trs_client::keyboard_aim::spots(&v.world, &stand, walks));
+            // `Player.TileReplacementEnabled`; blocks need a pickaxe too. Who only keeps his keys held builds a bridge, and changes nothing where it ends.
+            let swaps = p.builder_acc_status[10] == 0 && side == 0;
+            if let (Some(v), Some(i)) = (world.as_ref(), hand.filter(|i| trs_client::keyboard_aim::builds(i.create_tile))) {
+                let digs = bag.as_ref().is_some_and(|t| t.inventory.iter().any(|s| s.item.stack > 0 && s.item.pick > 0));
+                let swap = (swaps && digs).then_some(trs_client::keyboard_aim::Swap { kind: i.create_tile as u32, style: i.place_style });
+                stand.spots = Some(trs_client::keyboard_aim::spots(&v.world, &stand, walks, swap));
+            }
+            // The smart cursor finds no wall to change.
+            let work = hand.and_then(|i| trs_client::keyboard_aim::work(&i, shoots, swaps)).filter(|w| !stand.smart || matches!(w, trs_client::keyboard_aim::Work::Wall(Some(_))));
+            if let (Some(v), Some(work)) = (world.as_ref(), work) {
+                stand.near = Some(trs_client::keyboard_aim::nearest(&v.world, &stand, work));
+            }
+            // While its key is down (Shift) the game picks the tool for the tile that is aimed at: that is the nearest one for any of them (user), with the smart cursor too.
+            if let (Some(v), Some(t)) = (world.as_ref().filter(|_| pressed & terraria_rs::sim::input::IN_TORCH != 0), bag.as_ref()) {
+                let (work, boost) = trs_client::keyboard_aim::tools(t.inventory.iter().map(|s| &s.item));
+                // What is in the hand may reach further than the tool that is to be picked.
+                let reach = if hand.is_some_and(|i| i.pick > 0 || i.axe > 0 || i.hammer > 0) { reach } else { [0, 1].map(|i| reach[i].min(trs_client::keyboard_aim::REACH[i] + boost).max(1)) };
+                let near = trs_client::keyboard_aim::nearest(&v.world, &trs_client::keyboard_aim::Stand { reach, ..stand }, work);
+                (stand.spots, stand.near, stand.auto) = (None, Some(near), Some(trs_client::keyboard_aim::there(&v.world, &near)));
             }
             stand
         });
@@ -1029,8 +1058,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if let Some(on) = keyboard_mode.aim.said() {
             map_sounds.push(if on { 10 } else { 11 });
         }
-        // While the four keys use the item, the smart cursor finds the tile; its key is held or pressed for that.
-        let smart_key = keyboard_mode.aim.smart_key(smart_cursor.on, options.settings().smart_cursor_toggle_mode, std::time::Instant::now());
         if let Some(on) = keyboard_mode.aim.tells() {
             inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_LOCK_ON, reserved: 0, ints: [on as i32, 0, 0] });
         }
@@ -1332,8 +1359,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 chest_use = chest_use.filter(|u| std::time::Instant::now() < u.1);
                 // Else two keys are the buttons on the tile with its square.
                 let [left, right] = keyboard_mode.aim.buttons(std::time::Instant::now());
-                let smart = if smart_key { terraria_rs::sim::input::IN_SMART } else { 0 };
-                let words = (words.0 | keyboard_mode.aim.held() | smart | if left { terraria_rs::sim::input::IN_USE_ITEM } else { 0 } | if right || chest_use.is_some() { terraria_rs::sim::input::IN_USE_TILE } else { 0 }, words.1);
+                let words = (words.0 | keyboard_mode.aim.held() | if left { terraria_rs::sim::input::IN_USE_ITEM } else { 0 } | if right || chest_use.is_some() { terraria_rs::sim::input::IN_USE_TILE } else { 0 }, words.1);
+                // The hook; and whether the smart cursor has to wait, and how it is then.
+                let hook = if keyboard_mode.aim.hook(std::time::Instant::now()) { terraria_rs::sim::input::IN_HOOK } else { 0 };
+                let own = if keyboard_mode.aim.finds() { terraria_rs::sim::input::REQ_OWN_TILE } else { 0 };
+                let is_smart = if smart_cursor.on { terraria_rs::sim::input::REQ_SMART_CURSOR_IS_USED } else { 0 };
+                let no_jump = if keyboard_mode.aim.lets_jump_go(std::time::Instant::now()) { terraria_rs::sim::input::IN_JUMP } else { 0 };
+                let words = ((words.0 | hook) & !no_jump, words.1 & !terraria_rs::sim::input::REQ_SMART_CURSOR_IS_USED | own | is_smart);
                 let keys_aim = chest_use.map(|u| u.0).or(keyboard_mode.aim.point());
                 if let (Some(at), Some(v)) = (keys_aim, world.as_ref()) {
                     let (tl, zoom) = (v.top_left(view), v.zoom.max(0.01));
@@ -2426,8 +2458,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 if trs_client::hud_inputs::local_player(&snap.players, &snap.entities).is_some_and(|(p, _)| p.dead == 0) && (!last_mouse_interface || !o.disable_left_shift_trash_can) {
                     // The keyboard alone: its key uses the item too, and that keeps the smart cursor on.
                     let uses = if keyboard_mode.aim.buttons(Instant::now())[0] { terraria_rs::sim::input::IN_USE_ITEM } else { 0 };
-                    let smart = if smart_key { terraria_rs::sim::input::IN_SMART } else { 0 };
-                    smart_cursor.tick(h.last_words().0 | uses | smart, o.smart_cursor_toggle_mode);
+                    smart_cursor.tick(h.last_words().0 | uses, o.smart_cursor_toggle_mode);
                 }
             }
             hud.smart_cursor = smart_cursor.on;
@@ -3234,6 +3265,23 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let bl = l.bar_labels();
                         if let Err(e) = trs_client::hud::draw_resource_bars(trs_client::hud::resource_set_of(&options.settings().resource_set_key), &mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
                             trs_client::debug_eprintln!("[client] resource bars: {e:?}");
+                        }
+                        frame_mouse_interface |= std::mem::take(&mut hud.on_buff);
+                        if let (Some(slot), Some((p, _))) = (hud.buff_remove.take(), trs_client::hud_inputs::local_player(&snap.players, &snap.entities)) {
+                            let kinds = p.buff_type.0;
+                            let kind = kinds.get(slot).map_or(0, |k| *k as i32);
+                            inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_BUFF_REMOVE, reserved: 0, ints: [kind, 0, 0] });
+                        }
+                        // The keyboard alone: a letter in the corner of each icon.
+                        let letters: Vec<_> = keyboard_mode.hints().iter().filter(|h| matches!(h.1.what, trs_client::keyboard_mode::What::Buff(_))).collect();
+                        if !letters.is_empty() && ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                            for (key, thing) in letters {
+                                let at = [thing.corner[0] + 26.0, thing.corner[1] + 4.0];
+                                if let Err(e) = trs_client::inventory_layer::draw_label(&mut ui_batch, ui_bridge.assets().get("Images/MagicPixel"), &fonts, at, key, [255, 231, 69, 255]) {
+                                    trs_client::debug_eprintln!("[client] the letters of the effects: {e:?}");
+                                }
+                            }
+                            let _ = ui_batch.end();
                         }
                         if let Some(numbers) = &hud.bar_text {
                             mouse_text.state.cache.set(Some(numbers), None, 0, 0, trs_ui::mouse_text::Hacked::NONE, true);
@@ -4428,7 +4476,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 let _ = ui_batch.end();
                             }
                         }
-                        for (key, thing) in keyboard_mode.hints().iter().filter(|h| !matches!(h.1.what, trs_client::keyboard_mode::What::Talk(_))) {
+                        for (key, thing) in keyboard_mode.hints().iter().filter(|h| !matches!(h.1.what, trs_client::keyboard_mode::What::Talk(_) | trs_client::keyboard_mode::What::Buff(_))) {
                             if let Err(e) = trs_client::world_marks::draw_key(&mut ui_batch, ui_bridge.assets(), &fonts, &raw_screen, local_grav_dir, thing, key) {
                                 trs_client::debug_eprintln!("[client] the letters in the world: {e:?}");
                             }
